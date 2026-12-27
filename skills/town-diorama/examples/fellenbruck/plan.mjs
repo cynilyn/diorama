@@ -81,6 +81,7 @@ const square = { kind: "minor", straight: true };
 export const plan = {
   id: "fellenbruck",
   title: "펠렌브루크",
+  english: { "광장": "Market square", "트램": "Tram stop" },
   theme: "european",
   size: 600,
   seed: 7,

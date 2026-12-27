@@ -79,6 +79,7 @@ const house = (x, z, wide, deep, h, type) => ({ p: rectangle(x, z, wide, deep), 
 export const plan = {
   id: "solyeoul",
   title: "솔여울",
+  english: { "오일장": "Five-day market", "강다리": "River bridge" },
   metro: "#2f6f8f",
   size: 600,
   seed: 41,

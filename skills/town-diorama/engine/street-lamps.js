@@ -20,13 +20,15 @@ export const LAMP_LIMIT = { desktop: 110, compact: 36 };
 const KINDS = new Set(["tertiary", "secondary", "primary", "trunk", ...(european ? ["minor"] : [])]);
 const VERGES = european ? [LANTERN_OUT] : [0.8, 1.2], // metres from the carriageway to the post, in line with the trees
   SHIFTS = [0, 4, -4, 8, -8]; // metres along the road, to step aside
-const MOUTH = 5.5; // metres from a wider street to the first lantern of a lane, behind those who walk along it
+const MOUTH = 5.5; // metres from another street to the first lantern of a lane, and from a wider one to that of any street, behind those who walk across its mouth
 // Units; the crowns of the next chunk reach 0.05 over the border. A European town has few trees along its streets, and
 // there a whole pavement beside a border would stay dark.
 const BORDER = european ? 0.012 : 0.055;
 // Units that a road may run beyond a chunk whose ground its lanterns stand on.
 const BESIDE = european ? 0.045 : 0;
 const ROOM = european ? 1.5 : 2.5; // metres around a post without a model or a tram that passes
+const LIVED = 32, // metres from a lantern of a European town to a house, as nobody lit a road between fields
+  VISITED = 10; // and to a square or another landmark
 const FOREIGN = 30; // metres around a stop or signal node that another chunk places
 
 // Subway entrances only take the ground they stand on, and a lot has its own outline.
@@ -127,7 +129,7 @@ export function placeLamps(index, chunk, [wide, deep], { stops, lights, nodes, d
       if (o.deck) return d < o.w / 2 + 3;
       if (o.kind === "rail") return d < Math.max(4.5, o.w / 2) + 2;
       const across = isStreet(o) && Math.abs(seg.ux * o.ux + seg.uz * o.uz) < 0.8;
-      return d < o.w / 2 + (across ? (european && o.kind !== "minor" ? MOUTH : 3) : VERGES[0] - 0.1);
+      return d < o.w / 2 + (across ? (european && (o.kind !== "minor" || seg.kind === "minor") ? MOUTH : 3) : VERGES[0] - 0.1);
     });
   }
   function onPath(x, z) {
@@ -160,6 +162,7 @@ export function placeLamps(index, chunk, [wide, deep], { stops, lights, nodes, d
       )
         return true;
     }
+    if (european && !index.settled(x, z, LIVED) && !index.occupied(x, z, VISITED)) return true;
     if (reserved(x, z) || reserved(...head) || onRoad(seg, x, z)) return true;
     // Room for the base, and none of the wall behind it.
     const reach = 1 / METRES;

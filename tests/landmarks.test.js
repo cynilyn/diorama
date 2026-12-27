@@ -16,7 +16,8 @@ const { furnish, landmarkSites } = await import("#engine/european-landmarks.js")
 
 const ring = (x0, z0, x1, z1) => ({ kind: "minor", straight: true, p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]] }),
   cross = [{ kind: "minor", straight: true, p: [[-150, 0], [150, 0]] }, { kind: "minor", straight: true, p: [[0, -150], [0, 150]] }],
-  town = (landmarks, more = {}) => plain({ theme: "european", zoneAt: () => "cottage", streets: cross, landmarks, ...more }),
+  // As drawn, with a ruler: what bends a chessboard has tests of its own in countryside.test.js.
+  town = (landmarks, more = {}) => plain({ theme: "european", grid: true, zoneAt: () => "cottage", streets: cross, landmarks, ...more }),
   settled = (landmarks, more) => complete(town(landmarks, more)),
   faults = (landmarks, more) => {
     const own = town(landmarks, more);
@@ -75,10 +76,19 @@ test("a landmark looks at the square or the street before it, and says where it 
     hall = settled([{ kind: "square", x: 70, z: 55 }, { kind: "townhall", x: 70, z: 94 }], { streets: [...around, { kind: "minor", straight: true, p: [[0, 106], [150, 106]] }] }).landmarks[1];
   assert.equal(face(hall), 180, "a square comes before a street that is closer");
   assert.deepEqual(faults([{ kind: "castle", x: 70, z: 70 }]), []);
-  const [text] = faults([{ kind: "castle", x: 20, z: 70 }]),
-    [, x, z] = /The castle at \[20, 70\] takes 48 by 44 m, but meets a street \(minor\)\. It fits at \[(-?\d+), (-?\d+)\]/.exec(text) ?? assert.fail(text);
+  const [text] = faults([{ kind: "castle", x: 6, z: 70 }]),
+    [, x, z] = /The castle at \[6, 70\] takes 48 by 44 m, but meets a street \(minor\)\. It fits at \[(-?\d+), (-?\d+)\]/.exec(text) ?? assert.fail(text);
   assert.deepEqual(faults([{ kind: "castle", x: +x, z: +z }]), [], "it does fit there");
-  assert.match(faults([{ kind: "church", x: 60, z: 60 }, { kind: "castle", x: 70, z: 70 }]).join(), /meets the (castle|church)/);
+  // One that only a few metres are wrong with moves by itself, as far as it has to and into nothing else.
+  const pitch = [90, 70, "soccer", 30, 60, 0];
+  for (const [told, more] of [[{ kind: "castle", x: 20, z: 70 }], [{ kind: "townhall", x: 70, z: 70 }, { pitches: [pitch] }]]) {
+    const [moved] = settled([told], more).landmarks,
+      by = gap([moved.x, moved.z], [told.x, told.z]);
+    assert.ok(by > 1 && by < 17, `the ${told.kind} moves ${by} m`);
+    assert.deepEqual(faults([told], more), []);
+    assert.ok(moved.ring.every((q) => q[0] > 3 && !(more && inside(rectangle(90, 70, 30, 60), q))), "off the street and the pitch");
+  }
+  assert.match(faults([{ kind: "church", x: 70, z: 70 }, { kind: "castle", x: 70, z: 70 }]).join(), /meets the (castle|church)/);
   assert.match(faults([{ kind: "crane", x: 60, z: 60 }]).join(), /crane at \[60, 60\] has no water below its arm/);
   assert.match(faults([{ kind: "vineyard", ring: rectangle(60, 60, 8, 8) }]).join(), /no room for a line of vines/);
 });
@@ -100,14 +110,21 @@ test("streets beside level ground stay passable, and water and hills keep their 
   const height = ([x]) => 20 + 0.07 * x,
     streets = [...cross, ring(40, 30, 100, 80)];
   assert.deepEqual(faults([{ kind: "square", x: 70, z: 55 }], { streets, height }).filter((text) => /climbs/.test(text)), []);
-  // On ground that is too steep for it the fault names the landmark, not the street alone.
-  const steep = ([x]) => 40 + 0.2 * x;
-  assert.match(faults([{ kind: "castle", x: 70, z: 70 }], { streets: [...cross, { kind: "minor", straight: true, p: [[0, 96], [150, 96]] }], height: steep }).join(), /climbs by .* made level for the castle at \[70, 70\]/);
+  // On a steep slope the whole ground is raised or lowered, so that the street beside it need not make up for all of it.
+  const steep = ([x]) => 40 + 0.2 * x,
+    beside = { streets: [...cross, { kind: "minor", straight: true, p: [[0, 96], [150, 96]] }], height: steep },
+    castle = [{ kind: "castle", x: 70, z: 70 }];
+  assert.deepEqual(faults(castle, beside).filter((text) => /climbs/.test(text)), []);
+  const { height: moved, landmarks: [{ ring: walls }] } = complete(town(castle, beside)),
+    levels = [[70, 70], ...walls.map(([x, z]) => [70 + (x - 70) * 0.99, 70 + (z - 70) * 0.99])].map(moved);
+  assert.ok(Math.max(...levels) - Math.min(...levels) < 0.05, `the castle is tilted by ${Math.max(...levels) - Math.min(...levels)} m`);
+  // Beside water it has to stay, and then the fault names the landmark, not the street alone.
+  assert.match(faults(castle, { ...beside, streams: [{ kind: "stream", p: [[-150, 36], [150, 36]] }] }).join(), /climbs by .* made level for the castle at \[70, 70\]/);
   // A river beside a castle on a slope.
   const streams = [{ kind: "river", w: 12, deep: 2, p: [[-150, 110], [150, 110]] }],
     slope = ([, z]) => 30 - 0.15 * z,
-    { height: made } = settled([{ kind: "castle", x: 70, z: 75 }], { height: slope, streams });
-  for (let x = 40; x < 110; x += 10) assert.ok(Math.abs(made([x, 110]) - slope([x, 110])) < 0.01, `the river is lifted at ${x}`);
+    { height: made, streams: [{ p: bed }] } = settled([{ kind: "castle", x: 70, z: 75 }], { height: slope, streams });
+  for (const q of bed.filter(([x]) => x > 40 && x < 110)) assert.ok(made(q) < slope(q) + 0.01 && made(q) > slope(q) - 1.5, `the river is lifted at ${q}`);
   // A chapel on level ground stays level beside a castle on a slope, and is not blamed for it.
   const edge = ([x]) => 6 + Math.max(0, x - 60) * 0.3,
     pair = [{ kind: "castle", x: 105, z: 70, turn: 0 }, { kind: "chapel", x: 45, z: 70, turn: 0 }],
@@ -139,23 +156,27 @@ test("vines leave room for what stands among them, and end with the town", () =>
 test("a landmark meets whatever takes room, and the place that is told instead is a good one", () => {
   const meets = (more, what, landmark = { kind: "townhall", x: 70, z: 70 }) => assert.match(faults([landmark], more).join("\n"), what);
   meets({ pitches: [[70, 70, "soccer", 40, 30, 0]] }, /townhall at \[70, 70\] .* meets a pitch/);
-  meets({ playgrounds: [[70, 70]] }, /meets a playground/);
-  meets({ parking: [rectangle(70, 70, 30, 30)] }, /meets a car park/);
+  meets({ playgrounds: [[70, 70], [54, 70], [86, 70], [70, 54], [70, 86], [56, 56], [84, 84], [56, 84], [84, 56]] }, /meets a playground/);
+  meets({ parking: [rectangle(70, 70, 60, 60)] }, /meets a car park/);
   meets({ paths: [[[0, 70], [140, 70]]] }, /The path from \[0, 70\] runs through the townhall/);
   // The way it faces is found anew there.
-  for (const kind of ["church", "chapel", "townhall", "windmill"]) for (const q of [[8, 60], [60, 6], [-8, -40], [5, 5]]) {
-    const text = faults([{ kind, x: q[0], z: q[1] }]).find((one) => /It fits at/.test(one)) ?? assert.fail(`${kind} at ${q}`),
+  for (const kind of ["church", "chapel", "townhall", "windmill"]) for (const q of [[34, 60], [60, 32], [-32, -44], [36, 36]]) {
+    const more = { parking: [rectangle(...q, 56, 56)] },
+      text = faults([{ kind, x: q[0], z: q[1] }], more).find((one) => /It fits at/.test(one)) ?? assert.fail(`${kind} at ${q}`),
       [, x, z] = /It fits at \[(-?\d+), (-?\d+)\]/.exec(text);
-    assert.deepEqual(faults([{ kind, x: +x, z: +z }]).filter((one) => /fits|room/.test(one)), [], `${kind} at ${q}`);
+    assert.deepEqual(faults([{ kind, x: +x, z: +z }], more).filter((one) => /fits|room/.test(one)), [], `${kind} at ${q}`);
+    // One at a street steps aside by itself instead.
+    assert.deepEqual(faults([{ kind, x: q[0] > 0 ? 6 : -6, z: q[1] }]).filter((one) => /fits|room/.test(one)), [], `${kind} at the street`);
   }
   // Nor does a path run through it there.
   const lead = { streets: [...cross, { kind: "minor", p: [[-150, 62], [150, 62]] }], paths: [[[70, 0], [70, 62]]] },
-    aside = /It fits at \[(-?\d+), (-?\d+)\]/.exec(faults([{ kind: "castle", x: 81, z: 7 }], lead).join("\n"));
+    aside = /It fits at \[(-?\d+), (-?\d+)\]/.exec(faults([{ kind: "castle", x: 81, z: -4 }], lead).join("\n"));
   if (aside) assert.deepEqual(faults([{ kind: "castle", x: +aside[1], z: +aside[2] }], lead).filter((one) => /castle/.test(one)), []);
   const streams = [{ kind: "river", w: 12, deep: 2, p: [[-150, 110], [150, 110]] }];
   assert.deepEqual(faults([{ kind: "crane", x: 70, z: 98.5 }], { streams }).filter((one) => /crane/.test(one)), []);
   meets({ streams }, /crane at \[70, 85\] has no water below its arm\. Put it 4 to 6 m/, { kind: "crane", x: 70, z: 85 });
-  meets({ streams }, /crane at \[70, 106\] .* meets the water\. It fits at/, { kind: "crane", x: 70, z: 106 });
+  assert.deepEqual(faults([{ kind: "crane", x: 70, z: 106 }], { streams }).filter((one) => /crane/.test(one)), [], "it steps ashore");
+  meets({ streams: [{ ...streams[0], w: 60 }] }, /crane at \[70, 110\] .* meets the water\. It fits at/, { kind: "crane", x: 70, z: 110 });
 });
 
 test("a square with one side told lies in the middle of its block along the other, and one on a street says so", () => {

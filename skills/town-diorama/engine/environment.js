@@ -2,6 +2,7 @@ import { followSun } from "./soft-shade.js";
 import * as T from "three";
 import map from "#town/region.json";
 import { lightByLamps } from "./lamp-light.js";
+import { inWords, say, says, writeWords } from "./page-words.js";
 import "./environment.css";
 
 const { clamp, lerp, smoothstep } = T.MathUtils;
@@ -13,7 +14,6 @@ const weathered = [(west + east) / 2, (north + south) / 2, (east - west) / 2, (s
 
 const seasons = {
   spring: {
-    label: "봄",
     rise: 6.2,
     set: 18.8,
     altitude: 0.85,
@@ -24,7 +24,6 @@ const seasons = {
     colors: [0xffc3cf, 0xffe6ea],
   },
   summer: {
-    label: "여름",
     rise: 5.2,
     set: 19.8,
     altitude: 1.02,
@@ -34,7 +33,6 @@ const seasons = {
     drift: 0,
   },
   autumn: {
-    label: "가을",
     rise: 6.5,
     set: 18.1,
     altitude: 0.76,
@@ -45,7 +43,6 @@ const seasons = {
     colors: [0xd9702f, 0xecbc45],
   },
   winter: {
-    label: "겨울",
     rise: 7.6,
     set: 17.4,
     altitude: 0.56,
@@ -56,10 +53,10 @@ const seasons = {
   },
 };
 const weathers = {
-  clear: { label: "맑음", cloud: 0, rain: 0, snow: 0 },
-  cloudy: { label: "흐림", cloud: 0.62, rain: 0, snow: 0 },
-  rain: { label: "비", cloud: 1, rain: 1, snow: 0 },
-  snow: { label: "눈", cloud: 0.7, rain: 0, snow: 1 },
+  clear: { cloud: 0, rain: 0, snow: 0 },
+  cloudy: { cloud: 0.62, rain: 0, snow: 0 },
+  rain: { cloud: 1, rain: 1, snow: 0 },
+  snow: { cloud: 0.7, rain: 0, snow: 1 },
 };
 
 const color = (hex) => new T.Color(hex);
@@ -374,30 +371,31 @@ export function createEnvironment({
   container.innerHTML = `
     <div class="climate">
       <fieldset>
-        <legend>시간</legend>
+        <legend${says({ say: "time" })}></legend>
         <div class="climate-clock">
           <output></output>
-          <button type="button" class="climate-auto" title="4분 동안 하루가 흐릅니다">자동 흐름</button>
+          <button type="button" class="climate-auto"${says({ say: "auto", tip: "autoTold" })}></button>
         </div>
-        <input type="range" min="0" max="23.75" step="0.25" aria-label="시각">
+        <input type="range" min="0" max="23.75" step="0.25"${says({ name: "hour" })}>
       </fieldset>
       ${[
-        ["season", "계절", seasons],
-        ["weather", "날씨", weathers],
+        ["season", "season", seasons],
+        ["weather", "sky", weathers],
       ]
         .map(
           ([kind, title, choices]) => `<fieldset>
-        <legend>${title}</legend>
-        <div class="climate-options">${Object.entries(choices)
+        <legend${says({ say: title })}></legend>
+        <div class="climate-options">${Object.keys(choices)
           .map(
-            ([id, { label }]) =>
-              `<button type="button" data-${kind}="${id}">${label}</button>`,
+            (id) =>
+              `<button type="button" data-${kind}="${id}"${says({ say: id })}></button>`,
           )
           .join("")}</div>
       </fieldset>`,
         )
         .join("")}
     </div>`;
+  writeWords(container);
   const output = container.querySelector("output");
   const slider = container.querySelector("input");
   const autoButton = container.querySelector(".climate-auto");
@@ -413,10 +411,11 @@ export function createEnvironment({
     const angle = (Math.PI * ((at - set + 24) % 24)) / (24 - set + rise);
     return { angle, height: -Math.sin(angle) };
   }
+  /** The key of the time of day in page-words.js. */
   function period(height) {
-    if (height < -0.3) return "밤";
-    if (height < 0.3) return hour < 12 ? "새벽" : "해 질 녘";
-    return hour < 11 ? "아침" : hour < 15 ? "한낮" : "오후";
+    if (height < -0.3) return "night";
+    if (height < 0.3) return hour < 12 ? "dawn" : "dusk";
+    return hour < 11 ? "morning" : hour < 15 ? "noon" : "afternoon";
   }
   let shownTime, shownSeason;
   function showControls() {
@@ -426,11 +425,12 @@ export function createEnvironment({
     const time = [Math.floor(shown / 60), shown % 60]
       .map((n) => String(n).padStart(2, "0"))
       .join(":");
-    const text = time + period(solar().height);
+    const part = say(period(solar().height)),
+      text = `${time} ${part}`;
     if (text !== shownTime) {
       shownTime = text;
-      output.innerHTML = `${time}<small>${period(solar().height)}</small>`;
-      slider.setAttribute("aria-valuetext", `${time} ${period(solar().height)}`);
+      output.innerHTML = `${time}<small>${part}</small>`;
+      slider.setAttribute("aria-valuetext", text);
       if (document.activeElement !== slider || auto) slider.value = hour;
     }
     if (shownSeason !== season) {
@@ -626,6 +626,7 @@ export function createEnvironment({
 
   document.body.classList.add("environment");
   redress();
+  inWords(showControls);
   ready = true;
   return {
     update,

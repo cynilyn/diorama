@@ -1,5 +1,7 @@
 import { Color, Vector3 } from "three";
+import config from "#town/config.json";
 import data from "#town/region.json";
+import { either, inWords, says, tell } from "./page-words.js";
 import { createWalk, walkMarkup } from "./walk.js";
 import "./walk.css";
 
@@ -11,15 +13,15 @@ export const townSize = `${kilometres(east - west)} × ${kilometres(south - nort
 const LIFT = 0.05, // units above the ground that a view of a place looks at
   LOOK = { az: 0.44, el: 0.68 };
 /** The places that the menu leads to. `size` is how much of the town a view of one shows, in units, and `az` the degrees from which it is looked at. */
-const places = data.sites.map(({ name, x, z, size = 3.4, az }) => ({ name, x, z, size, look: { ...LOOK, ...(az === undefined ? {} : { az: (az * Math.PI) / 180 }) } }));
+const places = data.sites.map(({ name, x, z, size = 3.4, az }, i) => ({ names: [name, config.english.places[i]], get name() { return either(this.names); }, x, z, size, look: { ...LOOK, ...(az === undefined ? {} : { az: (az * Math.PI) / 180 }) } }));
 
 export const mapMarkup = `
   <div id="siteLabels" hidden><svg aria-hidden="true"></svg></div>
-  <div id="landmarks" role="group" aria-label="명소로 이동" hidden>${places
-    .map(({ name }, i) => `<button data-landmark="${i}">${name}</button>`)
+  <div id="landmarks" role="group" ${says({ name: "places" })} hidden>${places
+    .map((_, i) => `<button data-landmark="${i}"></button>`)
     .join("")}</div>
-  <section id="environment" aria-label="환경 설정" hidden></section>
-  <section id="walker" aria-label="산책" hidden>${walkMarkup}</section>`;
+  <section id="environment" ${says({ name: "settings" })} hidden></section>
+  <section id="walker" ${says({ name: "walk" })} hidden>${walkMarkup}</section>`;
 
 /**
  * The town with the names on it, the list of its places and walks through its streets.
@@ -44,10 +46,11 @@ export function createTownMap({
     obstacles = [];
 
   let noticeTimer;
-  function notify(text, ms) {
+  /** Shows a text of page-words.js, or none. */
+  function notify(key, ms) {
     clearTimeout(noticeTimer);
-    notice.textContent = text;
-    notice.hidden = !text;
+    if (key) tell(notice, { say: key });
+    notice.hidden = !key;
     if (ms) noticeTimer = setTimeout(() => (notice.hidden = true), ms);
   }
   function touch() {
@@ -74,6 +77,7 @@ export function createTownMap({
       town.group.visible = false;
       town.setNight(isNight());
       labels = places.map(addLabel);
+      writeNames();
       refresh();
     })();
     return loading;
@@ -81,15 +85,15 @@ export function createTownMap({
   /** Shows the map, building it first. Resolves to whether it is there. */
   async function show() {
     if (ready) return true;
-    notify("지도를 불러오는 중");
+    notify("loading");
     try {
       await load();
     } catch (error) {
       console.error(error);
-      notify("지도를 불러오지 못했어요. 새로고침해 주세요.");
+      notify("failed");
       return false;
     }
-    notify("");
+    notify();
     if (ready) return true; // another caller waited for the same map
     ready = true;
     town.group.visible = true;
@@ -103,13 +107,10 @@ export function createTownMap({
   }
 
   // The names on it
-  function addLabel({ name, x, z }, index) {
+  function addLabel({ x, z }, index) {
     const button = document.createElement("button");
     button.dataset.site = index;
     button.innerHTML = "<i></i><span></span>";
-    button.querySelector("span").textContent = name;
-    button.setAttribute("aria-label", name);
-    button.title = name;
     button.onclick = () => {
       selected = index;
       refresh();
@@ -123,6 +124,15 @@ export function createTownMap({
     lead.innerHTML = '<path/><circle r="4"/>';
     svg.append(lead);
     return { button, lead, point: new Vector3(x, town.ground(x, z) + 0.12, z), width: 0, height: 0, slot: 0 };
+  }
+  function writeNames() {
+    list.childNodes.forEach((button, i) => (button.textContent = places[i].name));
+    labels.forEach(({ button }, i) => {
+      const { name } = places[i];
+      button.querySelector("span").textContent = button.title = name;
+      button.setAttribute("aria-label", name);
+    });
+    touch();
   }
   function refresh() {
     labels.forEach(({ button }, i) => button.setAttribute("aria-pressed", String(i === selected)));
@@ -251,6 +261,7 @@ export function createTownMap({
   // The list of places
   const list = byId("landmarks"),
     listOpener = byId("landmark");
+  inWords(writeNames);
   listOpener.setAttribute("aria-controls", "landmarks");
   listOpener.setAttribute("aria-expanded", "false");
   function toggleList(on) {
@@ -331,7 +342,7 @@ export function createTownMap({
     });
     const { x, z, az } = view.target;
     if (!walk.enter({ x, z, yaw: az })) {
-      notify("근처에서 걸을 수 있는 길을 찾지 못했어요.", 4000);
+      notify("noStreet", 4000);
       return false;
     }
     view.setLocked(true);
@@ -370,8 +381,8 @@ export function createTownMap({
 
   return {
     show,
-    /** Shows a place by its name, if there is one. */
-    showPlace: (name) => visitPlace(places.find((o) => o.name === name)),
+    /** Shows a place by its name in either language, if there is one. */
+    showPlace: (name) => visitPlace(places.find(({ names }) => names.includes(name))),
     showView: visitView,
     startWalk,
     project,

@@ -29,6 +29,7 @@ function zoneAt([x, z]) {
 export const plan = {
   id: "deulmaru",
   title: "들마루",
+  english: { "뒷산": "Hill behind the town" },
   size: 400,
   seed: 4,
   height,

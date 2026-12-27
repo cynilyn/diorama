@@ -308,11 +308,12 @@ test("faults name what is wrong and where", () => {
   told({ height: () => 8, streams: [{ kind: "river", p: [[-150, 80], [150, 80]] }], paths: [[[-150, 92], [150, 92]]] }, /\(path\) runs along the bank of a stream for \d+ m, up to \[\d+, 9[23]\]\. Keep it 16 m/);
   // One zone in the midst of another cannot be divided by a line.
   told({ zoneAt: ([x, z]) => ((Math.floor(x / 18) + Math.floor(z / 18)) % 2 ? "wood" : "farm") }, /is all "farm", but zoneAt\(\) tells "wood" for \d+% of it/);
-  told({ theme: "european", height: () => 40 }, /lowest ground of the town is 40 m high.*Take 34 m off `height`/);
   const sea = [[-150, 60], [150, 60], [150, 150], [-150, 150]],
     shore = sea.slice(0, 2),
     coast = { sea, shore, streets: [streets[0], { kind: "minor", p: [[0, -150], [0, 60]] }] },
     alone = (list) => assert.deepEqual(faults(plain(list)), []);
+  // Without a sea such a town is lowered by itself, see countryside.test.js.
+  told({ ...coast, theme: "european", height: () => 40 }, /lowest ground of the town is 40 m high.*Take 34 m off `height`/);
   alone(coast);
   told({ sea, shore }, /street \(minor\) runs into the sea at \[0, 6\d\]/);
   told({ ...coast, sites: [{ keep: rectangle(60, 100, 40, 40), buildings: [house(60, 100)] }] }, /stands in the sea/);

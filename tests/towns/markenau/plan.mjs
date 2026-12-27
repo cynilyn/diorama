@@ -43,6 +43,7 @@ export const plan = {
     { kind: "townhall", x: -100, z: 170, look: "red" },
     { kind: "windmill", x: 230, z: -200 },
     { kind: "ruin", x: -230, z: -220 },
+    { kind: "farmstead", x: -146, z: -113 },
     { kind: "crane", x: 0, z: 231 },
   ],
 };

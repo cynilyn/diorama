@@ -1,6 +1,6 @@
 // Makes the web site with the example towns, for GitHub Pages:
 //   node site/make.mjs [--publish]
-// Writes .site/ with a page for each example, its pictures, and index.html from page.mjs, which leads to them.
+// Writes .site/ with a page for each example, its pictures, and from page.mjs index.html and en.html, which lead to them.
 // Nothing of it belongs into main, which holds no pictures.
 //   --publish   also puts it on the branch gh-pages of `origin` as its only commit, so that old pictures do not pile up
 import { spawnSync } from "node:child_process";
@@ -9,22 +9,22 @@ import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { complete, openBrowser, start } from "../skills/town-diorama/tools/browser.mjs";
 import { builtPage, isStarted, skill } from "../skills/town-diorama/tools/town-files.mjs";
-import { indexPage, WIDTHS } from "./page.mjs";
+import { indexPage, TEXTS, WIDTHS } from "./page.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url)),
   folder = join(root, ".site");
 /** Where the site is, and the repository that it belongs to. */
 export const REPOSITORY = "cynilyn/diorama",
   ADDRESS = `https://${REPOSITORY.replace("/", ".github.io/")}/`;
-/** What somebody may ask for, as an example. */
-export const ASK = "뒤에 산이 있고 앞에 항구가 있는 도시";
+/** What somebody may ask for, as an example in each language. */
+export const ASK = { ko: "뒤에 산이 있고 앞에 항구가 있는 도시", en: "a town with a mountain behind it and a harbour in front" };
 /** The towns on it, the first one largest. */
 export const TOWNS = [
-  { id: "noeulpo", name: "노을포", about: "600m, 산과 철길과 항구" },
-  { id: "solyeoul", name: "솔여울", about: "600m, 강이 휘감은 산골" },
-  { id: "deulmaru", name: "들마루", about: "400m, 들 가운데의 장터" },
-  { id: "fellenbruck", name: "펠렌브루크", about: "600m, 광장과 운하가 있는 유럽풍 마을" },
-  { id: "wanhoi", name: "灣海 · 완호이", about: "480m, 산과 부두 사이의 홍콩풍 도심" },
+  { id: "noeulpo", name: "노을포", about: "600m, 산과 철길과 항구", en: { name: "Noeulpo", about: "600 m, a mountain, a railway and a harbour" } },
+  { id: "solyeoul", name: "솔여울", about: "600m, 강이 휘감은 산골", en: { name: "Solyeoul", about: "600 m, a mountain town in a river bend" } },
+  { id: "deulmaru", name: "들마루", about: "400m, 들 가운데의 장터", en: { name: "Deulmaru", about: "400 m, a market village among rice fields" } },
+  { id: "fellenbruck", name: "펠렌브루크", about: "600m, 광장과 운하가 있는 유럽풍 마을", en: { name: "Fellenbruck", about: "600 m, an old European town with a square and a canal" } },
+  { id: "wanhoi", name: "灣海 · 완호이", about: "480m, 산과 부두 사이의 홍콩풍 도심", en: { name: "Wanhoi", about: "480 m, a city centre in the style of Hong Kong" } },
 ];
 
 /** Runs a program and returns what it tells. Throws with its own words if it fails, was stopped or is not there. */
@@ -188,10 +188,10 @@ async function main() {
   }
   const bytes = TOWNS.map(({ id }) => statSync(join(folder, `${id}.html`)).size),
     megabytes = (bytes.reduce((sum, n) => sum + n, 0) / bytes.length / 1e6).toFixed(1),
-    page = indexPage(TOWNS, sizes, { repository: REPOSITORY, address: ADDRESS, ask: ASK, megabytes }),
-    lost = filesOf(page).filter((file) => !existsSync(join(folder, file)));
-  if (lost.length) throw new Error(`The first page leads to ${lost.join(", ")}, which nobody has made.`);
-  writeFileSync(join(folder, "index.html"), page);
+    pages = Object.entries(TEXTS).map(([language, { file }]) => [file, indexPage(TOWNS, sizes, { repository: REPOSITORY, address: ADDRESS, ask: ASK, megabytes }, language)]);
+  for (const [file, page] of pages) writeFileSync(join(folder, file), page);
+  const lost = pages.flatMap(([, page]) => filesOf(page)).filter((file) => !existsSync(join(folder, file)));
+  if (lost.length) throw new Error(`A first page leads to ${lost.join(", ")}, which nobody has made.`);
   writeFileSync(join(folder, ".nojekyll"), ""); // the pages are complete as they are
   console.log(`${join(folder, "index.html")}\n${TOWNS.length} towns`);
   if (publishing) publish();

@@ -10,6 +10,7 @@ export const LANDMARKS = {
   castle: { name: "성", wide: 48, deep: 44, looks: 0 },
   ruin: { name: "망루", wide: 36, deep: 30, looks: 0, round: 16.5 },
   windmill: { name: "풍차", wide: 17, deep: 17, looks: 0, round: 8.5 },
+  farmstead: { name: "농가", wide: 36, deep: 30, looks: 0 },
   crane: { name: "기중기", wide: 7.4, deep: 8.8, looks: 270 },
   vineyard: { name: "포도밭" },
 };

@@ -97,3 +97,22 @@ test("models that the map does not list are obstacles too", () => {
   assert.ok(path.move({ x: 0.5, z: 0, floor: 0 }, 1, 0).x <= 1);
   assert.ok(path.start(0, 0).x <= -0.1);
 });
+
+test("a walk near the end of a lane does not start among the cars of the street it leads to", () => {
+  const lane = road([[0, 0], [0, -1]], { w: 4 });
+  const start = (roads) => createWalkPath({ roads, buildings: [] }, flat).start(0, 0);
+  const spot = start([lane, road([[-2, 0], [2, 0]], { w: 7 })]);
+  assert.ok(Math.abs(spot.z) * METRES > 3.5, `${spot.z * METRES} m from the middle of the street`);
+  assert.ok(Math.hypot(spot.x, spot.z) * METRES < 10, "and yet near by");
+  const only = start([lane]);
+  close(Math.hypot(only.x, only.z), 0);
+  // At the corner of two lanes nothing is in the way, as before.
+  const corner = start([lane, road([[-2, 0], [2, 0]], { w: 4 })]);
+  close(Math.hypot(corner.x, corner.z), 0);
+  const far = start([lane, road([[-2, 0], [2, 0]], { w: 4 }), road([[-2, 0.3], [2, 0.3]], { w: 7 })]);
+  close(Math.hypot(far.x, far.z), 0); // rather than on a pavement 45 m away
+  // The pavement of a street runs on over the mouth of another one.
+  const [a, b] = [road([[-2, 0], [2, 0]], { w: 7 }), road([[0, -2], [0, 2]], { w: 7 })];
+  const beside = start([a, b]);
+  for (const n of [beside.x, beside.z]) assert.ok(Math.abs(n) * METRES > 3.5);
+});

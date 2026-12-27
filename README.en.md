@@ -4,17 +4,17 @@
 
 A skill for Claude Code and Codex that makes a small 3D town from one sentence. The result is a single HTML file. It does not use an image generation model. The AI picks the coordinates of the mountains, rivers and main roads, then code fills in the alleys and houses and draws everything with Three.js. The town is real 3D, so you can turn it around and walk down its streets. If something looks wrong, you can have that spot fixed without changing the rest.
 
-[![Noeulpo, a town with a mountain, a railway and a harbour](https://cynilyn.github.io/diorama/noeulpo.jpg)](https://cynilyn.github.io/diorama/)
+[![Noeulpo, a town with a mountain, a railway and a harbour](https://cynilyn.github.io/diorama/noeulpo.jpg)](https://cynilyn.github.io/diorama/en.html)
 
-You can open five towns in the [demo](https://cynilyn.github.io/diorama/) without installing anything.
+You can open five towns in the [demo](https://cynilyn.github.io/diorama/en.html) without installing anything.
 
-| [![Solyeoul](https://cynilyn.github.io/diorama/solyeoul.jpg)](https://cynilyn.github.io/diorama/solyeoul.html) | [![Deulmaru](https://cynilyn.github.io/diorama/deulmaru.jpg)](https://cynilyn.github.io/diorama/deulmaru.html) |
+| [![Solyeoul](https://cynilyn.github.io/diorama/solyeoul.jpg)](https://cynilyn.github.io/diorama/solyeoul.html?lang=en) | [![Deulmaru](https://cynilyn.github.io/diorama/deulmaru.jpg)](https://cynilyn.github.io/diorama/deulmaru.html?lang=en) |
 |---|---|
 | Solyeoul, a mountain town in a river bend | Deulmaru, a market village among rice fields |
-| [![Fellenbruck](https://cynilyn.github.io/diorama/fellenbruck.jpg)](https://cynilyn.github.io/diorama/fellenbruck.html) | [![Wanhoi](https://cynilyn.github.io/diorama/wanhoi.jpg)](https://cynilyn.github.io/diorama/wanhoi.html) |
+| [![Fellenbruck](https://cynilyn.github.io/diorama/fellenbruck.jpg)](https://cynilyn.github.io/diorama/fellenbruck.html?lang=en) | [![Wanhoi](https://cynilyn.github.io/diorama/wanhoi.jpg)](https://cynilyn.github.io/diorama/wanhoi.html?lang=en) |
 | Fellenbruck, an old European town | Wanhoi, a city centre in the style of Hong Kong |
 
-You can write your request in English, and the AI answers in English. The skill itself is written in Korean, though, and so are the demo page and the buttons in every town. There are three styles: Korean (the default), old European and Hong Kong. Other styles are not built in. Shop signs are in Korean, German or Chinese, depending on the style. The buttons are explained [below](#looking-around).
+You can write your request in English, and the AI answers in English. The buttons and place names in a town are in English too, unless your browser is set to Korean. The skill itself is written in Korean, though. There are three styles: Korean (the default), old European and Hong Kong. Other styles are not built in. Shop signs are in Korean, German or Chinese, depending on the style. The buttons are explained [below](#looking-around).
 
 ## Install
 
@@ -52,9 +52,11 @@ Drag to move, right-drag (or Shift-drag) to turn, scroll to zoom. On a phone, dr
 
 | Button | Icon | What it does |
 |---|---|---|
-| 환경 | cloud | time of day, season (봄 spring, 여름 summer, 가을 autumn, 겨울 winter) and weather (맑음 clear, 흐림 cloudy, 비 rain, 눈 snow) |
-| 밤 / 낮 | moon / sun | switches to night / back to day |
-| 산책 | walking person | puts you on the street. Walk with WASD, drag to look around, leave with Esc. On a phone, use the pad at the bottom left, and the button at the top left to leave |
+| Weather | cloud | time of day, season, weather and the language of the page |
+| Night / Day | moon / sun | switches to night / back to day |
+| Walk | walking person | puts you on the street. Walk with WASD, drag to look around, leave with Esc. On a phone, use the pad at the bottom left, and the button at the top left to leave |
+
+The page is in Korean in a Korean browser and in English in any other. To choose the language for the people you send a link to, add `?lang=en` or `?lang=ko` to the address.
 
 On a phone the town starts paused. Press the play button at the top to get cars and people moving.
 

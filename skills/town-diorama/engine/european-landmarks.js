@@ -635,6 +635,83 @@ const chapel = {
   },
 };
 
+/** A farm between its fields: the house with its gable to the lane, a barn across the yard, a wagon and a dung heap. */
+const farmstead = {
+  clearance: 0.0008,
+  lamps: () => [[-3.4, 5.5]],
+  draw(b) {
+    const BOARDS = 0x8a6a4c,
+      EARTH = 0xb39f7c,
+      THATCH = 0x9c5a38;
+    b.box(2.6, -0.02, 4.4, 19, 0.12, 19.6, EARTH);
+    // The house, half of stone and half of timber, under a large roof.
+    const [hx, hz] = [-10.4, -0.6];
+    b.box(hx, 1.7, hz, 8.8, 3.4, 15, PLASTER);
+    b.box(hx, 0.4, hz, 9.1, 0.8, 15.3, SAND);
+    b.beam(hx, 4.5, hz, 9.1, 2.4, 15.2, PLASTER);
+    b.roof(hx, 8.5, hz, 10.4, 5.8, 16.2, CLAY, { top: [0, 16.2], tiled: true });
+    for (const z of [8.06, -8.06]) b.roof(hx, 8.1, hz + z, 9.4, 5, 0.12, PLASTER, { top: [0, 0.12] });
+    for (const side of [-1, 1]) {
+      for (const [y, wide] of [[3.4, 9.1], [5.6, 9.1], [7.7, 5.2]]) b.box(hx, y, hz + side * (y > 6 ? 8.14 : 7.66), wide, 0.22, 0.12, TIMBER, 0, true);
+      for (const s of [-4.4, -2.2, 0, 2.2, 4.4]) b.box(hx + s, 4.5, hz + side * 7.66, 0.22, 2.2, 0.12, TIMBER, 0, true);
+      for (const s of [-1.2, 1.2]) b.box(hx + s, 6.7, hz + side * 8.14, 0.2, 1.9, 0.12, TIMBER, 0, true);
+      b.box(hx, 6.6, hz + side * 8.16, 0.9, 1.1, 0.12, DARK, 0, true, side > 0);
+    }
+    for (const s of [-2.6, 1.6]) b.box(hx + s, 2, hz - 7.56, 1, 1.2, 0.12, DARK, 0, true, s > 0);
+    for (const side of [-1, 1]) {
+      for (let t = -7.4; t <= 7.5; t += 2.1) b.box(hx + side * 4.58, 4.5, hz + t, 0.12, 2.3, 0.22, TIMBER, 0, true);
+      for (const y of [3.4, 5.6]) b.box(hx + side * 4.58, y, hz, 0.12, 0.22, 15.2, TIMBER, 0, true);
+      for (const t of [-5.3, -1.1, 3.1]) for (const y of [2, 4.5]) if (!(side > 0 && t === -1.1 && y === 2)) b.box(hx + side * 4.6, y, hz + t, 0.14, 1.2, 1, DARK, 0, true, y > 3);
+    }
+    for (const s of [-2.6, 2.6]) b.box(hx + s, 1.9, hz + 7.56, 1.1, 1.3, 0.12, DARK, 0, true, s > 0);
+    for (const s of [-1.1, 1.1]) b.box(hx + s, 4.5, hz + 7.74, 0.9, 1.1, 0.12, DARK, 0, true, true);
+    b.box(hx + 4.5, 1.4, hz - 1.1, 0.2, 2.5, 1.4, WOOD, 0, true);
+    b.box(hx + 5.2, 0.15, hz - 1.1, 1.3, 0.3, 2, STONE, 0, true);
+    b.box(hx + 1.4, 11.2, hz - 3, 1, 2.6, 1, CLAY);
+    // The barn across the yard, of boards on a foot of stone, with a gate as high as a loaded wagon.
+    const [bx, bz] = [6.2, -9.6];
+    b.box(bx, 2.9, bz, 19.6, 5.8, 9.4, BOARDS);
+    b.box(bx, 0.5, bz, 19.9, 1, 9.7, SAND);
+    b.roof(bx, 8.8, bz, 21, 6, 11, THATCH, { top: [21, 0], tiled: true });
+    for (const side of [-1, 1]) b.roof(bx + side * 9.74, 8.4, bz, 0.12, 5.2, 9.4, BOARDS, { top: [0.12, 0] });
+    for (let s = -9.4; s <= 9.5; s += 1.88) for (const side of [-1, 1]) b.box(bx + s, 3.4, bz + side * 4.74, 0.18, 4.8, 0.1, TIMBER, 0, true);
+    for (const side of [-1, 1]) {
+      for (let t = -4; t <= 4.1; t += 2) b.box(bx + side * 9.86, 3.4, bz + t, 0.1, 4.8, 0.18, TIMBER, 0, true);
+      b.box(bx + side * 9.86, 5.7, bz, 0.12, 0.26, 9.5, TIMBER, 0, true);
+      b.box(bx, 5.7, bz + side * 4.76, 19.6, 0.26, 0.12, TIMBER, 0, true);
+      b.box(bx + side * 9.86, 7.6, bz, 0.12, 1.3, 1.3, DARK, 0, true);
+    }
+    for (const s of [-6.6, 0.9, 6.8]) b.box(bx + s, 2.6, bz - 4.8, 1.2, 1, 0.12, DARK, 0, true);
+    b.box(bx + 0.9, 2.3, bz + 4.8, 4.2, 4.4, 0.14, DARK, 0, true);
+    for (const side of [-1, 1]) b.box(bx + 0.9 + side * 3, 2.3, bz + 5.1, 2.1, 4.3, 0.16, WOOD, side * 0.5, true);
+    for (const s of [-6.6, 6.8]) b.box(bx + s, 1.5, bz + 4.8, 1.3, 2.4, 0.12, TIMBER, 0, true);
+    for (const s of [-3.4, 5.2]) b.box(bx + s, 4.6, bz + 4.8, 0.9, 0.9, 0.12, DARK, 0, true);
+    // Sties along the eastern side, lower than the rest.
+    b.box(14.4, 1.3, 2.4, 4.4, 2.6, 9.6, PLASTER);
+    b.roof(14.4, 3.7, 2.4, 5.4, 2.2, 10.6, CLAY, { top: [0, 10.6], tiled: true });
+    for (const z of [-0.6, 2.4, 5.4]) b.box(12.16, 1, z, 0.12, 1.7, 1.1, TIMBER, 0, true);
+    // A dung heap, a trough and a hay wagon in the yard.
+    b.roof(8.6, 0.6, 6.4, 4.2, 1.2, 3.2, 0x6a5238, { top: [2.6, 1.8] });
+    b.box(-2.2, 0.4, -0.4, 0.9, 0.8, 2.8, STONE);
+    b.box(-2.2, 0.78, -0.4, 0.6, 0.1, 2.4, WATER, 0, true);
+    b.box(2.6, 1.1, 3.4, 4.6, 0.24, 1.9, WOOD, 0.3);
+    b.roof(2.6, 1.95, 3.4, 4.8, 1.5, 2.1, 0xcdb260, { top: [3.8, 1.2], yaw: 0.3 });
+    for (const s of [-1.5, 1.5]) for (const t of [-1, 1]) b.box(2.6 + s * 0.955 + t * 0.296, 0.55, 3.4 - s * 0.296 + t * 0.955, 1.1, 0.75, 0.12, TIMBER, 0.3, true);
+    // Hens, the farmer and a fence at the lane.
+    for (const [x, z] of [[5.2, 8.6], [5.9, 9.3], [4.4, 9.6], [6.8, 8.4], [-0.6, 6.8]]) b.box(x, 0.24, z, 0.42, 0.36, 0.24, x % 1 > 0.5 ? 0xe9e0cc : 0xa5603a, x * 3, true);
+    for (const [x, z, turn] of [[0.4, 1.4, 2], [9.4, -3.2, 0.3]]) b.person(x, 0, z, turn);
+    for (const [from, to] of [[-16.6, -6.4], [9.6, 16.8]]) {
+      for (let x = from; x <= to + 0.01; x += (to - from) / 5) b.box(x, 0.5, 14, 0.14, 1, 0.14, WOOD, 0, true);
+      for (const y of [0.45, 0.85]) b.box((from + to) / 2, y, 14, to - from, 0.1, 0.08, WOOD, 0, true);
+    }
+    b.tree(-3.6, 0, 9.6, 3.4);
+    b.tree(-15.6, 0, 11, 2);
+    b.shrub(-11.4, 0, 10.6, 0.9);
+    b.shrub(-8.8, 0, 11.4, 0.8);
+    lantern(b, -3.4, 5.5);
+  },
+};
+
 /** The wall of a castle from one tower to the next with a walk behind its teeth. */
 function rampart(b, [x0, z0], [x1, z1], high, tone) {
   const long = Math.hypot(x1 - x0, z1 - z0),
@@ -732,7 +809,7 @@ const castle = {
   },
 };
 
-const models = { square, townhall: townHall, church, chapel, castle, ruin, windmill, crane, vineyard };
+const models = { square, townhall: townHall, church, chapel, castle, ruin, windmill, farmstead, crane, vineyard };
 /** The landmarks of a plan, as the maker placed them, in the way of the `sites` of places.js, see regional-models.js. */
 export const landmarkSites = (list) => list.map((given, i) => {
   const { wide, deep } = LANDMARKS[given.kind],

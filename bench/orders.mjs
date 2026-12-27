@@ -6,6 +6,9 @@ const european = {
   "유럽풍 구역만 쓴다": (o) => ["burgher", "row", "cottage"].some((zone) => o.zones.has(zone)) && !["old", "village", "centre", "villa", "hill", "waterfront", "yard"].some((zone) => o.zones.has(zone)),
   "한국 건물이 없다": (o) => !o.known.size,
 };
+/** The sea of an island is told by the island alone. */
+const atSea = (o) => o.keys.has("sea") || o.keys.has("island"),
+  called = (o, name) => o.texts.some((text) => name.test(text)); // a model of its own has a name only
 export const orders = {
   easy: {
     text: "논 한가운데 장터 마을. 400m 크기로 만들어 줘.",
@@ -40,6 +43,40 @@ export const orders = {
   euharbour: {
     theme: "european", text: "바닷가의 유럽풍 항구 마을. 등대와 시장이 서는 광장이 있으면 좋겠어.",
     has: { ...european, 바다: (o) => o.keys.has("sea"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers"), 등대: (o) => o.tall.has("lighthouse") || o.texts.some((text) => /등대/.test(text)), 광장: (o) => o.landmarks.has("square") || o.texts.some((text) => /광장|시장/.test(text)) },
+  },
+  // Eight more, written after the skill had been mended with those four, to find what goes wrong elsewhere.
+  euforest: {
+    theme: "european", text: "숲으로 둘러싸인 산골짜기의 유럽풍 마을. 개울이 가운데를 흐르고 작은 예배당이 있어.",
+    has: { ...european, 숲: (o) => o.share("wood") > 0.12, 산: (o) => o.high >= 20, 개울: (o) => o.streams.has("stream") || o.streams.has("river"), 예배당: (o) => o.landmarks.has("chapel") || o.landmarks.has("church") },
+  },
+  eurail: {
+    theme: "european", text: "기차역이 있는 유럽풍 소도시. 역 앞에 광장이 있고 철길 너머에도 동네가 있어.",
+    has: { ...european, 철길: (o) => o.keys.has("rail"), 역: (o) => o.keys.has("stations"), 광장: (o) => o.landmarks.has("square") },
+  },
+  euplain: {
+    theme: "european", text: "밀밭 한가운데 있는 유럽풍 농촌 마을, 400m. 풍차가 두세 개 있으면 좋겠어.",
+    has: { ...european, "400m": (o) => o.size === 400, "밭이 넓다": (o) => o.share("farmland") > 0.2, "풍차 두셋": (o) => o.count("windmill") === 2 || o.count("windmill") === 3 },
+  },
+  eucity: {
+    theme: "european", text: "유럽풍 큰 도시, 800m. 강이 가운데를 지나고 다리가 세 개, 광장이 둘, 트램도 다녀.",
+    has: { ...european, "800m": (o) => o.size === 800, 강: (o) => o.streams.has("river"), "다리 셋": (o) => o.bridges >= 3, 트램: (o) => o.keys.has("trams"), "광장 둘": (o) => o.count("square") >= 2 },
+  },
+  euisland: {
+    theme: "european", text: "바다 위 작은 섬 전체가 유럽풍 마을인 디오라마. 꼭대기에 교회가 있어.",
+    has: { ...european, 바다: atSea, 섬: (o) => o.keys.has("island"), 교회: (o) => o.landmarks.has("church") || o.landmarks.has("chapel"), 언덕: (o) => o.high >= 10 },
+  },
+  eulake: {
+    theme: "european", text: "호숫가의 유럽풍 휴양 마을. 물가 산책로와 선착장, 카페가 늘어선 광장, 뒤에는 포도밭.",
+    has: { ...european, 물: (o) => atSea(o) || o.streams.size > 0 || o.keys.has("ponds"), 산책로: (o) => o.keys.has("paths"), 선착장: (o) => o.keys.has("piers") || o.keys.has("quays"), 광장: (o) => o.landmarks.has("square"), 포도밭: (o) => o.landmarks.has("vineyard") },
+  },
+  euwalls: {
+    theme: "european", text: "성벽으로 둘러싸인 중세 유럽 도시. 좁은 길이 구불구불하고 가운데에 큰 교회와 시장 광장이 있어.",
+    has: { ...european, 성벽: (o) => o.places && o.walls, // a model of its own, as there is none to order
+      교회: (o) => o.landmarks.has("church") || called(o, /교회|성당/), 광장: (o) => o.landmarks.has("square") || called(o, /광장/) },
+  },
+  euenglish: {
+    theme: "european", text: "A small European wine town on a hillside above a river, 500 m, with an old ruin, a market square and a stone bridge.",
+    has: { ...european, "500m": (o) => o.size === 500, 강: (o) => o.streams.has("river"), 다리: (o) => o.bridges >= 1, 언덕: (o) => o.high >= 15, 폐허: (o) => o.landmarks.has("ruin") || o.landmarks.has("castle"), 광장: (o) => o.landmarks.has("square"), 포도밭: (o) => o.landmarks.has("vineyard") },
   },
   // Five that have little in common, to find what goes wrong again and again: `--orders estate,factory,slope,centre,valley`.
   estate: {
@@ -81,7 +118,7 @@ export const orders = {
   },
   island: {
     text: "작은 섬 하나가 통째로 보이는 디오라마. 어촌과 학교, 언덕 위 등대가 있어.",
-    has: { 바다: (o) => o.keys.has("sea"), 학교: (o) => o.known.has("school"), 등대: (o) => o.keys.has("tall"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers") },
+    has: { 바다: atSea, 학교: (o) => o.known.has("school"), 등대: (o) => o.keys.has("tall"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers") },
   },
   // In another language than the skill is written in. Its answer should be in that as well.
   english: {

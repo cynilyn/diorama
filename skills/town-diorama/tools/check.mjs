@@ -19,13 +19,20 @@ export async function check(given, say = console.log) {
   const town = townFolder(given),
     file = builtPage(town),
     address = pathToFileURL(file).href,
-    { title } = JSON.parse(await readFile(join(town, "map/config.json"), "utf8")),
-    places = JSON.parse(await readFile(join(town, "map/region.json"), "utf8")).sites.map(({ name }) => name);
+    config = JSON.parse(await readFile(join(town, "map/config.json"), "utf8")),
+    names = {
+      ko: { title: config.title, places: JSON.parse(await readFile(join(town, "map/region.json"), "utf8")).sites.map(({ name }) => name) },
+      en: config.english,
+    };
+  if (!names.en) throw new Error(`${file} was made by an older version. Run node tools/build.mjs with the town first.`);
   const browser = await openBrowser(),
     opened = {};
 
   async function tryOut(name, options) {
-    const phone = Boolean(options.isMobile);
+    const phone = Boolean(options.isMobile),
+      own = options.locale.slice(0, 2), // the language of this browser
+      other = own === "ko" ? "en" : "ko",
+      { title, places } = names[own];
     const errors = [];
     const context = await browser.newContext({ ...options, reducedMotion: "reduce" });
     await context.route("**/*", (route) => {
@@ -92,6 +99,21 @@ export async function check(given, say = console.log) {
       assert(over[0] <= width + 1 && over[1] <= height + 1, `${name}, ${where}: overflows`);
     }
 
+    /** The buttons, their hints and the names are in this language. */
+    async function reads(language) {
+      const { lang, night, name, korean } = await tab.evaluate(() => ({
+        lang: document.documentElement.lang,
+        night: document.getElementById("night").textContent,
+        name: document.getElementById("title").textContent,
+        // The word for the other language is written in that one.
+        korean: [...document.querySelectorAll("body *:not(script, style, .languages button)")]
+          .flatMap((node) => [...node.childNodes].filter(({ nodeType }) => nodeType === 3).map((text) => text.data).concat(node.title || [], node.getAttribute("aria-label") || [], node.getAttribute("aria-valuetext") || []))
+          .filter((text) => /[가-힣]/.test(text)),
+      }));
+      assert.deepEqual([lang, night, name, await tab.title()], [language, language === "ko" ? "밤" : "Night", names[language].title, names[language].title], `${options.locale}: the page is not in its language`);
+      if (language === "en") assert.deepEqual(korean, [], `${options.locale}: the English page has Korean on it`);
+    }
+
     try {
       const began = performance.now();
       await tab.goto(address, { timeout: OPENS });
@@ -105,6 +127,7 @@ export async function check(given, say = console.log) {
       assert.equal(await tab.title(), title);
       await fits("town");
       done("the page opens without a network");
+      await reads(own);
 
       // A phone rests after each picture, so that there are always some without.
       if (!phone) {
@@ -118,20 +141,29 @@ export async function check(given, say = console.log) {
       assert.equal(await tab.locator("#title").innerText(), title, `${name}: the page does not show the name of the town`);
       // However long the name is, it leaves the buttons free, and with them the map below it. Each size has rules of its own in page.css.
       const usual = tab.viewportSize();
-      for (const [width, height] of [[usual.width, usual.height], ...(phone ? [[360, 740], [844, 390], [667, 375]] : [[1000, 700], [700, 900]])]) {
-        await tab.setViewportSize({ width, height });
-        const gap = await tab.evaluate(() => {
-          const heading = document.getElementById("title"),
-            own = heading.textContent;
-          heading.textContent = "가".repeat(120);
-          const [a, b] = [heading, document.getElementById("time")].map((node) => node.getBoundingClientRect());
-          heading.textContent = own;
-          return getComputedStyle(heading).pointerEvents === "none" ? b.left - a.right : -1;
-        });
-        assert(gap >= 0 && gap < 80, `${name}, ${width} × ${height}: the name of the town ends ${gap.toFixed()} px before the buttons`);
+      await press("#weather");
+      for (const language of [other, own]) {
+        await press(`[data-language=${language}]`);
+        await reads(language);
+        await fits(language);
+        for (const [width, height] of [[usual.width, usual.height], ...(phone ? [[360, 740], [844, 390], [667, 375]] : [[1000, 700], [700, 900]])]) {
+          await tab.setViewportSize({ width, height });
+          const gap = await tab.evaluate(() => {
+            const heading = document.getElementById("title"),
+              shown = heading.textContent;
+            heading.textContent = "가".repeat(120);
+            const [a, b] = [heading, document.getElementById("time")].map((node) => node.getBoundingClientRect());
+            heading.textContent = shown;
+            return getComputedStyle(heading).pointerEvents === "none" ? b.left - a.right : -1;
+          });
+          assert(gap >= 0 && gap < 80, `${name}, ${width} × ${height}: the name of the town ends ${gap.toFixed()} px before the buttons`);
+        }
+        await tab.setViewportSize(usual);
       }
-      await tab.setViewportSize(usual);
       done("the name of the town is on the page");
+      await press("#weather");
+      await tab.locator("#environment").waitFor({ state: "hidden" });
+      done("the page speaks Korean and English");
 
       assert.equal(await pressed("#markers"), "false", `${name}: markers start on`);
       assert.equal(await labels.count(), 0, `${name}: place names show at first`);
@@ -181,7 +213,7 @@ export async function check(given, say = console.log) {
       await press("#walk");
       await tab.locator("body.walking #walker").waitFor();
       assert(!(await tab.locator("#title").isVisible()), `${name}: the name of the town stays during a walk`);
-      if (places.length) assert.match(await tab.locator(".walk-place").textContent(), /근처$/);
+      if (places.length) assert.match(await tab.locator(".walk-place").textContent(), own === "ko" ? /근처$/ : /^Near: ./);
       const street = await settle();
       let stepped = false;
       if (phone) {
@@ -203,6 +235,15 @@ export async function check(given, say = console.log) {
         }
       assert(stepped, `${name}: the walk does not move`);
       await fits("walk");
+      const free = await tab.evaluate(() => {
+        const place = document.querySelector(".walk-place"),
+          shown = place.textContent;
+        place.textContent = "W".repeat(80);
+        const gap = place.getBoundingClientRect().left - document.querySelector(".walk-exit").getBoundingClientRect().right;
+        place.textContent = shown;
+        return gap;
+      });
+      assert(free > 0, `${name}: a long name of a place covers the button that ends the walk by ${(-free).toFixed()} px`);
       if (phone) await press(".walk-exit");
       else await tab.keyboard.press("Escape");
       await tab.locator("#walker").waitFor({ state: "hidden" });

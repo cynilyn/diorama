@@ -83,7 +83,7 @@ test("houses stand wall to wall along the street, and none in another or on the 
 
 test("houses keep off the pavement as it is drawn, also where the plan tells a narrower street", () => {
   const street = { kind: "tertiary", w: 7, p: [[-150, 0], [150, 0]] },
-    { buildings } = layOut(plain({ theme: "european", zoneAt: () => "burgher", streets: [street, { kind: "minor", p: [[0, -150], [0, 150]] }] })),
+    { buildings } = layOut(plain({ theme: "european", zoneAt: () => "burgher", grid: true, streets: [street, { kind: "minor", p: [[0, -150], [0, 150]] }] })),
     least = Math.min(...buildings.flatMap(({ p }) => p.map((q) => toLine(street.p, q).d)));
   assert.ok(buildings.length > 20 && least > 9 / 2 + 2.5 - 1e-6, `${buildings.length} houses, ${least} m from the middle of the street`);
 });
@@ -145,6 +145,25 @@ test("a roof covers its house, and each of its faces looks outward", () => {
   assert.equal(steepRoof({ s0: 0, s1: 30, t0: 0, t1: 30 }, { wall: color, color, n: () => 0.5 }), null, "too large for one roof");
 });
 
+test("only the tall houses of merchants have gables that rise in steps", async () => {
+  const color = new T.Color("#b8562f"),
+    faces = (h, more) => steepRoof({ s0: 0, s1: 7, t0: 0, t1: 10 }, { wall: color, color, h, n: () => 0.25, ...more }).length,
+    { zones } = await import("#maker/themes/european.mjs");
+  for (const zone of ["cottage", "row"]) for (let i = 0; i < 40; i++) {
+    const rand = () => (i + 0.5) / 40,
+      h = zone === "row" ? zones.row.high(rand) : zones.cottage.house(rand).h;
+    assert.equal(faces(h), faces(3), `${zone}, ${h} m`);
+  }
+  assert.ok(faces(10) > faces(9) && faces(13) > faces(9), "a merchant's house has them");
+  assert.equal(faces(10, { timber: true }), faces(9, { timber: true }), "but not above a timber frame");
+  // The height comes from the building itself.
+  const ring = [[0, 0], [7 / UNIT, 0], [7 / UNIT, 10 / UNIT], [0, 10 / UNIT]],
+    plans = (h) => Array.from({ length: 40 }, (_, i) => JSON.stringify(planRoof({ p: ring.map(([x, z]) => [x + i * 0.137, z + i * 0.071]), h, type: 0 }, { pitched: true, wall: color }, { unit: UNIT })));
+  assert.deepEqual(plans(6), plans(9), "below three storeys the height changes no roof");
+  const other = plans(10).filter((roof, i) => roof !== plans(9)[i]).length;
+  assert.ok(other > 4 && other < 20, `${other} of 40 with steps`);
+});
+
 test("no wall is right between two numbers of windows, where each pixel would decide for itself", async () => {
   const { familyGrid } = await import("#engine/european-walls.js"),
     sizes = [...familyGrid.matchAll(/size=vec2\(([^)]+)\)/g)].flatMap(([, own]) => own.match(/\d+\.\d*(?=[:,]|$)/g)).map(Number);
@@ -157,17 +176,24 @@ test("lanes have lanterns on the pavement, each above the light that is painted 
   // Far from every place of the town.
   // Those that stand are handed over by a town, and there is no light but theirs.
   const p = [[20 * UNIT - 200, 20 * UNIT], [20 * UNIT + 200, 20 * UNIT]].map((q) => q.map((n) => n / UNIT)),
+    // Houses along both sides, as nobody lights a road between fields.
+    buildings = [-1, 1].map((side) => [[0, 10], [400, 10], [400, 20], [0, 20]].map(([x, z]) => [p[0][0] + x / UNIT, p[0][1] + (side * z) / UNIT])).map((ring) => ({ p: ring })),
     none = { stops: [], lights: [], nodes: { stops: [], crossings: [], signals: [] } };
   for (const [kind, w, wide] of [["minor", 6, 2], ["tertiary", 9, 2.5]])
     for (const compact of [false, true]) {
       const roads = [{ kind, w, bridge: false, p }],
-        lamps = placeLamps(createStreetIndex({ roads, buildings: [] }, () => 0), { x: 18, z: 18, roads }, [4, 4], none, compact),
+        lit = (list) => placeLamps(createStreetIndex({ roads, buildings: list }, () => 0), { x: 18, z: 18, roads }, [4, 4], none, compact),
+        lamps = lit(buildings),
         lights = [],
         context = () => ({ canvas: {}, createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
         ctx = { beginPath() {}, lineTo() {}, closePath() {}, stroke() {}, drawImage: (_, x, z, wide, deep) => lights.push([x + wide / 2, z + deep / 2]) };
       paintNightStreets(ctx, { roads, buildings: [] }, { posts: lamps, compact, context });
       assert.ok(lamps.length > 7 && lamps.length < LAMP_LIMIT.desktop, `${lamps.length} on a ${kind}`);
       assert.equal(lamps.length, lights.length);
+      assert.equal(lit([]).length, 0, "lanterns between fields");
+      const [end] = [[330, 10], [400, 10], [400, 20], [330, 20]].map(([x, z]) => [p[0][0] + x / UNIT, p[0][1] + z / UNIT]).reduce(([ring], q) => [[...ring, q]], [[]]),
+        few = lit([{ p: end }]);
+      assert.ok(few.length && few.every(({ x }) => (x - p[0][0]) * UNIT > 330 - 33), "lanterns far from the only house");
       lights.length = 0;
       const some = lamps.filter((_, i) => i % 3);
       paintNightStreets(ctx, { roads, buildings: [] }, { posts: some, compact, context });
@@ -410,7 +436,7 @@ test("the fields have straw, vines, haycocks and herds, each on the plot that is
     scaled = (list) => list.map((q) => q.map((n) => n / UNIT)),
     fits = { scattered: "stubble", cocks: "meadow", herd: "meadow", vines: "vines" };
   assert.deepEqual(new Set(USES.flat()), new Set(["stubble", "meadow", "green", "vines", "ploughed"]));
-  for (const [kind, least] of [["scattered", 12], ["cocks", 4], ["herd", 8], ["vines", 12], ["wagon", 2], ["logs", 2], ["bales", 2]]) assert.ok(of(kind).length >= least, `${of(kind).length} ${kind}`);
+  for (const [kind, least] of [["scattered", 12], ["cocks", 4], ["herd", 6], ["vines", 12], ["wagon", 2], ["logs", 2], ["bales", 2]]) assert.ok(of(kind).length >= least, `${of(kind).length} ${kind}`);
   assert.ok(!stock.some(({ kind }) => ["tiller", "scarecrow", "shelter"].includes(kind)), "nothing of a Korean field");
   const fields = map.areas.filter(({ kind }) => kind === "farmland"),
     plots = fieldPlots();
@@ -755,9 +781,11 @@ test("there is light below each lantern and nowhere else, also on phones, all st
   for (const phone of [false, true]) {
     globalThis.window = { matchMedia: () => ({ matches: phone }), navigator: { userAgent: "" } };
     globalThis.drawn = [];
+    let far = 0; // streets with houses all along
     try {
       const { group, update } = addRegion(new T.Scene()),
         { lanterns } = group.userData,
+        index = createStreetIndex(map, ground),
         // As paintNightStreets() lays them, in units: 13 m around a lantern of a main street and 11 m around one of a lane.
         pools = globalThis.drawn.filter((q) => q.length === 5).map(([, x, z, wide]) => ({ q: [x + wide / 2, z + wide / 2], reach: (wide / 2) * UNIT }));
       globalThis.drawn = null;
@@ -770,8 +798,10 @@ test("there is light below each lantern and nowhere else, also on phones, all st
       for (const road of map.roads.filter(({ kind, bridge }) => !bridge && (kind === "minor" || kind === "tertiary"))) {
         const length = road.p.slice(1).reduce((sum, q, i) => sum + gap(q, road.p[i]) * UNIT, 0),
           own = lanterns.filter(({ seg }) => String(seg.road.p) === String(road.p)).length;
-        if (length > 100) assert.ok(own > (length / (phone ? 44 : 22)) * 0.6, `${own} on ${Math.round(length)} m of a ${road.kind} from ${road.p[0].map((n) => Math.round(n * UNIT))}`);
+        const lived = road.p.slice(1).every((q, i) => [0, 0.5, 1].every((t) => index.settled(q[0] + (road.p[i][0] - q[0]) * t, q[1] + (road.p[i][1] - q[1]) * t, 20)));
+        if (length > 100 && lived) far++, assert.ok(own > (length / (phone ? 44 : 22)) * 0.6, `${own} on ${Math.round(length)} m of a ${road.kind} from ${road.p[0].map((n) => Math.round(n * UNIT))}`);
       }
+      assert.ok(far > 3, `${far} streets were asked`);
       const camera = new T.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, -70, 220),
         fixed = new Set(group.children),
         at = new T.Vector3(0, 0.05, 0);

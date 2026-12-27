@@ -1,5 +1,6 @@
 // Has models make towns with the skill, each in an empty folder of its own, and writes down all that they do.
-//   node bench/run.mjs [--models haiku,sonnet,opus,fable] [--orders easy,middle] [--times 1] [--budget 6] [--out folder]
+//   node bench/run.mjs [--models haiku,sonnet,opus,fable] [--orders easy,middle] [--times 1] [--budget dollars] [--out folder]
+// Without a budget unless you want one: two of six small models read what is left of it wrongly, and gave up at once.
 // One after the other, as they would slow each other down. Then score.mjs counts and judge.mjs looks at the pictures.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -14,7 +15,7 @@ import { codex, models, orders } from "./orders.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url)),
   { values } = parseArgs({ options: {
     models: { type: "string", default: Object.keys(models).join() }, orders: { type: "string", default: "easy,middle" }, times: { type: "string", default: "1" },
-    budget: { type: "string", default: "6" }, minutes: { type: "string", default: "25" }, out: { type: "string" },
+    budget: { type: "string" }, minutes: { type: "string", default: "25" }, out: { type: "string" },
   } }),
   stamp = new Date().toISOString().slice(0, 16).replace(/\D/g, ""),
   out = values.out ?? join(tmpdir(), "diorama-bench", stamp),
@@ -65,7 +66,7 @@ for (let time = 1; time <= Number(values.times); time++)
         started = Date.now(),
         log = createWriteStream(join(folder, "events.jsonl")),
         child = other ? spawn("codex", argsOf(other.model), { cwd: desk, env, shell: true, stdio: ["pipe", "pipe", "pipe"] }) : spawn("claude", ["-p", "--model", models[model], "--output-format", "stream-json", "--verbose", "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "acceptEdits",
-          "--permission-prompts", "none", "--max-budget-usd", values.budget, "--allowedTools", `"${allowed.join(",")}"`], { cwd: desk, env, shell: true, stdio: ["pipe", "pipe", "pipe"] });
+          "--permission-prompts", "none", ...(values.budget ? ["--max-budget-usd", values.budget] : []), "--allowedTools", `"${allowed.join(",")}"`], { cwd: desk, env, shell: true, stdio: ["pipe", "pipe", "pipe"] });
       child.stdin.end(`${other ? "$" : "/"}town-diorama ${orders[order].text}`);
       let output = "", rest = "", errors = "", late = false;
       const limit = setTimeout(() => {

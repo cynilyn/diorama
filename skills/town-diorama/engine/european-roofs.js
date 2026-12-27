@@ -15,6 +15,7 @@ const EAVES = 0.42, // metres beyond the walls at the foot of the slopes
   VERGE = 0.16, // and beyond the gables, where the next house may begin
   STEEP = 0.92, // metres up for each metre in. The map draws heights 1.65 times as large
   HIGHEST = 6.4,
+  MERCHANT = 10, // metres of wall, three storeys. Rows of homes are up to 9 m high, and cottages 6
   FOOT = 0.16; // how thick the edge is
 
 export const roofTone = (n) => tiles[Math.floor(n * tiles.length)];
@@ -22,9 +23,10 @@ export const roofTone = (n) => tiles[Math.floor(n * tiles.length)];
 /**
  * The roof over a rectangle s0 … s1 by t0 … t1 as faces { points: [s, t, height][], out, color, finish?, code? }, or
  * null where it is too large. `wall` is the colour of the house, `timber` whether it has a frame, `color` that of the
- * tiles and `n(k)` a number from 0 to 1 for each k. `compact` leaves out what is small.
+ * tiles and `n(k)` a number from 0 to 1 for each k. `h` is the height of the walls in metres. `compact` leaves out
+ * what is small.
  */
-export function steepRoof({ s0, s1, t0, t1 }, { wall, timber, color, barn, n, compact }) {
+export function steepRoof({ s0, s1, t0, t1 }, { wall, timber, color, barn, n, compact, h = 0 }) {
   // The ridge runs along the longer side, so narrow houses turn their gable to the street.
   const turned = t1 - t0 > s1 - s0,
     at = (a, b, y) => (turned ? [b, a, y] : [a, b, y]),
@@ -41,8 +43,8 @@ export function steepRoof({ s0, s1, t0, t1 }, { wall, timber, color, barn, n, co
   const face = (points, out, color, more) => faces.push({ points: points.map((p) => at(...p)), out: at(...out), color, ...more });
   const tiled = (points, out, uv) => face(points, out, color, { finish: { mark: FINISH.tiles, uv } });
   // Some gables end in a small hip.
-  // Others rise in steps above the tiles, as those of merchants do.
-  const stepped = !barn && !timber && half < 5.2 && n(9) < 0.3,
+  // Others rise in steps above the tiles, but only those of the tall houses of merchants around the square.
+  const stepped = !barn && !timber && h >= MERCHANT && half < 5.2 && n(9) < 0.3,
     hip = !barn && !stepped && n(2) < 0.22 ? 0.3 : 0,
     cut = hip * half * 0.8, // metres that the ridge draws back
     top = FOOT + rise * (1 - hip); // where the hip begins

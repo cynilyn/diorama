@@ -2,20 +2,22 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { englishNames } from "#maker/english-names.mjs";
 import { ADDRESS, allow, ASK, filesOf, linked, REPOSITORY, TOWNS } from "../site/make.mjs";
-import { indexPage, TITLE, WIDTHS } from "../site/page.mjs";
+import { indexPage, TEXTS, WIDTHS } from "../site/page.mjs";
 
 test("the site shows every example once, by its name and its size", async () => {
   assert.deepEqual(TOWNS.map(({ id }) => id).sort(), readdirSync(new URL("../skills/town-diorama/examples/", import.meta.url)).sort());
-  for (const { id, name, about } of TOWNS) {
+  for (const { id, name, about, en } of TOWNS) {
     const { plan } = await import(`../skills/town-diorama/examples/${id}/plan.mjs`);
     assert.equal(name, plan.title);
     assert.equal(Number.parseInt(about), plan.size, id);
+    assert.deepEqual([en.name, Number.parseInt(en.about)], [englishNames(plan).title, plan.size], id);
   }
 });
 
 const sizes = Object.fromEntries(TOWNS.map(({ id }, i) => [id, [1800, 1200 + i]])),
-  page = indexPage(TOWNS, sizes, { repository: REPOSITORY, address: ADDRESS, ask: ASK, megabytes: "1.8" });
+  [page, english] = ["ko", "en"].map((language) => indexPage(TOWNS, sizes, { repository: REPOSITORY, address: ADDRESS, ask: ASK, megabytes: "1.8" }, language));
 test("its first page has a link and pictures for each of them, and the readme tells the same name and command", () => {
   for (const [i, { id }] of TOWNS.entries()) {
     assert.ok(page.includes(`href="${id}.html"`) && page.includes(`<img class="day" src="${id}-day-${WIDTHS.at(-1)}.webp"`), id);
@@ -25,7 +27,7 @@ test("its first page has a link and pictures for each of them, and the readme te
   }
   // All that make.mjs has to write, and nothing else.
   const [{ id: first }] = TOWNS;
-  assert.deepEqual(filesOf(page).sort(), [`${first}.jpg`, ...TOWNS.flatMap(({ id }) => [`${id}.html`, ...["day", "night"].flatMap((time) => WIDTHS.map((wide) => `${id}-${time}-${wide}.webp`))])].sort());
+  assert.deepEqual(filesOf(page).sort(), ["en.html", `${first}.jpg`, ...TOWNS.flatMap(({ id }) => [`${id}.html`, ...["day", "night"].flatMap((time) => WIDTHS.map((wide) => `${id}-${time}-${wide}.webp`))])].sort());
   assert.ok(page.includes(`href="${first}.html?walk"`), "one of them leads into a street");
   // Whoever does not see a picture is told what it is, and only once.
   for (const [, more] of page.matchAll(/<img class="day"([^>]*)>/g)) assert.match(more, / alt="[^"]{5,}"/);
@@ -37,13 +39,30 @@ test("its first page has a link and pictures for each of them, and the readme te
   // Without a script, and until somebody asks for it, nothing of the night is loaded.
   assert.ok(!/\ssrc(set)?="[^"]*night/.test(page));
   assert.ok(!/undefined|NaN|\[object/.test(page));
-  assert.ok(readFileSync(new URL("../README.md", import.meta.url), "utf8").startsWith(`# ${TITLE}\n`));
+  assert.ok(readFileSync(new URL("../README.md", import.meta.url), "utf8").startsWith(`# ${TEXTS.ko.title}\n`));
   const command = `npx skills add ${REPOSITORY}`,
     readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  for (const one of [command, `/town-diorama ${ASK}`]) assert.ok(page.includes(`">${one}</code>`) && readme.includes(one), one);
+  for (const one of [command, `/town-diorama ${ASK.ko}`]) assert.ok(page.includes(`">${one}</code>`) && readme.includes(one), one);
   // What it needs and what it costs, too.
   for (const one of ["Node 22.20 이상", "1.8MB쯤", "4~5분", "0.6", "20초 넘게"]) assert.ok(page.includes(one) && readme.includes(one), one);
   assert.ok(readme.includes(`](${ADDRESS})`) && readme.includes(`](${ADDRESS}${TOWNS[0].id}.jpg)`));
+});
+
+test("the English page is the same one in English, and leads on in English", () => {
+  const readme = readFileSync(new URL("../README.en.md", import.meta.url), "utf8"),
+    tags = (html) => [...html.split("<script>")[0].matchAll(/<(\w+)/g)].map(([, tag]) => tag);
+  assert.deepEqual(tags(english).sort(), tags(page).sort());
+  assert.deepEqual(Object.keys(TEXTS.en), Object.keys(TEXTS.ko));
+  assert.ok(!/[가-힣]/.test(english.replace(`>${TEXTS.ko.own}</a>`, "")), "only the way to the other page is in Korean");
+  assert.match(english, /^<!doctype html>\n<html lang="en">/);
+  assert.ok(english.includes('href="./" lang="ko"') && page.includes('href="en.html" lang="en"'));
+  for (const { id } of TOWNS) assert.ok(english.includes(`href="${id}.html?lang=en"`), id);
+  assert.ok(english.includes(`href="${TOWNS[0].id}.html?lang=en&walk"`));
+  assert.ok(english.includes(`<meta property="og:url" content="${ADDRESS}en.html">`) && page.includes(`<meta property="og:url" content="${ADDRESS}">`));
+  assert.ok(!/undefined|NaN|\[object/.test(english));
+  assert.ok(readme.startsWith(`# ${TEXTS.en.title}\n`) && readme.includes(`](${ADDRESS}en.html)`));
+  for (const one of [`npx skills add ${REPOSITORY}`, `/town-diorama ${ASK.en}`]) assert.ok(english.includes(`">${one}</code>`) && readme.includes(one), one);
+  assert.deepEqual(filesOf(english).filter((file) => file !== "en.html").sort(), filesOf(page).filter((file) => file !== "en.html").sort());
 });
 
 test("both readmes lead to the same towns, and tell the same command, models and costs", () => {
@@ -51,7 +70,8 @@ test("both readmes lead to the same towns, and tell the same command, models and
     links = (text) => [...text.matchAll(/\]\((?!README)([^)]+)\)/g)].map(([, link]) => link).filter((link) => !link.startsWith("#") && !link.endsWith("hong-kong.md")).sort(),
     // The rows of the models: the name, the minutes and the dollars, without the zeros that only one of them writes.
     costs = (text) => [...text.matchAll(/^\| ((?:Sonnet|Opus|Fable|Haiku|GPT)[^|]*)\|([^|]*)\|([^|]*)\|/gm)].map(([, name, ...rest]) => [name, ...rest.join(" ").match(/\d+(\.\d+)?/g).map(Number)]);
-  assert.deepEqual(links(english), links(korean));
+  // The English one leads to English pages.
+  assert.deepEqual(links(english).map((link) => link.replace(/(\/en\.html|\?lang=en)$/, (end) => (end[0] === "/" ? "/" : ""))).sort(), links(korean));
   assert.ok(costs(korean).length > 3);
   assert.deepEqual(costs(english), costs(korean));
   for (const text of [korean, english]) for (const one of [`npx skills add ${REPOSITORY}`, "22.20", ...TOWNS.map(({ id }) => `](${ADDRESS}${id}.jpg)`)]) assert.ok(text.includes(one), one);

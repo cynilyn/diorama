@@ -7,9 +7,11 @@ import { outlineHash } from "../engine/outline-hash.js";
 import { encodeFlow, encodeWidths, LANE } from "../engine/road-flow.js";
 import { pavementOf, ROAD_METRES } from "../engine/road-metres.js";
 import { along, areaOf, between as roomBetween, boxAround, coastOf, crossesOf, curve, gap, inside, lengthOf, meet, middleOf, randomizerAt, rectangle, ringOf, toLine, withinSquare } from "./geometry.mjs";
+import { englishNames } from "./english-names.mjs";
 import { STEEP, steepest } from "./faults.mjs";
 import * as korea from "./themes/korea.mjs";
 import * as hongKong from "./themes/hong-kong.mjs";
+import { bent, linked, lowered, winding, withValleys, withFarms } from "./countryside.mjs";
 import * as european from "./themes/european.mjs";
 import { cabinsOver } from "./cables.mjs";
 import { farmLanes } from "./farm-lanes.mjs";
@@ -55,7 +57,7 @@ const CLEAR = 42; // metres from the lights of a junction to the first lane, whe
 export const ZONES = european.zones;
 const themeOf = (plan) => (plan.cityStyle === "hong-kong" ? hongKong : plan.theme === "european" ? european : korea);
 /** Landmarks that stand among fields, where a farm track leads to. */
-const LONELY = new Set(["vineyard", "windmill", "ruin", "castle"]);
+const LONELY = new Set(["vineyard", "windmill", "ruin", "castle", "farmstead"]);
 /** Where the ground between the houses is paved, so that what is left of it needs a use. */
 const LIVED = new Set(["old", "village", "centre", "villa", "hill", "waterfront"]);
 
@@ -119,9 +121,15 @@ function aroundIsland({ size, island, sea = [], shore = [] }) {
 export function complete(plan) {
   if (completed.has(plan)) return plan;
   for (const key of ["id", "title", "size", "seed", "height", "zoneAt", "streets"]) if (plan[key] === undefined) throw new Error(`The plan has no \`${key}\`.`);
-  const known = new Set(["id", "title", "size", "seed", "height", "zoneAt", "streets", "metro", "cityStyle", "theme", "bends", ...Object.keys(optional)]);
+  const known = new Set(["id", "title", "size", "seed", "height", "zoneAt", "streets", "metro", "cityStyle", "theme", "grid", "bends", "english", ...Object.keys(optional)]);
   for (const key of Object.keys(plan)) if (!known.has(key)) throw new Error(`The plan has \`${key}\`, which means nothing. See docs/plan.md.`);
   if (plan.theme !== undefined && !KINDS.theme.includes(plan.theme)) throw new Error(`The \`theme\` of a town is ${KINDS.theme.map((name) => `"${name}"`).join(" or ")}, not ${short(plan.theme)}.`);
+  if (plan.english !== undefined && !(plan.english?.constructor === Object && Object.values(plan.english).every((name) => typeof name === "string" && name.trim() && !/[가-힣]/.test(name))))
+    throw new Error(`\`english\` gives names of the plan in English, as { "광장": "Market square" }, not ${short(plan.english)}.`);
+  for (const name of Object.keys(plan.english ?? {}))
+    if (![plan.title, ...(plan.sites3d ?? []).map(([place]) => place), ...(plan.landmarks ?? []).map((o) => o.name ?? LANDMARKS[o.kind]?.name)].some((place) => String(place).includes(name)))
+      throw new Error(`\`english\` has "${name}", but neither the \`title\` nor a place of \`sites3d\` or \`landmarks\` is called so.`);
+  if (plan.grid !== undefined && typeof plan.grid !== "boolean") throw new Error(`\`grid\` is true or left out, not ${short(plan.grid)}.`);
   if (!(plan.size >= 300 && plan.size <= 1500)) throw new Error("The `size` of a town is 300 to 1500 metres.");
   if (plan.cityStyle !== undefined && plan.cityStyle !== "hong-kong") throw new Error("Unknown cityStyle. See docs/plan.md.");
   if (plan.cityStyle && plan.theme) throw new Error("A town has a `cityStyle` or a `theme`, not both. See docs/plan.md.");
@@ -280,7 +288,7 @@ export function complete(plan) {
   });
   // Bays only find room along a straight lane, so those of an estate keep the corners that the plan tells.
   all.streets = all.streets.map((street) => (isInner(street, all.zoneAt) ? { ...street, straight: true } : street));
-  const laid = ledOn(withStations(all));
+  const laid = withFarms(ledOn(withStations(bent(withValleys(lowered(winding(linked(all))))))));
   settleLandmarks(laid);
   const made = withHalls(withRangeParks(withLastPylons(alongStreets(hilled(graded(withHills(laid)))))));
   completed.add(made);
@@ -320,6 +328,9 @@ function atEdge(streets, half) {
     }
   return streets;
 }
+
+/** Places along the quays of a European town at a river, where no sand lies before the wall. */
+const quaySpots = (plan) => (plan.theme === "european" ? plan.quays.flatMap(([, p]) => Array.from({ length: Math.ceil(lengthOf(p) / 8) + 1 }, (_, i) => along(p, i * 8))) : []);
 
 /** The streets, blocks and buildings of a plan, in metres. */
 export function layOut(given) {
@@ -386,7 +397,7 @@ export function layOut(given) {
   // No bridge is told for it, so that it ends before a stream.
   const over = (line) => streams.some(({ p, reach }) => p.some((b, i) => i && roomBetween(line, [p[i - 1], b]) < reach));
   for (const { p, parts: sides } of halves.flatMap((rings) => bordersOf(rings, { keeps, unfit: (line) => climbs(line) || beside(line) || over(line) }))) {
-    const lived = sides.filter((ring) => specOf(ring)?.lanes).length;
+    const lived = sides.filter((ring) => specOf(ring)?.lanes && !(specOf(ring).rows && boxAround(ring).short < specOf(ring).deep)).length;
     if (lived) lanes.push({ kind: lived > 1 ? "minor" : "service", p, beside: true });
   }
   for (const ring of halves.flat()) {
@@ -402,7 +413,11 @@ export function layOut(given) {
     if (!spec) throw new Error(`zoneAt() tells "${zone}" around [${middleOf(ring).map(Math.round)}]. The zones are ${Object.keys(theme.zones).join(", ")}.`);
     areas.push({ kind: spec.area, ring, zone, place, others: zones.slice(1).map(([name, list]) => [name, list.length / places, list[list.length >> 1]]) });
     if (spec.rows) {
-      rows.push({ ring, spec, zone });
+      // The yards behind two rows of houses, and no more: what was wider lay there as a wilderness of bushes.
+      const { short } = boxAround(ring),
+        unfit = (line) => climbs(line) || beside(line),
+        least = 2 * spec.rows.deep[0] + spec.yard + 2 * (ROAD_METRES.minor / 2 + pavementOf({ kind: "minor" }));
+      for (const part of short > spec.broad ? divide(ring, { least, ...spec.lanes }, { rand: randomizerAt(plan.seed, middleOf(ring)), lanes, walls: barriers, keeps, unfit, dear, edge }) : [ring]) rows.push({ ring: part, spec, zone });
       continue;
     }
     if (!spec.house) continue;
@@ -458,7 +473,7 @@ export function layOut(given) {
       };
     for (const { p, road } of rowsOf(ring, spec.rows, { roads, free, rand })) {
       const own = randomizerAt(plan.seed + 1, middleOf(p)),
-        busy = road.straight || road.kind === "tertiary" || road.kind === "secondary";
+        busy = (road.busy ?? road.straight) || road.kind === "tertiary" || road.kind === "secondary";
       const h = spec.high(own);
       if (!hit(p, h)) buildings.push({ p, h, type: own() < spec.shops[busy ? 0 : 1] ? 2 : 0, zone });
     }
@@ -704,7 +719,7 @@ export function filesOf(given, town = layOut(given)) {
     // An island is a hole in the sea.
     ...(plan.island.length ? [{ kind: "water", ring: rectangle(0, 0, 2 * plan.size, 2 * plan.size), holes: [coastOf(plan.island)] }] : plan.sea.length ? [{ kind: "water", ring: plan.sea }] : []),
     // A river has shores like the sea. Its line stays as well, for all that keeps away from streams.
-    ...streams.filter(({ kind }) => kind === "river").map((river) => ({ kind: "water", ring: shoresOf(river, spans(river)) })),
+    ...streams.filter(({ kind }) => kind === "river").map((river) => ({ kind: "water", ring: shoresOf(river, [...spans(river), ...quaySpots(plan)]) })),
   ].sort((a, b) => layer(a) - layer(b));
   const { buildings } = town;
   const high = ground.list.reduce((most, m) => Math.max(most, m), 0),
@@ -768,7 +783,7 @@ export function filesOf(given, town = layOut(given)) {
   };
   return {
     config: {
-      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, metro: plan.metro, theme: plan.theme,
+      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme,
       ...(plan.landmarks.length && { landmarks: plan.landmarks.map(forEngine) }),
     },
     region,

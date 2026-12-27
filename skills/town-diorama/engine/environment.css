@@ -68,6 +68,9 @@ body.environment.night {
   border-radius: 11px;
   background: var(--edge);
 }
+.climate .languages {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .climate input[type="range"] {
   appearance: none;
   width: 100%;

@@ -9,7 +9,7 @@
 | `skills/town-diorama/maker/` | 설계도에서 블록, 필지, 집을 만드는 규칙 |
 | `skills/town-diorama/engine/` | Three.js로 그리는 코드 |
 | `skills/town-diorama/examples/` | 예제 도시. 노을포, 솔여울, 들마루, 펠렌브루크, 완호이 |
-| `site/` | 데모 페이지. `npm run site`가 `.site/`에 만들고, `npm run site -- --publish`가 `gh-pages` 브랜치에 올린다. 예제나 엔진을 고친 뒤에 다시 올린다 |
+| `site/` | 데모 페이지(한국어 `index.html`, 영어 `en.html`). `npm run site`가 `.site/`에 만들고, `npm run site -- --publish`가 `gh-pages` 브랜치에 올린다. 예제나 엔진을 고친 뒤에 다시 올린다 |
 | `bench/` | 모델마다 얼마나 빨리, 얼마나 잘 만드는지 재는 도구 |
 | `tests/` | `npm test`. `tests/towns/`의 `moeum`과 `markenau`(유럽풍)는 예제에 없는 것을 모두 담은 확인용 도시다. 새로 그릴 수 있게 된 것은 여기에 더한다 |
 

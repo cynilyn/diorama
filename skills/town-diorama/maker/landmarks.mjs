@@ -14,7 +14,8 @@ const PAVEMENT = 2, // metres that a square leaves to the footways around it
   ARM = 6.5, // metres from the middle of a crane to the edge of the water that its arm reaches
   PLAY = 14, // metres that a playground takes
   FOREIGN = new Set(["old", "village", "centre", "villa", "hill", "waterfront", "yard", "estate"]), // zones whose houses are Korean
-  SEARCH = { step: 4, reach: 60 }; // metres around a place in which another one is looked for
+  SEARCH = { step: 4, reach: 60 }, // metres around a place in which another one is looked for
+  NUDGE = 16; // metres that a landmark moves by itself rather than stand on a street
 /** The ground of a plan as it was told, before places on it became level. */
 const before = new WeakMap();
 const at = (q) => `[${q.map(Math.round).join(", ")}]`;
@@ -25,7 +26,7 @@ const crosses = (line, ring) => line.some((q) => inside(ring, q)) || line.some((
 const meets = (a, b) => crosses([...a, a[0]], b) || inside(a, b[0]);
 
 /** What a landmark may not stand on, as { name, line, reach } or { name, ring }. `but` is the place of the landmark itself. */
-function obstacles(plan, but = -1) {
+export function obstacles(plan, but = -1) {
   const lines = (list, name) => list.map(({ line, reach }) => ({ name, line, reach, box: boxOf(line) }));
   return [
     ...plan.streets.map((street) => ({ name: `a street (${street.kind})`, line: street.straight ? street.p : curve(street.p), reach: (street.w ?? ROAD_METRES[street.kind]) / 2 })),
@@ -45,7 +46,7 @@ function obstacles(plan, but = -1) {
   ];
 }
 /** The first of them that comes into an outline, or null. */
-const hit = (ring, list, half, tolerance = 0.3) =>
+export const hit = (ring, list, half, tolerance = 0.3) =>
   ring.some((q) => q.some((n) => Math.abs(n) > half - 1)) ? "the edge of the town" :
     (list.find((o) => (o.ring ? meets(ring, o.ring) : between(o.line, ring) < o.reach - tolerance))?.name ?? null);
 
@@ -267,7 +268,14 @@ export function settleLandmarks(plan) {
         Object.assign(landmark, sized(landmark, all));
         landmark.bound = all.bound && landmark.wide * landmark.deep > 0.55 * all.wide * all.deep;
       }
-    } else landmark.turn = turnAt(landmark, list, half, given);
+      // What was told larger than the block takes what there is.
+      const [w, d] = [Math.min(landmark.wide, all.wide), Math.min(landmark.deep, all.deep)];
+      if (!landmark.small && Math.min(w, d) >= SQUARE.least && hit(outlineOf(landmark), list, half)) Object.assign(landmark, { x: all.x, z: all.z, wide: w, deep: d });
+    } else {
+      landmark.turn = turnAt(landmark, list, half, given);
+      const near = hit(outlineOf(landmark), list, half) && roomNear(plan, landmark, list, { step: 2, reach: NUDGE });
+      if (near) Object.assign(landmark, near);
+    }
     landmark.ring = outlineOf(landmark);
   }
   const solid = plan.landmarks.filter(({ kind }) => kind !== "vineyard");
@@ -289,19 +297,21 @@ export function settleLandmarks(plan) {
     ...solid.map(({ ring }) => ({ line: [...ring, ring[0]], reach: 1 })),
   ],
     closed = obstacles(plan).flatMap(({ ring }) => (ring ? [ring] : []));
+  // Lines of vines follow the slope as it will be, and not as it was before streets and level grounds moved it.
+  const slope = plan.landmarks.some(({ kind }) => kind === "vineyard") ? graded(plan).height : plan.height;
   for (const landmark of plan.landmarks) {
     if (landmark.kind !== "vineyard") {
       const lines = landmark.kind === "square" ? plan.trams.map(({ p }) => tramLine(p)) : [];
       landmark.tram = lines.flatMap((line) => Array.from({ length: Math.ceil(lengthOf(line) / 1.5) }, (_, k) => along(line, k * 1.5))).filter((q) => inside(grown(landmark.ring, 3), q)).map((q) => within(landmark, q));
       plan.sites.push({ name: landmark.name ?? LANDMARKS[landmark.kind].name, keep: landmark.ring, buildings: [], landmark: landmark.kind });
     } else {
-      Object.assign(landmark, vinesIn(landmark.ring, plan.height, ways, closed, half));
+      Object.assign(landmark, vinesIn(landmark.ring, slope, ways, closed, half));
       closed.push(landmark.ring);
       plan.areas = [...plan.areas, { kind: "grass", ring: landmark.ring }];
     }
     const { kind, ring } = landmark,
       [x, z] = landmark.x === undefined ? middleOf(ring) : [landmark.x, landmark.z];
-    if (Math.max(Math.abs(x), Math.abs(z)) < half && !plan.sites3d.some(([, u, v]) => gap([u, v], [x, z]) < 15))
+    if (!landmark.quiet && Math.max(Math.abs(x), Math.abs(z)) < half && !plan.sites3d.some(([, u, v]) => gap([u, v], [x, z]) < 15))
       plan.sites3d = [...plan.sites3d, [landmark.name ?? LANDMARKS[kind].name, Math.round(x), Math.round(z), kind === "square" || kind === "castle" ? 0.8 : 0.6]];
   }
 }
@@ -372,7 +382,7 @@ export function foreignFaults(plan, areas) {
 const FRONT = { from: 6, to: 34, step: 4 }; // metres from the edge of a square to the houses on it
 /** A square of a complete() plan needs houses on two of its sides, or it lies in the fields. */
 export function bareSquares(plan, buildings) {
-  const solid = [...buildings.map(({ p }) => p), ...plan.landmarks.flatMap(({ kind, ring }) => (ring && kind !== "square" && kind !== "vineyard" ? [ring] : []))];
+  const solid = [...buildings.map(({ p }) => p), ...plan.landmarks.flatMap(({ kind, ring }) => (ring && kind !== "square" && kind !== "vineyard" && kind !== "farmstead" ? [ring] : []))];
   return plan.landmarks.flatMap((square) => {
     if (square.kind !== "square" || square.small) return [];
     const { x, z, wide, deep, told } = square,
@@ -391,11 +401,38 @@ export function bareSquares(plan, buildings) {
   });
 }
 
+/** Which path leads right through an outline. Through its gate one may come in, but not go out again on another side. */
+const through = (plan, outline) => plan.paths.find((p) => ![p[0], p.at(-1)].some((q) => inside(outline, q)) && crosses(curve(p), grown(outline, -3)));
+/** Metres from a place to the water. */
+const shoreFrom = (plan, q) => Math.min(Infinity, ...plan.streams.map(streamOf).map(({ p, w }) => toLine(p, q).d - w / 2), ...(plan.sea.length ? [toLine(plan.sea, q, true).d] : []));
+/** The closest place around a landmark where it meets nothing, as { x, z, turn } and the size of a square, or null. */
+function roomNear(plan, landmark, list, { step, reach }) {
+  const { kind, x, z, told } = landmark,
+    half = plan.size / 2,
+    trams = kind === "square" ? [] : plan.trams.map(({ p }) => tramLine(p));
+  for (let r = step; r <= reach; r += step)
+    for (let k = 0; k < 16; k++) {
+      const q = [x + r * Math.sin((k * Math.PI) / 8), z + r * Math.cos((k * Math.PI) / 8)].map(Math.round);
+      if (kind === "crane" && shoreFrom(plan, q) >= ARM) continue;
+      // There it may look another way.
+      const moved = { ...landmark, x: q[0], z: q[1] };
+      moved.turn = turnAt(moved, list, half, plan.landmarks);
+      // A square of which one side was left open is measured anew.
+      if (kind === "square" && (told.wide === undefined || told.deep === undefined)) {
+        const all = fill(moved, list, half);
+        if ((told.wide === undefined && all.wide < SQUARE.least) || (told.deep === undefined && all.deep < SQUARE.least)) continue;
+        Object.assign(moved, sized(moved, all));
+      }
+      const there = outlineOf(moved);
+      if (!hit(there, list, half) && !(kind !== "square" && through(plan, there)) && !trams.some((line) => between(line, there) < 2.6)) return { x: moved.x, z: moved.z, turn: moved.turn };
+    }
+  return null;
+}
+
 /** What is wrong with the landmarks of a complete() plan. Where one finds no room, a place nearby that has it is told. */
 export function landmarkFaults(plan) {
   const half = plan.size / 2,
     faults = [];
-  const shores = [...plan.streams.map(streamOf).map(({ p, w }) => (q) => toLine(p, q).d - w / 2), ...(plan.sea.length ? [(q) => toLine(plan.sea, q, true).d] : [])];
   plan.landmarks.forEach((landmark, i) => {
     const { kind, ring, x, z } = landmark;
     if (kind === "vineyard") {
@@ -407,9 +444,7 @@ export function landmarkFaults(plan) {
       { told } = landmark,
       called = `The ${kind} at ${at([told.x, told.z])}`,
       trams = kind === "square" ? [] : plan.trams.map(({ p }) => tramLine(p)),
-      // A path may lead in through the gate, but not out again on another side.
-      through = (outline) => (kind === "square" ? undefined : plan.paths.find((p) => ![p[0], p.at(-1)].some((q) => inside(outline, q)) && crosses(curve(p), grown(outline, -3)))),
-      beside = (q) => kind !== "crane" || shores.some((far) => far(q) < ARM),
+      beside = (q) => kind !== "crane" || shoreFrom(plan, q) < ARM,
       { wide, deep } = { ...LANDMARKS[kind], ...landmark },
       met = hit(ring, list, half);
     if (landmark.small) {
@@ -419,27 +454,12 @@ export function landmarkFaults(plan) {
       return;
     }
     if (met) {
-      let place = null;
-      for (let r = SEARCH.step; r <= SEARCH.reach && !place; r += SEARCH.step)
-        for (let k = 0; k < 16 && !place; k++) {
-          const q = [x + r * Math.sin((k * Math.PI) / 8), z + r * Math.cos((k * Math.PI) / 8)].map(Math.round);
-          if (!beside(q)) continue;
-          // There it may look another way.
-          const moved = { ...landmark, x: q[0], z: q[1] };
-          moved.turn = turnAt(moved, list, half, plan.landmarks);
-          // A square of which one side was left open is measured anew.
-          if (kind === "square" && (told.wide === undefined || told.deep === undefined)) {
-            const all = fill(moved, list, half);
-            if ((told.wide === undefined && all.wide < SQUARE.least) || (told.deep === undefined && all.deep < SQUARE.least)) continue;
-            Object.assign(moved, sized(moved, all));
-          }
-          const there = outlineOf(moved);
-          if (!hit(there, list, half) && !through(there) && !trams.some((line) => between(line, there) < 2.6)) place = q;
-        }
+      const near = roomNear(plan, landmark, list, SEARCH),
+        place = near && [near.x, near.z];
       faults.push(`${called} takes ${Math.round(wide)} by ${Math.round(deep)} m, but meets ${met}. ${place ? `It fits at ${at(place)}.` : `There is no room for it within ${SEARCH.reach} m. Leave a larger block free${kind === "crane" ? " beside the water" : " of streets"}.`}`);
     }
     for (const line of trams) if (between(line, ring) < 2.6) faults.push(`The tram from ${at(line[0])} runs into the ${kind} at ${at([told.x, told.z])}.`);
-    const crossing = through(ring);
+    const crossing = kind === "square" ? undefined : through(plan, ring);
     if (crossing) faults.push(`The path from ${at(crossing[0])} runs through the ${kind} at ${at([told.x, told.z])}. End it before its door, or lead it around.`);
     if (!met && !beside([x, z])) faults.push(`${called} has no water below its arm. Put it 4 to 6 m from the edge of a river or the sea, on a quay.`);
   });

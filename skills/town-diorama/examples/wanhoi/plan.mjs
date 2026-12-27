@@ -22,6 +22,7 @@ export const plan = {
   id: "wanhoi",
   cityStyle: "hong-kong",
   title: "灣海 · 완호이",
+  english: { "灣海站": "Wanhoi station", "青榕街": "Banyan street", "翠峰邨": "Green Peak estate", "渡輪碼頭": "Ferry pier", "西堤燈塔": "West pier lighthouse", "海濱球場": "Waterfront sports ground" },
   size: 480,
   seed: 81,
   height,

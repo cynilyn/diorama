@@ -1,6 +1,7 @@
 import {
   Color, Fog, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, Raycaster, Vector3,
 } from "three";
+import { inWords, say, says } from "./page-words.js";
 import { createWalkPath, METRES, VERTICAL } from "./walk-path.js";
 import { createWalkPaving } from "./walk-paving.js";
 import { createWalkSky } from "./walk-sky.js";
@@ -25,10 +26,10 @@ const keys = {
 };
 
 export const walkMarkup = `
-  <div class="walk-view" tabindex="0" role="application" aria-label="거리 산책. W A S D나 위아래 방향키로 걷기, 좌우 방향키나 드래그로 둘러보기, Shift로 빨리 걷기, Escape로 끝내기"></div>
-  <button type="button" class="walk-exit">산책 끝내기<kbd>Esc</kbd></button>
+  <div class="walk-view" tabindex="0" role="application"${says({ name: "walkView" })}></div>
+  <button type="button" class="walk-exit"><span${says({ say: "walkExit" })}></span><kbd>Esc</kbd></button>
   <p class="walk-place" role="status"></p>
-  <p class="walk-help"><span class="walk-keys">WASD·방향키 걷기　·　드래그 둘러보기　·　Shift 빨리</span><span class="walk-touch">왼쪽 패드로 걷기　·　화면을 밀어 둘러보기</span></p>
+  <p class="walk-help"><span class="walk-keys"${says({ say: "walkKeys" })}></span><span class="walk-touch"${says({ say: "walkTouch" })}></span></p>
   <div class="walk-stick" aria-hidden="true"><i></i></div>`;
 
 /**
@@ -166,7 +167,7 @@ export function createWalk({
     pitch = 0,
     size = [0, 0],
     saved = null,
-    place = "";
+    place = null;
   const held = new Set();
   let running = false;
   let look = null, // pointer that turns the view
@@ -386,14 +387,19 @@ export function createWalk({
   function announce() {
     let nearest = null,
       least = Infinity;
-    for (const { name, x, z } of sites) {
-      const d = Math.hypot(x - at.x, z - at.z);
-      if (d < least) [nearest, least] = [name, d];
+    for (const site of sites) {
+      const d = Math.hypot(site.x - at.x, site.z - at.z);
+      if (d < least) [nearest, least] = [site, d];
     }
     if (!nearest || nearest === place) return;
     place = nearest;
-    label.textContent = `${nearest} 근처`;
+    writePlace();
   }
+  /** Writes beside which place the walk is. */
+  function writePlace() {
+    label.textContent = place ? say("near", { place: place.name }) : "";
+  }
+  inWords(writePlace);
 
   /** Stand at the best place near the point asked for. False without any. */
   function stand() {
@@ -423,7 +429,7 @@ export function createWalk({
     });
     paving.follow(at);
     pitch = 0.04;
-    place = "";
+    place = null;
     release();
     saved = {
       fog: scene.fog,

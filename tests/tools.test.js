@@ -104,6 +104,8 @@ test("make says when hardly a place of a town has a name", async () => {
   const old = (count) => thinOf({ size: 400, theme: "european", landmarks: Array.from({ length: count }, () => ({ kind: "church" })) });
   assert.match(old(3), /only 3 `landmarks`.*a townhall/);
   assert.equal(old(4), null, "a European town has landmarks instead");
+  // Farms that the rules have added are none that the plan tells.
+  assert.match(thinOf({ size: 400, theme: "european", landmarks: Array.from({ length: 9 }, () => ({ kind: "farmstead", quiet: true })) }), /only 0 /);
   for (const name of ["noeulpo", "deulmaru", "solyeoul"]) assert.equal(thinOf((await import(pathToFileURL(join(example(name), "plan.mjs")).href)).plan), null, name);
 });
 

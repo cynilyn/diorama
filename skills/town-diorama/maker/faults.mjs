@@ -1,6 +1,7 @@
 // What is wrong with a plan: what stands in the water or on a street, streets that end in the sea or
 // climb too steeply, ground that is not level where it has to be. Each fault names its place, in the
 // metres of the plan. tools/build.mjs prints them; a town without any is a sound one.
+import { LOFTY } from "./countryside.mjs";
 import { along, areaOf, between, boxOf, crossesOf, curve, inside, lengthOf, meet, middleOf, rectangle, toLine, withinSquare } from "./geometry.mjs";
 import { stationFaults } from "./stations.mjs";
 import { AFTER, BEFORE, lightsOf, settleStops } from "./stops.mjs";
@@ -92,8 +93,6 @@ function meetingsOf(things) {
   return found;
 }
 
-/** Metres above the sea of the lowest ground, from which a town looks like a tower. */
-const LOFTY = 25;
 /** Rise in metres per metre from which a street counts as too steep, over a length of 6 m. */
 export const STEEP = { street: 0.22, path: 0.42 }; // a path on a hill may be as steep as stairs
 
@@ -138,7 +137,8 @@ export function bendingOf(plan, areas) {
   return all < BEND.least ? 0 : bent / all;
 }
 
-const ASHORE = new Set(["seaside", "waterfront", "beach", "jetty"]); // zones in strips along the water that look alike where they meet
+const ASHORE = new Set(["seaside", "waterfront", "beach", "jetty"]), // zones in strips along the water that look alike where they meet
+  OLD = [new Set(["burgher", "row", "cottage"]), new Set(["farm", "meadow"])]; // and those of a European town: nobody misses a few houses of the other kind, or a strip of grass
 const LAWN = { reach: 32, share: 0.25, least: 4000, block: 2700 }; // metres to the next home, the share of an estate and square metres that lie further off, and what a block of flats takes
 /** The estates that have far too few homes, with a place in the middle of the empty ground and how many `more` it takes. */
 export function lawnsOf(plan, areas) {
@@ -354,7 +354,7 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
     if (others.length > 1 && mixed > 0.4 && mixed * all > 3000 && others.every(([, share]) => share <= 0.25))
       faults.push(`The block around ${at(others[0][2])} is all "${zone}", but zoneAt() tells ${others.length + 1} zones there, as no street divides it. Lead one or two streets through it, or up to the next street, the shore or the edge of the town.`);
     for (const [name, share, place] of others)
-      if (share > 0.25 && share * all > 1200 && !(ASHORE.has(zone) && ASHORE.has(name)))
+      if (share > 0.25 && share * all > 1200 && !(ASHORE.has(zone) && ASHORE.has(name)) && !(plan.theme === "european" && OLD.some((alike) => alike.has(zone) && alike.has(name))))
         faults.push(`The block around ${at(here)}, which reaches from ${at([x0, z0])} to ${at([x1, z1])}, is all "${zone}", but zoneAt() tells ${name ? `"${name}"` : "no zone"} for ${Math.round(100 * share)}% of it, as at ${at(place)}. If both shall be there, lead a street or a fence between them. If not, let zoneAt() tell "${zone}" up to the streets around it.`);
   }
   const none = lostHomes(plan, areas);

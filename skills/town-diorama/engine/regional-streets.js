@@ -391,6 +391,14 @@ export function createStreetIndex(map, ground, occupied = () => false) {
     // Its box first, as a cell of a town has dozens of them and ways ask for each of their steps.
     (houses.get(key(Math.floor(x), Math.floor(z))) ?? []).some(({ p, box: b }) => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && inside(p, x, z)) ||
     occupied(x, z, metres);
+  /** Whether a building of the map stands within so many metres of a point. */
+  function settled(x, z, metres) {
+    const far = metres / METRES;
+    for (let i = Math.floor(x - far); i <= Math.floor(x + far); i++)
+      for (let j = Math.floor(z - far); j <= Math.floor(z + far); j++)
+        if ((houses.get(key(i, j)) ?? []).some(({ box: [x0, x1, z0, z1] }) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < far)) return true;
+    return false;
+  }
   /** How much is in the way at a point: 0 is free, driveways count little. */
   function blocked(x, z, deck = false) {
     let sum = 0;
@@ -466,7 +474,7 @@ export function createStreetIndex(map, ground, occupied = () => false) {
     return [...found].sort((p, q) => p.rank - q.rank || p.k - q.k);
   }
   const segments = (road) => lines.get(road) ?? [];
-  return { near, across, pick, segments, within, built, occupied, wet, blocked, twin, crossed, surface, deckAt };
+  return { near, across, pick, segments, within, built, settled, occupied, wet, blocked, twin, crossed, surface, deckAt };
 }
 
 const indexes = new WeakMap();

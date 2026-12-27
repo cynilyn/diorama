@@ -16,6 +16,13 @@ export function readView(search) {
   return { point: [x, y, z], size, az: az / DEGREES, el: el / DEGREES };
 }
 
+/** `search` with the language of the page in it. */
+export function writeLanguage(search, language) {
+  const query = new URLSearchParams(search);
+  query.set("lang", language);
+  return `?${query.toString().replaceAll("%2C", ",")}`;
+}
+
 /** `search` with the view in it. It replaces a scene, which the view has left. */
 export function writeView(search, view) {
   if (!view) return search;

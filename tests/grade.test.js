@@ -46,3 +46,43 @@ test("the bed of a stream is not dammed below a bridge", () => {
 test("heights that are no numbers are told, and not graded for ever", () => {
   assert.throws(() => filesOf(plain({ height: () => undefined })), /tells undefined/);
 });
+
+test("two level grounds side by side on a slope stay level, and the way between them passable", () => {
+  const landmarks = [{ kind: "square", x: 40, z: 40, wide: 30, deep: 24 }, { kind: "townhall", x: 40, z: 74 }, { kind: "church", x: 92, z: 45 }],
+    minor = (...p) => ({ kind: "minor", straight: true, p }),
+    plan = plain({ theme: "european", zoneAt: () => "row", landmarks, height: ([x, z]) => 30 + 0.16 * x + 0.1 * z,
+      streets: [streets[0], minor([0, -150], [0, 150]), minor([-150, 60], [150, 60]), minor([66, 0], [66, 150]), minor([0, 100], [150, 100])] }),
+    all = complete(plan);
+  assert.deepEqual(told(plan), []);
+  for (const { kind, ring } of all.landmarks) {
+    const middle = [0, 1].map((k) => ring.reduce((sum, q) => sum + q[k], 0) / ring.length),
+      levels = ring.map((q) => all.height([0, 1].map((k) => middle[k] + (q[k] - middle[k]) * 0.98)));
+    assert.ok(Math.max(...levels) - Math.min(...levels) < 0.1, `the ${kind} is tilted by ${Math.max(...levels) - Math.min(...levels)} m`);
+  }
+  // No step beside them that is steeper than a bank.
+  let steep = 0;
+  for (let x = 0; x < 140; x++) for (let z = 0; z < 140; z += 2) steep = Math.max(steep, Math.abs(all.height([x + 1, z]) - all.height([x, z])));
+  assert.ok(steep < 1.2, `a step of ${steep} m`);
+});
+
+test("neither a neighbour two metres away nor water or a railway beside it tilts a level ground", () => {
+  const minor = (...p) => ({ kind: "minor", straight: true, p }),
+    tilts = (more) => {
+      const all = complete(plain({ theme: "european", zoneAt: () => "row", ...more }));
+      return all.landmarks.map(({ ring }) => {
+        const middle = [0, 1].map((k) => ring.reduce((sum, q) => sum + q[k], 0) / ring.length),
+          levels = ring.flatMap((q, i) => [0, 0.25, 0.5, 0.75].map((t) => all.height([0, 1].map((k) => middle[k] + (q[k] + (ring[(i + 1) % ring.length][k] - q[k]) * t - middle[k]) * 0.995))));
+        return Math.max(...levels) - Math.min(...levels);
+      });
+    };
+  const block = [minor([20, 0], [20, 70], [124, 70], [124, 0], [20, 0]), minor([-150, 0], [150, 0]), minor([0, -150], [0, 150])];
+  for (const slope of [0.06, 0.14]) {
+    const found = tilts({ streets: block, landmarks: [{ kind: "square", x: 55, z: 35 }, { kind: "church", x: 108, z: 35 }], height: ([x]) => 40 + slope * x });
+    assert.ok(found.every((n) => n < 0.05), `on a slope of ${slope} they are tilted by ${found}`);
+  }
+  const line = [[-150, 76], [150, 76]];
+  for (const beside of [{ streams: [{ kind: "stream", p: line }] }, { rail: line }]) {
+    const found = tilts({ streets: block, landmarks: [{ kind: "square", x: 72, z: 35 }], height: ([x]) => 60 + 0.22 * x, ...beside });
+    assert.ok(found.every((n) => n < 0.05), `beside ${Object.keys(beside)} it is tilted by ${found}`);
+  }
+});

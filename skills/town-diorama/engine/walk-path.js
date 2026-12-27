@@ -24,6 +24,7 @@ const closed = new Set(["motorway", "rail", "runway"]);
 // Added to the distance when choosing a place to start, in units.
 const reluctance = { path: 0.2, service: 0.08, trunk: 0.4 };
 const OBSCURED = 0.5; // the same for a place with something right before it
+const AMONG_CARS = 2; // and for one on the carriageway of a street with pavements
 // Directions tried in turn, so that a walker slides along whatever is in the way.
 const turns = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.35, -1.35];
 
@@ -344,6 +345,17 @@ export function createWalkPath(
   }
 
   /**
+   * Whether a point lies on the carriageway of a street with pavements. Lanes have none, so a walk
+   * begins in their middle, but they end in the middle of the street that they lead to.
+   */
+  const amongCars = (x, z) =>
+    cellAt(roads, x, z).some(({ ax, az, ux, uz, l, w, deck }) => {
+      if (deck || w < 6) return false;
+      const t = Math.max(0, Math.min(l, (x - ax) * ux + (z - az) * uz));
+      return Math.hypot(x - ax - ux * t, z - az - uz * t) * METRES < w / 2;
+    });
+
+  /**
    * The nearest safe place beside a street as { x, z, floor, yaw }, looking along
    * it, rather the way `yaw` already looks. Null on a map without any.
    */
@@ -368,6 +380,7 @@ export function createWalkPath(
           if (best && cost >= best.cost) continue;
           const floor = floorAt(px, pz);
           if (floor === null || built(px, pz) || covered(px, pz, floor)) continue;
+          if (amongCars(px, pz)) cost += AMONG_CARS;
           if (obscured(px, pz, floor, heading)) cost += OBSCURED;
           if (best && cost >= best.cost) continue;
           best = { x: px, z: pz, floor, yaw: heading, cost };

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { orders } from "./orders.mjs";
-import { FLAWS, REAL } from "./words.mjs";
+import { FLAWS, REAL, RUNS } from "./words.mjs";
 
 const self = fileURLToPath(import.meta.url),
   json = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -17,7 +17,9 @@ async function facts(folder, skill) {
   registerTown(folder);
   const { writeMap } = await import(pathToFileURL(join(skill, "tools/build.mjs")).href),
     { plan } = await import(pathToFileURL(join(folder, "plan.mjs")).href),
+    { bridged, complete, layOut } = await import(pathToFileURL(join(skill, "maker/town.mjs")).href),
     { faults } = await writeMap(folder),
+    waters = complete(plan).streams.filter(({ deep }) => deep),
     half = plan.size / 2,
     zones = {}, heights = [];
   for (let x = -half + 5; x < half; x += 10) for (let z = -half + 5; z < half; z += 10) {
@@ -35,7 +37,8 @@ async function facts(folder, skill) {
   return {
     size: plan.size, title: plan.title, faults, high: Math.max(...heights) - Math.min(...heights), zones, keys: Object.keys(plan).filter((key) => !Array.isArray(plan[key]) || plan[key].length),
     known: (plan.sites ?? []).map((o) => o.known?.[1]).filter(Boolean), types: [...new Set((plan.sites ?? []).flatMap((o) => (o.buildings ?? []).map(({ type }) => type)))], streams: (plan.streams ?? []).map(({ kind }) => kind),
-    theme: plan.theme ?? "korean", tall: (plan.tall ?? []).map(([kind]) => kind), places: existsSync(join(folder, "places.js")), landmarks: (plan.landmarks ?? []).map(({ kind }) => kind),
+    bridges: layOut(plan).streets.filter(({ kind }) => kind !== "path").flatMap((street) => bridged(street, waters)).filter(({ bridge }) => bridge).length,
+    theme: plan.theme ?? "korean", tall: (plan.tall ?? []).map(([kind]) => kind), places: existsSync(join(folder, "places.js")), walls: readdirSync(folder, { recursive: true }).map(String).some((file) => /\.m?js$/.test(file) && /성벽|\b(city|town)?[ -]?walls?\b/i.test(readFileSync(join(folder, file), "utf8"))), landmarks: (plan.landmarks ?? []).map(({ kind }) => kind),
     pitches: (plan.pitches ?? []).map((o) => o[2]), same, texts,
   };
 }
@@ -60,9 +63,10 @@ function score(folder) {
   const list = [...calls.values()],
     // What was not allowed was not done.
     shell = list.filter(({ name, answer = "" }) => /Bash|PowerShell/.test(name) && !answer.startsWith("Permission for this tool use was denied")),
-    makes = shell.filter(({ text }) => /make\.mjs/.test(text)),
+    makes = shell.filter(({ input }) => RUNS.test(input.command ?? "")), // `cat tools/make.mjs` makes no town
     done = makes.filter(({ answer = "" }) => /^Done in/m.test(answer)),
-    faulty = makes.map(({ answer = "" }) => Number(/(\d+) to look at in the plan/.exec(answer)?.[1] ?? 0)),
+    // One that stopped at a mistake or at the check of the page has told no faults, but it is not without any.
+    faulty = makes.map(({ answer = "" }) => { const told = /(\d+) to look at in the plan/.exec(answer)?.[1]; return told ? Number(told) : /^Done in/m.test(answer) ? 0 : "x"; }),
     read = (pattern) => list.filter(({ name, text, failed }) => !failed && (name === "Read" || /Bash|PowerShell/.test(name)) && pattern.test(text)),
     rounds = shell.filter(({ text }) => /shoot\.mjs[^;&|]*--round/.test(text)),
     // Calls at the same time count once.
@@ -107,9 +111,10 @@ function score(folder) {
       "남은 아쉬운 점을 알렸다": FLAWS.test(said),
     };
   let wanted = {};
-  if (what?.keys) {
+  // A plan that was never made into a page has nothing in it that anybody could see.
+  if (what?.keys && page) {
     const all = Object.values(what.zones).reduce((a, b) => a + b),
-      o = { ...what, keys: new Set(what.keys), known: new Set(what.known), tall: new Set(what.tall), landmarks: new Set(what.landmarks), types: new Set(what.types), streams: new Set(what.streams), zones: new Set(Object.keys(what.zones)), share: (kind) => (what.zones[{ farmland: "farm" }[kind] ?? kind] ?? 0) / all };
+      o = { ...what, keys: new Set(what.keys), known: new Set(what.known), tall: new Set(what.tall), landmarks: new Set(what.landmarks), count: (kind) => what.landmarks.filter((one) => one === kind).length, types: new Set(what.types), streams: new Set(what.streams), zones: new Set(Object.keys(what.zones)), share: (kind) => (what.zones[{ farmland: "farm" }[kind] ?? kind] ?? 0) / all };
     wanted = Object.fromEntries(Object.entries(orders[run.order].has).map(([name, test]) => [name, test(o)]));
   } else wanted = Object.fromEntries(Object.keys(orders[run.order].has).map((name) => [name, false]));
   return { ...about, town, page: page && join(town, page), sound, kept, wanted, what, houses, rounds: rounds.length };

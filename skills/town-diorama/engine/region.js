@@ -1149,7 +1149,8 @@ export function addRegion(scene, invalidate = () => {}) {
       road = (x, z, from = null) => {
         const [u, v] = [x / unit, z / unit],
           near = ways([u, u, v, v]).map(({ road: o }) => ({ o, d: distance(o.p, u, v) * unit }));
-        if (from) return { other: near.some(({ o, d }) => d < o.w / 2 + 0.3 && !(o.tram === "along" && distance(o.p, from[0] / unit, from[1] / unit) * unit < 1.6)) };
+        // Its pavement as well, where a post at the corner would leave less than a metre to those who walk around it.
+        if (from) return { other: near.some(({ o, d }) => d < o.w / 2 + Math.max(0.3, pavementOf(o)) && !(o.tram === "along" && distance(o.p, from[0] / unit, from[1] / unit) * unit < 1.6)) };
         const on = near.find(({ o, d }) => o.tram === "along" && d < 1.6)?.o;
         return on ? { w: on.w, middle: closestOn(on.p.map(([a, b]) => [a * unit, b * unit]), x, z) } : null;
       };
@@ -2222,7 +2223,7 @@ export function addRegion(scene, invalidate = () => {}) {
       onTubs = (x, z, metres) => tubs.some(([a, b]) => Math.hypot((a[0] + b[0]) / 2 - x, (a[1] + b[1]) / 2 - z) * unit < 1.1 + metres);
     const trees = [...list, ...rows.map(({ x, z, r, tint, stand, slim, lawn }) => [x, z, r, tint, stand, lawn ? undefined : pavement(x, z), slim])];
     for (const { x, z, r, tint, stand } of plantBanks(map.streams, chunk.roads, { unit, toWall, within: here }))
-      if (!blocked(x, z, r) && !beside.around(x, z).some((o) => Math.hypot(o.x - x, o.z - z) * unit < 6) && cover(x, z)[0] < 0.1 &&
+      if (!streets.scene.index.wet(x, z) && !blocked(x, z, r) && !beside.around(x, z).some((o) => Math.hypot(o.x - x, o.z - z) * unit < 6) && cover(x, z)[0] < 0.1 &&
         !areasNear([x, x, z, z]).some((a) => RURAL.has(a.kind) && inside(a.rings, [x, z]))) trees.push([x, z, r, tint, stand]);
     trees.push(...mapped, ...bedTrees.filter(({ x, z }) => chunkAt(x, z) === chunk).map(({ tree }) => tree));
     const grown = trees.length; // those that follow are guesses

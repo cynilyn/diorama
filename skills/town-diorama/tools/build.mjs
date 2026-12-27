@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
+import { englishNames } from "../maker/english-names.mjs";
 import { faultsOf } from "../maker/faults.mjs";
 import { complete, filesOf, layOut } from "../maker/town.mjs";
 import { isStarted, registerTown, skill, townFolder, townPlugin } from "./town-files.mjs";
@@ -29,7 +30,7 @@ export async function writeMap(town) {
 }
 
 /** The page of a town whose map/ is there. */
-export async function pageOf(town, title) {
+export async function pageOf(town, title, english = title) {
   const [{ output }] = await build({
     configFile: false,
     define: { __HONG_KONG__: JSON.stringify(JSON.parse(readFileSync(join(town, "map/config.json"), "utf8")).cityStyle === "hong-kong") },
@@ -43,15 +44,17 @@ export async function pageOf(town, title) {
   // It is a single file, so nothing may be left for a request.
   if (chunks.length !== 1 || chunks[0].imports.length || chunks[0].dynamicImports.length) throw new Error("The page must be a single script.");
   const license = readFileSync(join(skill, "node_modules/three/LICENSE"), "utf8"),
-    name = escaped(title);
+    name = escaped(title),
+    // What a chat shows of a link is there before the page knows who reads it.
+    both = english === title ? name : `${name} · ${escaped(english)}`;
   return `<!doctype html>
 <!-- Three.js
 ${license} -->
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${name}</title>
-<meta name="description" content="${name}, 가상의 도시">
-<meta property="og:title" content="${name}">
+<meta name="description" content="${name}, 가상의 도시 · ${escaped(english)}, an imaginary town">
+<meta property="og:title" content="${both}">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(icon)}">
 <style>${css}</style></head><body><div id="root"></div>
 <script>${chunks[0].code.replaceAll(/<\/script/gi, "<\\/script")}</script></body></html>`;
@@ -60,7 +63,7 @@ ${license} -->
 /** Writes the page of a town whose map writeMap() has just made. Tells its file, its text and what is in it. */
 export async function writePage(town, { plan, region: { buildings, roads, areas, terrain } }) {
   const file = join(town, `${plan.id}.html`),
-    html = await pageOf(town, plan.title);
+    html = await pageOf(town, plan.title, englishNames(plan).title);
   writeFileSync(file, html);
   return { file, html, about: `${plan.size} m, ${buildings.count} buildings, ${roads.count} streets, ${areas.count} areas, ${terrain.high} m high, ${(html.length / 1e6).toFixed(2)} MB` };
 }

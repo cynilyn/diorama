@@ -4,13 +4,14 @@ import { createView } from "./camera.js";
 import { createEnvironment } from "./environment.js";
 import { createGlow } from "./glow.js";
 import { createMiniature } from "./miniature-focus.js";
+import { either, inWords, LANGUAGES, languageNow, say, says, speak, tell, writeWords } from "./page-words.js";
 import { createQuality, pixelRatio } from "./quality.js";
 import { createScheduler, pauseUnseen, waitAfter } from "./scheduler.js";
 import { createStage } from "./stage.js";
 import { createSunFocus } from "./sun-focus.js";
 import { guardTerrain } from "./terrain-guard.js";
 import { createTownMap, mapMarkup, townSize } from "./town-map.js";
-import { readView, writeView } from "./view-address.js";
+import { readView, writeLanguage, writeView } from "./view-address.js";
 import { warmShaders } from "./warm-shaders.js";
 import "./page.css";
 
@@ -31,21 +32,48 @@ const paths = {
   north: "M12 2l7 19-7-4-7 4ZM12 2v15",
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const tool = (id, title, text = "") =>
-  `<button type="button" id="${id}" aria-label="${title}" title="${title}">${icon(id)}${text}</button>`;
+/** A button with the picture `id`, a name and, if there is room, a word. All of them are keys of page-words.js. */
+const tool = (id, name = id, text) =>
+  `<button type="button" id="${id}"${says({ name, tip: name })}>${icon(id)}${text ? `<span${says({ say: text })}></span>` : ""}</button>`;
 byId("root").innerHTML = `
-  <canvas id="world" tabindex="0" aria-label="${config.title} 3D 지도, ${townSize}. 드래그로 이동, 오른쪽 버튼 드래그나 Shift와 드래그로 회전, 휠이나 두 손가락으로 확대 및 축소. 키보드는 방향키로 회전, 더하기와 빼기로 확대 및 축소, Home으로 복원"></canvas>
+  <canvas id="world" tabindex="0"></canvas>
   <h1 id="title"></h1>
-  <div id="time" class="bar">${tool("motion", "도시 움직임")}${tool("lens", "미니어처 초점 효과")}${tool("weather", "환경", "환경")}${tool("night", "야간 조명")}</div>
-  <div id="tools" class="bar">${tool("reset", "시점 복원")}${tool("markers", "지명 표시")}${tool("landmark", "명소 보기")}${tool("walk", "거리로 내려가 걷기", "산책")}</div>
-  <div id="zoom" class="bar">${tool("north", "북쪽 정렬")}${tool("minus", "축소")}${tool("plus", "확대")}</div>
-  <div id="hint">드래그 이동　·　우클릭/Shift+드래그 회전　·　휠 확대</div>
-  <aside id="credits">가상의 도시　직접 그린 지형과 거리</aside>
+  <div id="time" class="bar">${tool("motion")}${tool("lens")}${tool("weather", "climate", "weather")}${tool("night", "nightLights", "night")}</div>
+  <div id="tools" class="bar">${tool("reset")}${tool("markers")}${tool("landmark")}${tool("walk", "walkDown", "walk")}</div>
+  <div id="zoom" class="bar">${tool("north")}${tool("minus")}${tool("plus")}</div>
+  <div id="hint"${says({ say: "hint" })}></div>
+  <aside id="credits"${says({ say: "credits" })}></aside>
   ${mapMarkup}
-  <p id="notice" role="status">지도를 불러오는 중</p>`;
-byId("title").textContent = config.title;
+  <p id="notice" role="status"${says({ say: "loading" })}></p>`;
+speak(languageNow());
+inWords(() => {
+  const title = either([config.title, config.english.title]);
+  document.title = byId("title").textContent = title;
+  byId("world").setAttribute("aria-label", say("map", { title, size: townSize }));
+});
 byId("weather").setAttribute("aria-expanded", "false");
 byId("weather").setAttribute("aria-controls", "environment");
+
+/** The choice of a language below the weather. The address keeps it, so that a link opens in the same one. */
+function addLanguages(panel) {
+  const choice = document.createElement("fieldset");
+  choice.innerHTML = `<legend${says({ say: "language" })}></legend><div class="climate-options languages">${Object.entries(LANGUAGES)
+    .map(([id, name]) => `<button type="button" lang="${id}" data-language="${id}">${name}</button>`)
+    .join("")}</div>`;
+  panel.append(choice);
+  writeWords(choice);
+  const buttons = [...choice.querySelectorAll("button")];
+  for (const button of buttons)
+    button.onclick = () => {
+      speak(button.dataset.language);
+      try {
+        history.replaceState(history.state, "", writeLanguage(location.search, languageNow()) + location.hash);
+      } catch {} // a browser may refuse this for a page opened as a file
+    };
+  inWords(() => {
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.language === languageNow()));
+  });
+}
 
 const canvas = byId("world");
 const frameGap = 1000 / 30; // between frames of a moving town
@@ -89,7 +117,7 @@ function start() {
   }
   toggle("lens", false, (on, b) => {
     miniature.set(on);
-    b.title = on ? "미니어처 효과 끄기" : "미니어처 효과 켜기";
+    tell(b, { tip: on ? "lensOff" : "lensOn" });
   });
   let environment;
   // The automatic clock was started by hand while the town stands still.
@@ -103,13 +131,14 @@ function start() {
     // Pausing stops the clock as well. Setting the hour turns it off.
     if (!on && environment?.auto) environment.setHour(environment.hour);
     b.innerHTML = icon(on ? "motion" : "play");
-    b.title = on ? "일시 정지" : "재생";
+    tell(b, { tip: on ? "pause" : "play" });
   });
   // The environment also calls this when the clock passes dusk or dawn.
   const applyNight = toggle("night", false, (on, b) => {
     document.body.classList.toggle("night", on);
-    b.innerHTML = icon(on ? "sun" : "night") + (on ? "낮" : "밤");
-    b.title = on ? "낮으로 전환" : "밤으로 전환";
+    b.innerHTML = `${icon(on ? "sun" : "night")}<span></span>`;
+    tell(b.lastElementChild, { say: on ? "day" : "night" });
+    tell(b, { tip: on ? "toDay" : "toNight" });
     renderer.shadowMap.needsUpdate = true;
     town?.setNight(on);
   });
@@ -120,6 +149,7 @@ function start() {
     container: byId("environment"),
     invalidate,
   });
+  addLanguages(byId("environment").firstElementChild);
   byId("night").onclick = () => {
     environment.setHour(environment.night ? 14 : 21);
     invalidate();
@@ -314,5 +344,5 @@ async function open() {
 }
 open().catch((error) => {
   console.error(error);
-  byId("notice").textContent = "3D 화면을 열 수 없어요. 브라우저의 그래픽 가속을 켜고 새로고침해 주세요.";
+  tell(byId("notice"), { say: "noGraphics" });
 });

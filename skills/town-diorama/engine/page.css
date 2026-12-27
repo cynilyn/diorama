@@ -6,10 +6,15 @@
   --muted: #546f69;
   --lift: 0 4px 16px #172c2814, 0 1px 3px #172c2812;
   --glow: #fffefa;
+  --wider: 0px; /* by how much the words on the buttons at the top are wider than the Korean ones */
   font:
     15px "Malgun Gothic",
     "Apple SD Gothic Neo",
     sans-serif;
+}
+:root:lang(en) {
+  --wider: 62px;
+  font-family: "Segoe UI", system-ui, sans-serif;
 }
 body {
   min-height: 100dvh;
@@ -70,7 +75,7 @@ button:focus-visible,
   top: 26px;
   left: 28px;
   box-sizing: border-box;
-  max-width: calc(100vw - 352px);
+  max-width: calc(100vw - 352px - var(--wider));
   margin: 0;
   padding: 8px 14px; /* room for the glow, which would be cut off */
   overflow: hidden;
@@ -362,13 +367,16 @@ body:not(.walking) #world:not(.drag) + #miniature.blur:not(.moving)::after {
 }
 
 @media (max-width: 800px) {
+  :root:lang(en) {
+    --wider: 26px; /* the weather has no word here */
+  }
   #credits {
     font-size: 10px;
   }
   #title {
     top: 16px;
     left: 4px;
-    max-width: calc(100vw - 236px);
+    max-width: calc(100vw - 236px - var(--wider));
     font-size: 24px;
     line-height: 52px;
   }
@@ -403,6 +411,9 @@ body:not(.walking) #world:not(.drag) + #miniature.blur:not(.moving)::after {
   }
 }
 @media (max-width: 460px) {
+  :root:lang(en) {
+    --wider: 0px;
+  }
   #title {
     max-width: calc(100vw - 200px);
   }
@@ -435,7 +446,7 @@ body:not(.walking) #world:not(.drag) + #miniature.blur:not(.moving)::after {
   #title {
     top: -1px;
     left: 0;
-    max-width: calc(100vw - 264px);
+    max-width: calc(100vw - 264px - var(--wider));
     font-size: 20px;
     line-height: 46px;
   }

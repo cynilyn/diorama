@@ -97,6 +97,7 @@ const house = (x, z, wide, deep, turn, h, type, more) => ({ p: rectangle(x, z, w
 export const plan = {
   id: "noeulpo",
   title: "노을포",
+  english: { "중앙시장": "Central market", "산사": "Mountain temple", "바닷가": "Beach" },
   metro: "#2f6f8f", // the colour of the railway
   size: 600,
   seed: 27,

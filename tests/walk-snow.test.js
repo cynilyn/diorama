@@ -36,7 +36,7 @@ function weatherOf(scene) {
     sky: new T.HemisphereLight(),
     sun: new T.DirectionalLight(),
     fill: new T.DirectionalLight(),
-    container: { querySelector: (name) => parts[name], querySelectorAll: () => buttons },
+    container: { querySelector: (name) => parts[name], querySelectorAll: (name) => (name === ".climate-options button" ? buttons : []) },
   });
   return { environment, buttons };
 }

@@ -14,9 +14,10 @@ export async function openBrowser() {
   throw new Error(`No browser. Install Chrome or Edge, or run npx playwright-core install chromium.\n${failed.join("\n")}`);
 }
 
+/** One reads Korean and the other English, so that the pictures and the check see the page in both. */
 export const DEVICES = {
-  pc: { viewport: { width: 1600, height: 850 } },
-  phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  pc: { viewport: { width: 1600, height: 850 }, locale: "ko-KR" },
+  phone: { viewport: { width: 390, height: 844 }, locale: "en-US", deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 };
 
 /** Opens the page of a town and waits until it has begun to draw. If it cannot, throws at once and tells why. */
