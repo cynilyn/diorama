@@ -84,6 +84,10 @@ test("a row of trees leaves out a pitch and the sea, and a short rest of it", ()
   assert.ok(inland.length === 2 && inland.every(([, z]) => z < 100 && z > 96) && inland[1][0] - inland[0][0] === 300, "a row at the water stands ashore");
   const wall = { sea: [...shore, [200, 200], [-200, 200]], shore, rows: [[[-20, 103], [20, 103]]], sites: [{ keep: rectangle(0, 94, 60, 11), buildings: [{ p: rectangle(0, 94, 60, 11), h: 6, type: 0 }] }] };
   assert.equal(rowsBeside({ ...bare, ...wall }).rows[0], wall.rows[0], "but not within a house");
+  const beside = (p, known) => rowsBeside({ ...bare, ...wall, sites: [{ known, keep: rectangle(0, 90, 60, 20), buildings: [{ p, h: 6, type: 0 }] }] }).rows[0];
+  for (const p of [rectangle(0, 90, 60, 14), rectangle(12, 96, 5.5, 8)]) assert.ok(beside(p).every(([x, z]) => z >= 103 || toLine([[x, z], [-x, z]], p[0]).d > 2), "nor right at a wall, nor with one tree in it");
+  assert.equal(beside(rectangle(0, 84, 16, 6), ["은사", "hanok"]), wall.rows[0], "nor through the wall of a yard");
+  assert.notEqual(beside(rectangle(0, 84, 16, 6)), wall.rows[0]);
   const [yard] = rowsBeside({ ...bare, ...wall, sites: [{ ...wall.sites[0], buildings: [] }], aprons: [rectangle(0, 94, 60, 11)] }).rows;
   assert.ok(yard.every(([, z]) => z < 100), "the yard of one and an apron hold trees");
   assert.deepEqual(rowsBeside({ ...bare, parking: [rectangle(0, 0, 30, 20)], rows: [[[-60, 0], [60, 0]]] }).rows.length, 2, "nor in a car park");
@@ -116,7 +120,7 @@ test("a playground on a lane lies beside it", () => {
 test("an old hall is a temple by its name, or if the plan says so", () => {
   const tagOf = (...known) => filesOf(complete(plain({ sites: [{ known, keep: rectangle(80, 80, 40, 36), buildings: [{ p: rectangle(80, 80, 16, 10), h: 5, type: 0 }] }] }))).known.places[0].why.tag;
   assert.deepEqual(["해조암", "솔바람사", "산사", "숲속 산사", "솔숲 절", "작은 암자", "큰절"].map((name) => tagOf(name, "hanok")), Array(7).fill("temple"));
-  assert.deepEqual(["한옥마을", "향교", "은사", "전주객사", "현충사", "군수관사", "한옥기숙사", "마을역사", "한복회사"].map((name) => tagOf(name, "hanok")), Array(9).fill(undefined));
+  assert.deepEqual(["한옥마을", "향교", "은사", "전주객사", "현충사", "군수관사", "한옥기숙사", "마을역사", "한복회사", "충민사", "출판사"].map((name) => tagOf(name, "hanok")), Array(11).fill(undefined));
   assert.equal(tagOf("솔바람사", "hanok", "house"), "house", "a plan can say that one is none");
   assert.equal(tagOf("관음원", "hanok", "temple"), "temple");
   assert.equal(tagOf("민속마을", "hanok", "straw"), "straw");

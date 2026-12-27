@@ -1,3 +1,4 @@
+import { footprint } from "./building-types.js";
 import { FINISH } from "./roof-finish.js";
 
 // The small public houses of a Korean town: the post office with its red fin, the police box with its blue band and
@@ -80,6 +81,14 @@ export function createOffices({ C, unit, vertical, ground, compact, levelOf, way
     planters(t, front, shrubs, 4.6);
   }
 
+  /** Whether an outline fills the rectangle along its first wall. */
+  function rectangular(p) {
+    const [a, b] = p,
+      l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      [u, v] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
+      [wide, deep] = [([x, z]) => x * u + z * v, ([x, z]) => z * u - x * v].map((of) => Math.max(...p.map(of)) - Math.min(...p.map(of)));
+    return footprint(p, 1) > 0.95 * wide * deep;
+  }
   const EAVE = 4.4; // metres a hall is high at most, up to its eaves
   const eaveOf = (t) => Math.min(t.tall, EAVE),
     porchOf = ({ free }) => Math.max(1, Math.min(2.3, free - 0.8)); // metres it reaches out
@@ -91,7 +100,7 @@ export function createOffices({ C, unit, vertical, ground, compact, levelOf, way
       across = Math.min(...t.sides.map((o) => o.l)) * unit;
     t.batch.add(t.b.p, t.foot, t.up(eave), (t.up(eave) - t.foot) / vertical, wall, roof, SOLID, { finish: FINISH.clad, style: t.b.clad });
     // A gable spans a rectangle only. Over any other outline the roof is flat.
-    if (t.b.p.length === 4) gable(t, { eave, rise: Math.min(3.2, across * 0.26), over: 0.8, clad: t.b.clad });
+    if (rectangular(t.b.p)) gable(t, { eave, rise: Math.min(3.2, across * 0.26), over: 0.8, clad: t.b.clad });
     else girdle(t, eave - 0.25, eave + 0.1, 0.3, parts.trim, { top: roof });
     for (const o of t.sides) {
       const l = o.l * unit,

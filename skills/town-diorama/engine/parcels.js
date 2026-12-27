@@ -20,6 +20,7 @@ export const parcelTones = {
   shop: ["#bcbdba", "#8f9496", "#aeafad", "#a9897b", "#c4c4c0"],
   works: ["#a4a6a5", "#979a9a"],
   known: ["#c1c1bd", "#b6b7b4"],
+  farm: ["#b3a07f", "#a99474", "#bdab8c", "#b4b3b0", "#ae9b7c"], // trodden earth, now and then with old cement
   crops: ["#7f6c57"],
   // Among offices the slabs of the block are the usual ones.
   town: ["#cec6b9", "#c1b9ac", "#d6cfc3", "#b08d7b", "#94999a", "#cbbfae"],
@@ -79,7 +80,7 @@ function upTo(p, [u, v], d) {
   return out;
 }
 
-const useOf = ({ known, type, h }) => (known ? "known" : type === 3 ? "works" : type === 2 ? "shop" : type === 1 || h >= LOW ? "flats" : "home");
+const useOf = ({ known, type, h, farm }) => (known ? "known" : farm ? "farm" : type === 3 ? "works" : type === 2 ? "shop" : type === 1 || h >= LOW ? "flats" : "home");
 
 /**
  * The parcels of a map as { p, box, tone, use }, each a convex outline. `gardens` are those of planGardens(),

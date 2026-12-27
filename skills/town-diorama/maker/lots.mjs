@@ -82,3 +82,20 @@ export function shaped(room, rand, share = 0.3) {
     ? [at(a, c), at(b, c), at(b, e), at(a + w, e), at(a + w, e - d), at(a, e - d)]
     : [at(a, c), at(b, c), at(b, e - d), at(b - w, e - d), at(b - w, e), at(a, e)];
 }
+
+/** A shed of `wide` by `deep` metres on a lot, beside or behind the house in its `room`, as { p, h, type, farm }, or null if none of its places is free. */
+export function shedOn(lot, { at, box: [a, b, c, e] }, { wide, deep, h }, { free, rand }) {
+  const APART = 1.2, // metres from the house to its shed, and from there to the next lot
+    beside = c + (e - c) * 0.5,
+    places = [
+      [a - APART - deep, beside, deep, wide], [b + APART, beside, deep, wide], // with its end to the street
+      [a, e + APART, wide, deep], [b - wide, e + APART, wide, deep],
+    ];
+  if (rand() < 0.5) places.reverse();
+  for (const [s, t, w, d] of places) {
+    const p = [at(s, t), at(s + w, t), at(s + w, t + d), at(s, t + d)],
+      edge = p.flatMap((q, i) => [0, 0.5].map((k) => q.map((v, n) => v + (p[(i + 1) % 4][n] - v) * k)));
+    if (edge.every((q) => inside(lot, q) && toLine(lot, q, true).d > APART / 2 && free(q))) return { p, h, type: 3, farm: true };
+  }
+  return null;
+}

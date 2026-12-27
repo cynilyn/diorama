@@ -21,7 +21,7 @@ import { bordersOf, halvesOf } from "./halves.mjs";
 import { hilled, withHills } from "./hills.mjs";
 import { idleGround } from "./idle.mjs";
 import { infill } from "./infill.mjs";
-import { lotsOf, roomOn, shaped } from "./lots.mjs";
+import { lotsOf, roomOn, shaped, shedOn } from "./lots.mjs";
 import { withHalls, withLastPylons, withRangeParks } from "./annexes.mjs";
 import { rowsOf } from "./rows.mjs";
 import { alongStreets, greensOf, ledOn } from "./settle.mjs";
@@ -61,7 +61,9 @@ const themeOf = (plan) => (plan.cityStyle === "hong-kong" ? hongKong : plan.them
 /** Landmarks that stand among fields, where a farm track leads to. */
 const LONELY = new Set(["vineyard", "windmill", "ruin", "castle", "farmstead"]);
 /** Where the ground between the houses is paved, so that what is left of it needs a use. */
-const LIVED = new Set(["old", "village", "centre", "villa", "hill", "waterfront"]);
+/** What models put into the plan, but the engine reads from places.js. */
+const ELSEWHERE = new Set(["themes", "regulars", "places"]);
+const LIVED = new Set(["old", "village", "hamlet", "centre", "villa", "hill", "waterfront"]);
 
 /** What a plan may leave out, as a town needs no sea, no railway and no place drawn by hand. */
 const optional = {
@@ -124,7 +126,7 @@ export function complete(plan) {
   if (completed.has(plan)) return plan;
   for (const key of ["id", "title", "size", "seed", "height", "zoneAt", "streets"]) if (plan[key] === undefined) throw new Error(`The plan has no \`${key}\`.`);
   const known = new Set(["id", "title", "size", "seed", "height", "zoneAt", "streets", "metro", "cityStyle", "theme", "grid", "south", "bends", "english", ...Object.keys(optional)]);
-  for (const key of Object.keys(plan)) if (!known.has(key)) throw new Error(`The plan has \`${key}\`, which means nothing. See docs/plan.md.`);
+  for (const key of Object.keys(plan)) if (!known.has(key)) throw new Error(`The plan has \`${key}\`, which means nothing${ELSEWHERE.has(key) ? ` there. It belongs into places.js, as \`export const ${key} = […]\`` : ""}. See docs/plan.md.`);
   if (plan.theme !== undefined && !KINDS.theme.includes(plan.theme)) throw new Error(`The \`theme\` of a town is ${KINDS.theme.map((name) => `"${name}"`).join(" or ")}, not ${short(plan.theme)}.`);
   if (plan.english !== undefined && !(plan.english?.constructor === Object && Object.values(plan.english).every((name) => typeof name === "string" && name.trim() && !/[가-힣]/.test(name))))
     throw new Error(`\`english\` gives names of the plan in English, as { "광장": "Market square" }, not ${short(plan.english)}.`);
@@ -509,6 +511,9 @@ export function layOut(given) {
       const built = theme.building({ room, house, zone, rand, seed: plan.seed, middle, signals, crossings, near, facing });
       if (hit(built.p, built.h)) continue;
       buildings.push(built);
+      const size = spec.shed?.(rand),
+        shed = size && shedOn(lot, room, size, { free, rand });
+      if (shed && !hit(shed.p, shed.h)) buildings.push({ ...shed, zone });
     }
   const courts = forecourtsOf(plan, streets, true).map(({ ring }) => ring),
     greens = greensOf(plan).map(({ ring }) => ({ kind: "park", ring })),
@@ -521,9 +526,9 @@ export function layOut(given) {
       lines: [...roads.filter(({ kind }) => kind !== "path").map((road) => ({ p: road.p, reach: road.w / 2 + pavedBeside(road) })), ...things.filter(({ p, kind }) => p?.length && kind !== "row").map(({ p, w = 0, reach = w / 2 }) => ({ p, reach }))],
       half,
     },
-    idle = idleGround(parts.filter(({ zone }) => LIVED.has(zone)), unused).map((green) => ({ kind: "park", ...green, idle: true }));
+    idle = idleGround(parts.filter(({ zone }) => LIVED.has(zone)), unused).map((green) => ({ kind: plan.zoneAt(middleOf(green.ring)) === "hamlet" ? "farmland" : "park", ...green, idle: true })); // no lawns between farmhouses
   // What the lots have left side by side takes another house, before a park or a bed is laid there.
-  for (const { room, part: { spec, zone }, rand } of infill(parts.filter(({ zone }) => LIVED.has(zone)), {
+  for (const { room, part: { spec, zone }, rand } of infill(parts.filter(({ zone }) => LIVED.has(zone) && zone !== "hamlet"), {
     roads, solid: buildings.map(({ p }) => p), taken, half, height: heightOf(plan), seed: plan.seed,
     greens: [...gardens, ...idle, ...greens, ...plan.areas].map(({ ring }) => ring).concat(courts, plan.sites.map(({ keep }) => keep)),
   })) {
@@ -545,7 +550,7 @@ export function layOut(given) {
 }
 
 // A small park in the corner of a quarter where no house has found room: metres along and away from the street, and from one to the next.
-const POCKET = { sizes: [[9, 26], [7, 15]], least: 100, apart: 50, wall: 1.6, way: 2.2, walk: 1, slope: 4, most: 1, off: 0, mark: "pocket", zones: new Set(["villa", "old", "village", "hill"]) };
+const POCKET = { sizes: [[9, 26], [7, 15]], least: 100, apart: 50, wall: 1.6, way: 2.2, walk: 1, slope: 4, most: 1, off: 0, mark: "pocket", zones: new Set(["villa", "old", "village", "hamlet", "hill"]) };
 // A tree in a bed of flowers on what is left after that: no more than `most` in a quarter, and `off` metres from a park.
 // Both keep as far from walls, ways and pavements (`wall`, `way`, `walk`), as they share the answers to that.
 const CORNER = { ...POCKET, sizes: [[4, 9], [4, 7]], least: 20, apart: 16, slope: 0.6, most: 4, off: 22, mark: "corner" };
@@ -704,7 +709,7 @@ export const levelOf = (kinds) => (kinds.includes("campus") && !kinds.some((kind
 /** Whether an old hall is a temple by the last word of its name, such as 해조암, 솔바람사 and 숲속 산사, and so has a pagoda in its yard. */
 const TEMPLE = /[가-힣]{2}(사|암|사찰|암자)$|^(절|큰절|사찰|산사|암자)$/,
   // Guest houses, dwellings of officials, dormitories, shrines of heroes and firms end in the same letter.
-  OTHERWISE = /(객사|관사|기숙사|역사|회사|공사|사진사|여행사|현충사|충렬사|창렬사|의열사)$/;
+  OTHERWISE = /(객사|관사|기숙사|역사|회사|공사|사진사|여행사|현충사|충렬사|창렬사|의열사|충민사|숭렬사|포충사|출판사|표구사|이발사|변호사)$/;
 export function isTemple(name) {
   const last = name.trim().split(/\s+/).at(-1);
   return TEMPLE.test(last) && !OTHERWISE.test(last);
@@ -780,6 +785,8 @@ export function filesOf(given, town = layOut(given)) {
     ...(plan.cityStyle === "hong-kong" && {
       estates: buildings.flatMap((b, i) => plan.sites[b.site]?.estate ? [i] : []),
     }),
+    // The farmhouses and their sheds, all of which have a pitched roof.
+    ...(buildings.some(({ farm }) => farm) && { farms: buildings.flatMap((b, i) => (b.farm ? [[i, outlineHash(rounded(b.p), PRECISION)]] : [])) }),
     stilts: buildings.flatMap((b, i) => (b.stilts ? [[i, outlineHash(rounded(b.p), PRECISION)]] : [])),
   };
   const flowing = (road) => (road.lanes ? { oneway: 0, lanes: road.lanes, bus: false } : null);
@@ -796,7 +803,7 @@ export function filesOf(given, town = layOut(given)) {
       return d;
     });
   };
-  const elders = plan.theme === "european" || plan.cityStyle ? [] : town.areas.filter(({ pocket, zone }) => pocket && zone === "village").map(({ ring }) => middleOf(ring).map(point));
+  const elders = plan.theme === "european" || plan.cityStyle ? [] : town.areas.filter(({ pocket, zone }) => pocket && (zone === "village" || zone === "hamlet")).map(({ ring }) => middleOf(ring).map(point));
   return {
     config: {
       ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(town.buildings.some(({ zone }) => zone === "chalet") && { alpine: true }), ...(plan.south && { south: true }),

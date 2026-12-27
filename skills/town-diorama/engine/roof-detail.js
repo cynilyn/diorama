@@ -61,6 +61,7 @@ const attics = { walls: ["#e7dcc6", "#b3664c", "#d9dcd6", "#c9b08c"].map(tone), 
 /** Clay, slate and coated steel of pitched roofs, then the sheets of sheds. */
 const tiles = ["#4d555b", "#7d4537", "#5a6469", "#8a5440", "#3f5a63", "#66524a"].map(tone);
 const sheets = ["#4f7f93", "#8a9a9e", "#5f8a72", "#a8adab"].map(tone);
+const farms = ["#41698f", "#4b7599", "#a4553c", "#8a4535", "#4d555b", "#4f7566", "#596b78"].map(tone);
 const EAVES = 0.45; // metres that a pitched roof reaches beyond its walls
 const tanks = ["#d3c293", "#b4c4c9", "#7f9fae"].map(tone); // resin, steel and blue
 function hash(x, z) {
@@ -222,11 +223,14 @@ export function roofTone(cx, cz, shed, works) {
   return list[Math.floor(hash(cz, cx + 7) * list.length)];
 }
 
+/** The same of a farmhouse or its shed, whose sheets are painted blue or red more often than not. */
+export const farmTone = (cx, cz) => farms[Math.floor(hash(cz, cx + 7) * farms.length)];
+
 /**
  * A pitched roof over a plan that is close to a rectangle, or null. Hipped below tiles, with
  * plain gables below the sheets of a shed.
  */
-function pitchedRoof({ outline, area, cx, cz }, { wall, timber, chalet, works }, shed, compact, h) {
+function pitchedRoof({ outline, area, cx, cz }, { wall, timber, chalet, works, farm }, shed, compact, h) {
   if (outline.length !== 4) return null;
   const [s0, t0] = [0, 1].map((k) => Math.min(...outline.map((q) => q[k]))),
     [s1, t1] = [0, 1].map((k) => Math.max(...outline.map((q) => q[k])));
@@ -239,17 +243,20 @@ function pitchedRoof({ outline, area, cx, cz }, { wall, timber, chalet, works },
   const turned = t1 - t0 > s1 - s0,
     at = (a, b, y) => (turned ? [b, a, y] : [a, b, y]),
     [a0, a1, b0, b1] = turned ? [t0, t1, s0, s1] : [s0, s1, t0, t1],
-    [l, r, low, high] = [a0 - EAVES, a1 + EAVES, b0 - EAVES, b1 + EAVES],
+    eaves = farm && !shed ? 0.7 : EAVES,
+    [l, r, low, high] = [a0 - eaves, a1 + eaves, b0 - eaves, b1 + eaves],
     half = (high - low) / 2,
     mid = (low + high) / 2;
   if (half > 9 || r - l < 4) return null;
-  const color = roofTone(cx, cz, shed),
+  // About half of the farmhouses have a plain gable below sheets, the others a hipped roof of tiles.
+  const plain = shed || (farm && hash(cx + 3, cz) < 0.5),
+    color = farm ? farmTone(cx, cz) : roofTone(cx, cz, shed),
     edge = color.clone().multiplyScalar(0.72),
-    mark = shed ? FINISH.sheet : FINISH.tiles,
+    mark = plain ? FINISH.sheet : FINISH.tiles,
     foot = 0.18,
     rise = foot + Math.max(0.8, Math.min(2.4, half * (shed ? 0.24 : 0.4))),
     // A square plan keeps a short ridge.
-    hip = shed ? 0 : Math.min(half, (r - l) * 0.42),
+    hip = plain ? 0 : Math.min(half, (r - l) * 0.42),
     slope = Math.hypot(half, rise - foot),
     faces = [];
   const face = (points, out, uv) =>

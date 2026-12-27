@@ -13,7 +13,7 @@ const PAVEMENT = 2, // metres that a square leaves to the footways around it
   VINES = { apart: 2.7, step: 4, edge: 1.6, path: 2.4, hut: 5, most: 200 }, // metres, and the lines at most
   ARM = 6.5, // metres from the middle of a crane to the edge of the water that its arm reaches
   PLAY = 14, // metres that a playground takes
-  FOREIGN = new Set(["old", "village", "centre", "villa", "hill", "waterfront", "yard", "estate"]), // zones whose houses are Korean
+  FOREIGN = new Set(["old", "village", "hamlet", "centre", "villa", "hill", "waterfront", "yard", "estate"]), // zones whose houses are Korean
   SEARCH = { step: 4, reach: 60 }, // metres around a place in which another one is looked for
   NUDGE = 16; // metres that a landmark moves by itself rather than stand on a street
 /** The ground of a plan as it was told, before places on it became level. */

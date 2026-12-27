@@ -22,7 +22,8 @@ const faults = (plan) => faultsOf(complete(plan), layOut(plan));
 test("whatever a plan can name is drawn in one of the towns", async () => {
   // Chalets make the whole country alpine, so they have a village of their own.
   const { plan: alpine } = await import(pathToFileURL(`${example("gruenwyl")}plan.mjs`).href),
-    drawn = [...plans, alpine],
+    { plan: rural } = await import(pathToFileURL(`${example("dapgol")}plan.mjs`).href),
+    drawn = [...plans, alpine, rural],
     all = drawn.map(complete),
     used = {
       known: all.flatMap(({ sites }) => sites.flatMap(({ known }) => (known ? [known[1]] : []))),

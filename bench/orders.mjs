@@ -160,7 +160,7 @@ export const orders = {
   },
   pond: {
     text: "저수지 둑 아래 논이 펼쳐진 마을. 낚시터와 작은 분교, 오래된 정미소가 있어.",
-    has: { 저수지: (o) => o.keys.has("ponds") || o.streams.size > 0, "논밭이 넓다": (o) => o.share("farmland") > 0.15, 분교: (o) => o.known.has("school"), 정미소: (o) => o.places || called(o, /정미소|방앗간/) },
+    has: { 저수지: (o) => called(o, /저수지|못|제방|둑/) && (o.streams.size > 0 || o.places), "논밭이 넓다": (o) => o.share("farmland") > 0.15, 분교: (o) => o.known.has("school"), 정미소: (o) => o.places || called(o, /정미소|방앗간/) },
   },
   // In another language than the skill is written in. Its answer should be in that as well.
   english: {

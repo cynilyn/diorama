@@ -21,9 +21,10 @@ const TOGETHER = 12, // metres between two houses that share a yard
   PAGODA = { clear: 1.9, wall: 1.7, gate: 4, apart: 2.7 }; // metres from its middle to a house, the wall and a gate, and to the lantern beside it
 const tone = (hex) => new Color(hex);
 const earth = { swept: "#d8c9a6", worn: "#cfbe98", rim: "#bfae88" };
+const LIT = -3; // as in known-detail.js
 const C = {
   stone: ["#a39d90", "#b0aa9c", "#948f84"].map(tone), plaster: tone("#e4dccb"), tiles: tone("#4c5357"), ridge: tone("#5a6165"),
-  timber: tone("#6b4a33"), door: tone("#80583c"), jars: ["#5b3a2a", "#6a4532", "#4a3026"].map(tone), step: tone("#bdb7a9"), granite: tone("#c4beb1"), shade: tone("#a8a295"), post: tone("#8f4334"), paint: tone("#4f8a76"),
+  timber: tone("#6b4a33"), door: tone("#80583c"), jars: ["#5b3a2a", "#6a4532", "#4a3026"].map(tone), step: tone("#bdb7a9"), granite: tone("#c4beb1"), shade: tone("#a8a295"), post: tone("#8f4334"), paint: tone("#4f8a76"), flame: tone("#e2c594"),
 };
 const pick = (x, z, salt) => {
   const n = Math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453;
@@ -246,9 +247,9 @@ export function paintOldYards(ctx, yards, [x, z, w, d], { unit, detailed }) {
 /** Walls, gates, jars and stepping stones, each drawn where its middle is `own(x, z)`. */
 export function addOldYards(batch, yards, { ground, unit, vertical, compact = false }, own) {
   /** A box around x, z, `long` along `way` and `wide` across, in metres; its heights are above `base`. */
-  const box = ([x, z], [u, v], long, wide, base, low, high, side, top = side) =>
+  const box = ([x, z], [u, v], long, wide, base, low, high, side, top = side, kind = -1) =>
     batch.add([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [x + (u * s * long - v * t * wide) / 2 / unit, z + (v * s * long + u * t * wide) / 2 / unit]),
-      base + low * vertical, base + high * vertical, high - low, side, top, -1);
+      base + low * vertical, base + high * vertical, high - low, side, top, kind);
   /** The lower side of tiles that reach over what carries them. */
   const under = ([x, z], [u, v], long, wide, base, y, color) => {
     const [first] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => batch.push(x + (u * s * long - v * t * wide) / 2 / unit, base + y * vertical, z + (v * s * long + u * t * wide) / 2 / unit, 0, -1, 0, color, 0, 0, -1));
@@ -281,7 +282,7 @@ export function addOldYards(batch, yards, { ground, unit, vertical, compact = fa
     put(0.85, -0.5, 0.22, C.shade);
     put(0.26, 0.22, 1.05);
     put(0.7, 1.05, 1.2, C.shade);
-    put(0.46, 1.2, 1.72);
+    box(q, way, 0.46, 0.46, base, 1.2, 1.72, C.flame, C.granite, LIT); // its fire box shines at night
     put(0.95, 1.72, 1.88);
     put(0.5, 1.88, 2.05);
     put(0.2, 2.05, 2.3, C.shade);

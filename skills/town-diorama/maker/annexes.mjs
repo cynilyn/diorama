@@ -13,7 +13,7 @@ const SEEN = [0.42, 0.91]; // where a town is looked at from at first, so that a
 const PARK = { sizes: [[34, 17], [24, 17]], off: 12.5, near: 30, step: 6, street: 22, rise: 2.5, lane: { most: 90, w: 5.5, steep: 0.14 } }; // `lane` leads to one that lies further off
 const LAST = { in: 2, step: 4, aside: [0, -8, 8, -16, 16, -24, 24], span: [60, 450], most: 0.6, rise: 9, near: 20 }; // metres of the last pylon of a power line: from its ground to the edge, between two places to try along the line and beside it, to the next pylon, what share of the way there it may move in, how much its feet differ in height, and how close to the edge a pylon is the last one itself
 const FIELDS = new Set(["wood", "farmland", "park"]); // areas that a pylon may stand in
-const BUILT = new Set(["old", "village", "centre", "villa", "hill", "waterfront", "station", "yard"]); // zones that have room for a hall between their houses
+const BUILT = new Set(["old", "village", "hamlet", "centre", "villa", "hill", "waterfront", "station", "yard"]); // zones that have room for a hall between their houses
 const NONE = new Set(["wood", "estate", "school"]); // and those without room for a car park of others
 
 const overlap = (p, q) => p.some((a) => inside(q, a)) || q.some((a) => inside(p, a)) || p.some((a, i) => q.some((c, k) => meet(a, p[(i + 1) % p.length], c, q[(k + 1) % q.length])));

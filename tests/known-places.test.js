@@ -585,6 +585,10 @@ test("a post office, a police box and a village hall are told apart from afar, a
   // Its mast stays within the forecourt of a wide one, and the roof of one with a corner cut out covers no more than it.
   const mastOf = (o) => o.seen.filter(({ y }) => y > 8).map(({ x }) => Math.abs(x));
   assert.ok(Math.max(...mastOf(small("hall", [40, 9], 4))) < 11);
+  // A trapezoid has a flat roof, and a rectangle told with five points a gable.
+  const gabled = (p) => { const own = [house(lay(p), 4)]; return draw(mapOf(own, [placeOf("hall", own, [0])], [road([[-300, 90], [300, 90]], "secondary", 12)])).far.position.some((y, i) => i % 3 === 1 && y / VERTICAL > 5 && y / VERTICAL < 7.5); };
+  assert.ok(!gabled([[-10, -5], [-3, 5], [3, 5], [10, -5]].reverse()) && gabled([[-8, -4], [0, -4], [8, -4], [8, 4], [-8, 4]]));
+  assert.ok(box.close.filter(({ y, z, color }) => color === box.b.tones.parts.warn.getHexString() && y > 0.8 && y < 0.9 && z > box.front + 5).length >= 16, "bollards before the door");
   const cut = [house(lay([[-10, -8], [10, -8], [10, 8], [0, 8], [0, 0], [-10, 0]]), 4)],
     { far: roofs } = draw(mapOf(cut, [placeOf("hall", cut, [0])], [road([[-300, 30], [300, 30]], "secondary", 12)]));
   sound(roofs, "a hall with a corner cut out");

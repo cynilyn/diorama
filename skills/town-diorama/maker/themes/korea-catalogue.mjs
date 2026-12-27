@@ -20,6 +20,14 @@ export const zones = {
       ? { sizes: [[7, 12], [6.5, 11]], front: between(0.5, 1.2, rand), side: between(0.5, 1.6, rand), h: storeys(pick([1, 1, 1, 2, 2, 2, 3], rand), rand), type: rand() < 0.65 ? 2 : 0 }
       : { sizes: [[6, 11.5], [5.5, 9.5]], front: between(0.8, 2.6, rand), side: between(0.8, 2, rand), h: pick([4, 4, 4, 4, 4, 7], rand), type: 0 },
   },
+  // Farmhouses among fields: one storey under a pitched roof, each with a yard, a shed and a kitchen garden, along lanes without a pavement.
+  hamlet: {
+    area: "residential", lanes: { size: 3600, wide: 7000, bend: 4.5, blind: 0.3, kinds: ["service", "service"] }, lots: { wide: 19, deep: 19 }, bare: 0.2,
+    house: (rand, major) => major && rand() < 0.3
+      ? { sizes: [[7, 11], [6, 9]], front: between(1.2, 2.5, rand), side: between(1, 2, rand), h: 4, type: 2 }
+      : { sizes: [[8, 13], [5.5, 7.5]], front: between(2.5, 6, rand), side: between(1.4, 2.6, rand), h: pick([3.4, 3.4, 3.6, 3.8], rand), type: 0 },
+    shed: (rand) => (rand() < 0.55 ? { wide: between(3.2, 5.5, rand), deep: between(2.8, 3.6, rand), h: 2.7 } : null),
+  },
   centre: {
     area: "commercial", lanes: { size: 2400, wide: 5000, bend: 1.5 }, lots: { wide: 15, deep: 17 }, bare: 0.03,
     house: (rand, major) => major
@@ -56,4 +64,4 @@ export const zones = {
   golf: { area: "golf" },
 };
 /** Where wires hang on poles. New and dense quarters have their cables in the ground. */
-export const poled = new Set(["old", "village", "villa", "hill", "waterfront", "yard", "farm"]);
+export const poled = new Set(["old", "village", "hamlet", "villa", "hill", "waterfront", "yard", "farm"]);

@@ -286,6 +286,8 @@ export function addThings(batch, plan, { unit, vertical, level, compact, here, f
         if (spots.some(([u, v]) => [0, ...wall].some((d) => built(u - (fx * d) / unit, v - (fz * d) / unit)))) continue;
         // Where a street bends or another one comes in, that place may be in the way of those who walk there.
         if (behind && spots.some(([u, v]) => index.near(u, v, 14).some(({ seg: other, foot: on }) => !other.deck && on.d * unit < other.w / 2 + pavementOf(other) + room))) continue;
+        // Nor at the kerb in the mouth of another one, a lane without a pavement among them.
+        if (!behind && spots.some(([u, v]) => index.near(u, v, 14).some(({ seg: other, foot: on }) => other.line !== seg.line && !other.deck && on.d * unit < other.w / 2 + room + 0.3))) continue;
         if (things.some((q) => Math.hypot(q.x - x, q.z - z) * unit < 9) || index.crossed(seg, x, z)) continue;
         const levels = spots.map(([u, v]) => level(u, v)),
           foot = Math.min(...levels);

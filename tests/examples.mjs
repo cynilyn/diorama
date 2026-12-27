@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 export const names = ["noeulpo", "deulmaru", "solyeoul", "fellenbruck", "portolume", "moeum", "markenau"];
 /** Small towns that a single test asks for. */
-export const helpers = ["bridges", "islet", "gruenwyl"];
+export const helpers = ["bridges", "islet", "gruenwyl", "dapgol"];
 export const example = (name) => fileURLToPath(new URL(["moeum", "markenau", ...helpers].includes(name) ? `./towns/${name}/` : `../skills/town-diorama/examples/${name}/`, import.meta.url));
 /** A small town on level ground with two streets that cross. */
 export const plain = (more = {}) => ({

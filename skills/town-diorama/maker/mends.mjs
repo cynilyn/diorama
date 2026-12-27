@@ -11,7 +11,7 @@ const SHORT = 20, // metres that a street keeps at least
   BRIDGE = 45, // and that one is led on at most
   OUT = 7, // metres that a building may reach out of its site
   ROOM = 0.5, // metres of the site beyond it
-  TREES = { step: 1, least: 8, inland: 6, lost: 0.5 }, // metres from one look at a row of trees to the next, of the shortest one, and that one is moved away from the water; the share that one may lose
+  TREES = { step: 1, least: 8, inland: 6, wall: 2.5, lost: 0.5 }, // metres from one look at a row of trees to the next, of the shortest one, and that one is moved away from the water, and that it keeps from a building then; the share that one may lose
   PLAY = { wide: 12, clear: 1, far: 20 }, // metres of a playground, to a street, and that it moves at most
   ASHORE = { off: 9, like: [0.7, 1.4] }; // metres from a quay to its shore, and how much shorter or longer the shore may be
 const drawn = ({ straight, p }) => (straight ? p : curve(p));
@@ -132,10 +132,12 @@ export function rowsBeside(plan) {
     drowned = (q) => plan.sea.length > 0 && inside(plan.sea, q),
     met = (q) => drowned(q) || rings.some((ring) => inside(ring, q) && toLine(ring, q, true).d > 0.3);
   // Trees may stand in the open ground of a site and on an apron, but not in a building.
-  const solid = plan.sea.length ? [...solidOf(plan).filter(({ kind }) => !["sea", "site", "apron"].includes(kind)), ...plan.sites.flatMap(({ buildings }) => buildings.map(({ p }) => ({ ring: p })))] : [],
+  // The yard of an old house has a wall, and a building site a fence, so theirs stay closed.
+  const solid = plan.sea.length ? [...solidOf(plan).filter(({ kind }) => !["sea", "site", "apron"].includes(kind)), ...plan.sites.filter(({ known }) => ["hanok", "construction"].includes(known?.[1])).map(({ keep }) => ({ ring: keep }))] : [],
+    walls = plan.sea.length ? plan.sites.flatMap(({ buildings }) => buildings.map(({ p }) => p)) : [],
     streets = plan.streets.map((street) => ({ p: drawn(street), half: (street.w ?? ROAD_METRES[street.kind]) / 2 })),
     /** Whether a row would run along a street or through something for several metres. */
-    blocked = (list) => list.filter((q) => solid.some(({ ring, p, room }) => (ring ? inside(ring, q) : toLine(p, q).d < room)) || streets.some(({ p, half }) => toLine(p, q).d < half + 0.5)).length > list.length / 10;
+    blocked = (list) => list.some((q) => walls.some((ring) => inside(ring, q) || toLine(ring, q, true).d < TREES.wall)) || list.filter((q) => solid.some(({ ring, p, room }) => (ring ? inside(ring, q) : toLine(p, q).d < room)) || streets.some(({ p, half }) => toLine(p, q).d < half + 0.5)).length > list.length / 10;
   /** The row a few metres further inland, if it stands along the water. */
   const ashore = (row) => {
     const places = (by) => Array.from({ length: Math.ceil(lengthOf(row) / 3) + 1 }, (_, i) => along(row, i * 3).map((v, k) => v + by[k])),

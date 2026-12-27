@@ -161,7 +161,7 @@ export function lawnsOf(plan, areas) {
   });
 }
 /** Zones with houses and those of open country, and how much of the ground told for the first may become the second. */
-const HOMES = new Set(["old", "village", "centre", "villa", "hill", "waterfront", "yard", "burgher", "row", "cottage", "chalet"]),
+const HOMES = new Set(["old", "village", "hamlet", "centre", "villa", "hill", "waterfront", "yard", "burgher", "row", "cottage", "chalet"]),
   COUNTRY = new Set(["farm", "wood", "meadow"]),
   LOST = { step: 10, share: 0.25, least: 3000, cell: 60 };
 /** The ground told for houses that became open country as a whole, although each block has only a little of it, or null. */

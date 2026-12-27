@@ -26,10 +26,13 @@ const C = {
   post: color("#c9c5ba"), line: color("#e6e3d8"), frame: color("#3a4043"), warm: color("#e2c594"),
 };
 
-/** Marks the houses that `list` tells, as [index, hash] like the known places. */
-export function applyStilts(buildings, list = [], precision) {
-  for (const [i, hash] of list) if (buildings[i] && outlineHash(buildings[i].p, precision) === hash) buildings[i].stilts = true;
-}
+/** Marks the houses that a `list` tells, as [index, hash] like the known places. */
+const marks = (what) => (buildings, list = [], precision) => {
+  for (const [i, hash] of list) if (buildings[i] && outlineHash(buildings[i].p, precision) === hash) buildings[i][what] = true;
+};
+export const applyStilts = marks("stilts"),
+  /** Farmhouses and their sheds, which have a pitched roof in any case. */
+  applyFarms = marks("farm");
 
 /** Of the part of an outline that lies `from` metres and more behind its first wall. */
 function behind(local, from) {

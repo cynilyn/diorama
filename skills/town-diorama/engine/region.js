@@ -40,7 +40,7 @@ import { EMERGENCY } from "./known-hospital.js";
 import { BAY_NUMBERS } from "./known-terminal.js";
 import { SITE_WORD } from "./known-site.js";
 import { PARK_WORD } from "./known-small.js";
-import { applyStilts, createStilts } from "./stilts.js";
+import { applyFarms, applyStilts, createStilts } from "./stilts.js";
 import { applyKnown, dressKnown } from "./known-places.js";
 import { planHedges } from "./european-hedges.js";
 import { paintVineyards } from "./vineyard-ground.js";
@@ -335,6 +335,7 @@ function load({ curves = true } = {}) {
   buildings = tellGreenhouses(buildings, (x, z) => fields([x, x, z, z]).some(({ rings }) => inside(rings, [x, z])), unit);
   for (const i of knownPlaces.estates ?? []) buildings[i].estate = true;
   applyStilts(buildings, knownPlaces.stilts, data.precision);
+  applyFarms(buildings, knownPlaces.farms, data.precision);
   applyKnown(buildings, knownPlaces, { precision: data.precision, unit, bound: (b) => bounded(b, b.p) });
   const outdoors = readOutdoors(outdoorFacts, bounded);
   buildings = buildings.filter((b) => !isRange(b, outdoors.ranges, unit)); // fields within nets

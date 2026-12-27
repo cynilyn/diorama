@@ -20,7 +20,7 @@ import {
 import * as western from "./european-walls.js";
 import { alpine, european } from "./theme.js";
 import { plausibleFloors, withFloors } from "./wall-floors.js";
-import { addRoofDetails, roofTone } from "./roof-detail.js";
+import { addRoofDetails, farmTone, roofTone } from "./roof-detail.js";
 import { roofGrid } from "./roof-finish.js";
 import { onSteps } from "./house-terraces.js";
 import { addShopPavement, createObstacleIndex } from "./shop-pavement.js";
@@ -122,7 +122,8 @@ export function paletteOf(type, style, x, z) {
   };
 }
 /** Whether a building has a pitched roof in a close-up: most houses of one or two storeys, some of three, and small sheds. */
-function mayPitch({ type, h, shop, stilts }, cx, cz) {
+function mayPitch({ type, h, shop, stilts, farm }, cx, cz) {
+  if (farm) return true;
   if (hongKong) return false;
   if (european) return !stilts && type !== HOME;
   const share = shop || stilts ? 0 : type === 3 ? (h < 12 ? 0.6 : 0) : type ? 0 : h < 8 ? 0.62 : h < 11 ? 0.3 : 0;
@@ -132,7 +133,7 @@ function mayPitch({ type, h, shop, stilts }, cx, cz) {
 export function farTones(b) {
   const [cx, cz] = [0, 1].map((k) => b.p.reduce((sum, q) => sum + q[k] / b.p.length, 0)),
     own = b.tones ?? paletteOf(b.type, b.style, cx, cz);
-  return b.p.length === 4 && mayPitch(b, cx, cz) ? { ...own, roof: roofTone(cx, cz, b.type === 3, european && familyOf(b.style) === FAMILY.glazed) } : own;
+  return b.p.length === 4 && mayPitch(b, cx, cz) ? { ...own, roof: b.farm ? farmTone(cx, cz) : roofTone(cx, cz, b.type === 3, european && familyOf(b.style) === FAMILY.glazed) } : own;
 }
 /** Length, width and height of the plant room relative to the plain one. */
 export const plantShape = (type, style) =>
@@ -904,7 +905,7 @@ export function createFacades({ ground, unit, vertical, land }) {
         cap = family === FAMILY.glazed || family === FAMILY.panel ? metal : coping,
         pitched = (european ? !b.known : !done) && mayPitch(b, cx, cz);
       return {
-        top, wall, plant, cap, shape: plantShape(b.type, b.style), rim: rim && !european, gear: !european, pitched, shafts: done && home,
+        top, wall, plant, cap, shape: plantShape(b.type, b.style), rim: rim && !european, gear: !european && !b.farm, pitched, farm: b.farm, shafts: done && home,
         timber: european && family === FAMILY.brick, chalet: alpine && family === FAMILY.villa, works: european && b.type === 3 && !b.known && family === FAMILY.glazed,
         // The parapets of dressHome() and dressShop() reach half a metre in.
         roof, edge: 0.5, grid: b.clad === undefined ? roofGrid(sides, b.type, unit, b.h) : null,
