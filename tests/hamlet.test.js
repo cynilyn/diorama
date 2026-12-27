@@ -80,3 +80,23 @@ test("a plan is told where the names of districts belong", () => {
   assert.throws(() => complete(plain({ themes: [] })), /`themes`, which means nothing there. It belongs into places.js, as `export const themes/);
   assert.throws(() => complete(plain({ wizards: [] })), /`wizards`, which means nothing. See/);
 });
+
+test("every building of a hamlet has a pitched roof, down to the smallest shed", () => {
+  for (const { p, h, type } of [...farms, { p: rectangle(0, 0, 3.2, 2.8), h: 2.7, type: 3 }]) for (const compact of [false, true]) {
+    const b = { p: p.map((q) => q.map((n) => n / 150)), h, type, style: 0, farm: true },
+      { wall, plant } = farTones(b);
+    assert.ok(planRoof(b, { wall, plant, pitched: true, farm: true, rim: false, gear: false }, { compact }).pitch.length > 4, `${Math.abs(areaOf(p))} m²`);
+  }
+  assert.ok(farms.every(({ type }) => type !== 2), "no office among them");
+});
+
+test("on a slope the ground between farmhouses is a meadow, and a kitchen garden where it is level", () => {
+  const kinds = (slope) => new Set(layOut(plain({ size: 400, height: ([, z]) => 2 + slope * (200 - z), zoneAt: () => "hamlet" })).areas.filter(({ idle }) => idle).map(({ kind }) => kind));
+  assert.deepEqual([...kinds(0)], ["farmland"]);
+  assert.deepEqual([...kinds(0.18)], ["grass"]);
+});
+
+test("a hamlet of a town in the style of Hong Kong has farmhouses too", () => {
+  const { buildings } = layOut(plain({ size: 400, cityStyle: "hong-kong", zoneAt: () => "hamlet" }));
+  assert.ok(buildings.length > 20 && buildings.every(({ farm }) => farm));
+});

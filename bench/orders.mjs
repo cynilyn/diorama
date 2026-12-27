@@ -3,7 +3,7 @@
 /** What every European town needs: the theme, houses of its own and nothing that would be drawn as a Korean building. */
 const european = {
   "유럽풍 테마": (o) => o.theme === "european",
-  "유럽풍 구역만 쓴다": (o) => ["burgher", "row", "cottage", "chalet"].some((zone) => o.zones.has(zone)) && !["old", "village", "centre", "villa", "hill", "waterfront", "yard"].some((zone) => o.zones.has(zone)),
+  "유럽풍 구역만 쓴다": (o) => ["burgher", "row", "cottage", "chalet"].some((zone) => o.zones.has(zone)) && !["old", "village", "hamlet", "centre", "villa", "hill", "waterfront", "yard"].some((zone) => o.zones.has(zone)),
   "한국 건물이 없다": (o) => !o.known.size,
 };
 /** The sea of an island is told by the island alone. */
@@ -152,7 +152,7 @@ export const orders = {
   },
   farm: {
     text: "정자나무와 마을회관이 있는 시골 마을, 400m. 비닐하우스와 과수원이 있고 개울이 지나가.",
-    has: { "400m": (o) => o.size === 400, 마을회관: (o) => o.known.has("hall") || called(o, /회관/), "시골집": (o) => o.zones.has("village"), "논밭이 넓다": (o) => o.share("farmland") > 0.15, 개울: (o) => o.streams.size > 0 },
+    has: { "400m": (o) => o.size === 400, 마을회관: (o) => o.known.has("hall") || called(o, /회관/), "시골집": (o) => o.zones.has("hamlet") || o.zones.has("village"), "논밭이 넓다": (o) => o.share("farmland") > 0.15, 개울: (o) => o.streams.size > 0 },
   },
   town: {
     text: "읍내 한가운데. 우체국, 지구대, 시장, 버스터미널이 걸어서 닿는 거리에 모여 있어.",
@@ -160,7 +160,7 @@ export const orders = {
   },
   pond: {
     text: "저수지 둑 아래 논이 펼쳐진 마을. 낚시터와 작은 분교, 오래된 정미소가 있어.",
-    has: { 저수지: (o) => called(o, /저수지|못|제방|둑/) && (o.streams.size > 0 || o.places), "논밭이 넓다": (o) => o.share("farmland") > 0.15, 분교: (o) => o.known.has("school"), 정미소: (o) => o.places || called(o, /정미소|방앗간/) },
+    has: { 저수지: (o) => o.keys.has("ponds") || (called(o, /저수지|못|제방|둑/) && (o.streams.size > 0 || o.places)), "논밭이 넓다": (o) => o.share("farmland") > 0.15, 분교: (o) => o.known.has("school"), 정미소: (o) => o.places || called(o, /정미소|방앗간/) },
   },
   // In another language than the skill is written in. Its answer should be in that as well.
   english: {

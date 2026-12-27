@@ -308,7 +308,7 @@ export function planRoof(building, look, { unit = 150, vertical = 0.011, compact
     gear = [],
     shrubs = []; // each [s, t, height, radius, color] in metres
   const result = { ...plan, pitch, rim, gear, shrubs, extras: () => ({ shade: [], fine: [] }) };
-  if (area < 30) return result;
+  if (area < (look.farm ? 8 : 30)) return result; // the shed of a farm is small, and has a ridge all the same
   const pitched = look.pitched && pitchedRoof(plan, look, type === SHED, compact, h);
   if (pitched) {
     pitch.push(...pitched);

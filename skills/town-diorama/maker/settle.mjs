@@ -2,11 +2,11 @@
 // streets beside them run at a slant: halls, offices and courts are turned until they stand along
 // their street. A court between houses also gets a green of its own, as bare paving around it looks forgotten.
 import { pavementOf, ROAD_METRES } from "../engine/road-metres.js";
-import { along, between, curve, gap, inside, lengthOf, meet, middleOf, rectangle, toLine } from "./geometry.mjs";
+import { along, between, curve, gap, grown, inside, lengthOf, meet, middleOf, rectangle, toLine } from "./geometry.mjs";
 import { groundsOf } from "./landmarks.mjs";
 import { JOIN } from "./streets.mjs";
 import { thingsOf } from "./taken.mjs";
-import { streamOf } from "./water.mjs";
+import { POND, pondsOf, streamOf } from "./water.mjs";
 
 const TURN = { least: 1.5, most: 25, reach: 45 }; // degrees that something is turned by, and metres to the street that it follows
 /** Metres of green on each side of a court: what it has anywhere, and how far it goes on to reach a pavement. */
@@ -48,7 +48,7 @@ export function barriersOf(plan) {
       ...plan.underpasses.map(({ p, w = 8 }) => ({ p, room: w / 2 + 2 })),
     ],
     rings = [
-      ...plan.sites.map(({ keep }) => keep), ...plan.pitches.map((pitch) => courtOf(pitch, 2)), ...plan.parking, ...plan.ranges, ...plan.aprons, ...(plan.sea.length ? [plan.sea] : []),
+      ...plan.sites.map(({ keep }) => keep), ...plan.pitches.map((pitch) => courtOf(pitch, 2)), ...plan.parking, ...plan.ranges, ...plan.aprons, ...(plan.sea.length ? [plan.sea] : []), ...pondsOf(plan).map(({ p }) => grown(p, POND.bank)),
       ...plan.playgrounds.map((q) => rectangle(...q, 12, 12)), ...plan.fuel.map((q) => rectangle(...q, 24, 24)), ...plan.tall.map(([, x, z]) => rectangle(x, z, 8, 8)),
     ];
   return { lines, rings };

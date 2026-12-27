@@ -8,7 +8,7 @@ import { stationFaults } from "./stations.mjs";
 import { AFTER, BEFORE, lightsOf, settleStops } from "./stops.mjs";
 import { JOIN } from "./streets.mjs";
 import { createTaken, exitsOf, fairwayOf, PYLON, STAIRS, streetThing, thingsOf, WIDE } from "./taken.mjs";
-import { besideWater, streamOf } from "./water.mjs";
+import { alongPond, besideWater, crossesPond, POND, pondsOf, streamOf } from "./water.mjs";
 import { wayFaults } from "./ways-in.mjs";
 import { bareSquares, foreignFaults, landmarkFaults, levelledFor } from "./landmarks.mjs";
 import { ROAD_METRES } from "../engine/road-metres.js";
@@ -28,7 +28,7 @@ const overlap = (p, q) =>
  * What may not lie on what, by the kind of the thing that is laid later: metres to the edge of the
  * other from which on it counts. All that is not here may meet, as a street and a stream do.
  */
-const water = { sea: 0, stream: 0 },
+const water = { sea: 0, stream: 0, pond: 0 },
   EDGE = -0.3, // two that share an edge do not lie on each other
   placed = { flyover: 0, hole: EDGE, range: EDGE, exit: 0, pitch: EDGE, parking: EDGE, playground: EDGE, fuel: EDGE };
 /** Metres from the middle of its line that a tram takes, how many places 2 m apart it may be off its street at a corner,
@@ -50,15 +50,15 @@ const APART = {
   tall: { ...placed, parking: undefined, railway: 0 }, // a lighthouse may stand in the water, and a mast in a car park
   pylon: { ...water, ...placed, railway: 0, site: EDGE, tall: 0 },
   ropeway: { ...water, ...placed, railway: 0, site: EDGE, tall: 0, pylon: 0, ropeway: 0 },
-  row: { ...placed, exit: undefined, pylon: undefined, sea: 0, railway: 0 },
+  row: { ...placed, exit: undefined, pylon: undefined, sea: 0, pond: 0, railway: 0 },
   // A street in a car park is an aisle of it, paths may lead anywhere, and rows of trees leave a gap at a street.
-  street: { hole: -0.5, range: -0.5, exit: 0, pitch: -0.5, playground: 0, fuel: 0, tall: 0, pylon: 0, ropeway: 0 },
-  lane: { hole: -0.5, range: -0.5, exit: 0, pitch: -0.5, playground: 0, fuel: 0, tall: 0, pylon: 0, ropeway: 0, parking: -0.5, site: -0.5 },
+  street: { pond: 0, hole: -0.5, range: -0.5, exit: 0, pitch: -0.5, playground: 0, fuel: 0, tall: 0, pylon: 0, ropeway: 0 },
+  lane: { pond: 0, hole: -0.5, range: -0.5, exit: 0, pitch: -0.5, playground: 0, fuel: 0, tall: 0, pylon: 0, ropeway: 0, parking: -0.5, site: -0.5 },
   path: {},
   // A petrol station takes the building of a site as its own, and a silo or a tank does so as well.
-  building: { flyover: 0, hole: EDGE, range: EDGE, exit: 0, pylon: 0, ropeway: 0, building: 0, street: 0, sea: 0, stream: 1, railway: 3.5, pitch: EDGE, parking: EDGE, playground: EDGE },
+  building: { flyover: 0, hole: EDGE, range: EDGE, exit: 0, pylon: 0, ropeway: 0, building: 0, street: 0, sea: 0, pond: 0, stream: 1, railway: 3.5, pitch: EDGE, parking: EDGE, playground: EDGE },
   // The rules look for room in steps of half a metre, so a wall may be a hand's breadth over.
-  house: { flyover: 0, hole: EDGE, range: EDGE, exit: 0, pylon: 0, ropeway: 0, building: 0, street: 0, sea: 0, stream: 1, railway: 3.5, pitch: EDGE, parking: -0.5, playground: -0.5, fuel: -0.5, tall: 0, site: -0.5, row: 0, underpass: 0 },
+  house: { flyover: 0, hole: EDGE, range: EDGE, exit: 0, pylon: 0, ropeway: 0, building: 0, street: 0, sea: 0, pond: 0, stream: 1, railway: 3.5, pitch: EDGE, parking: -0.5, playground: -0.5, fuel: -0.5, tall: 0, site: -0.5, row: 0, underpass: 0 },
 };
 /** How many metres a line reaches into an outline, at its points and every metre between them. */
 const depthIn = (line, ring) => Math.max(0, ...Array.from({ length: Math.ceil(lengthOf(line)) }, (_, i) => along(line, i)).concat(line).filter((q) => inside(ring, q)).map((q) => toLine(ring, q, true).d));
@@ -203,7 +203,7 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
   const placeOf = ({ at: middle, ring, p }) => at(middle ?? (ring ?? p)[0]),
     the = ({ name }) => name.replace(/^an? /, "the "),
     The = ({ name }) => name.replace(/^an? /, "The "),
-    where = ({ kind }) => (kind === "sea" || kind === "stream" ? "in" : "on");
+    where = ({ kind }) => (["sea", "stream", "pond"].includes(kind) ? "in" : "on");
   const laid = [
     ...thingsOf(plan, streets),
     ...streets.filter(({ over }) => !over).map((street) => ({ ...streetThing(street), as: street.kind === "path" ? "path" : street.lane ? "lane" : "street" })),
@@ -230,7 +230,29 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
   ];
   for (const [name, ring] of [...spots, ...plan.tall.map(([kind, x, z]) => [`The ${kind}`, [[x, z]]]), ...plan.sites3d.map(([name, x, z]) => [`"${name}" of \`sites3d\``, [[x, z]]])])
     if (ring.some((q) => q.some((n) => Math.abs(n) > half))) faults.push(`${name} at ${at(ring[0])} lies beyond the town.`);
-  for (const [name, [q]] of dots) if ((sea && inside(sea, q)) || streams.some(({ p, w }) => toLine(p, q).d < w / 2)) faults.push(`${name} at ${at(q)} lies in the water.`);
+  for (const [n, { p, level, low, rise, told }] of pondsOf(plan).entries()) {
+    const from = `The pond around ${at(middleOf(p))}`;
+    if (p.some((q) => q.some((n) => Math.abs(n) > half - POND.bank))) faults.push(`${from} reaches beyond the town. Its water would run over the edge, so end it ${POND.bank} m before that.`);
+    if (level > low - 0.2) faults.push(told ? `The water of the pond around ${at(middleOf(p))} stands at ${level} m, but the ground at its shore only at ${low.toFixed(1)} m. Leave out \`level\`, or raise height() there.`
+      : `The ground around the pond at ${at(middleOf(p))} lies only ${low.toFixed(1)} m high, and no water lies below 0. Let height() be 1 m or more there.`);
+    else if (low - level > POND.deep) faults.push(`The water of the pond around ${at(middleOf(p))} lies ${(low - level).toFixed(1)} m below its shore, and its bank would be a cliff. Leave out \`level\`, or tell one from ${Math.max(0, low - POND.deep).toFixed(1)} m on.`);
+    else if (rise > POND.rise) faults.push(`The ground rises by ${rise.toFixed(1)} m around the pond at ${at(middleOf(p))}, and water is level. Let height() be nearly the same all along its outline, ${POND.rise} m apart at most, and rise or fall behind that.`);
+    const next = pondsOf(plan).slice(n + 1).find(({ p: other }) => overlap(p, other) || between(closed(p), other) < 2 * POND.bank);
+    if (next) faults.push(`${from} and the one around ${at(middleOf(next.p))} share a bank. Leave ${2 * POND.bank} m between them, or draw both as one.`);
+    if (sea && (overlap(p, sea) || between(closed(p), sea) < POND.bank)) faults.push(`${from} meets the sea. Leave ${POND.bank} m of land between them, or draw it as a part of the sea.`);
+    const lines = [
+      ...(rail ? [["The railway", rail, "Lead it around the water"]] : []), ...plan.fences.map((line) => ["A fence", line, "Lead it around the water"]), ...plan.underpasses.map(({ p: line }) => ["An underpass", line, "Move it"]),
+      ...streets.filter(({ kind, over }) => kind === "path" && !over).map(({ p: line }) => ["A path", line, "Lead it around the water, or draw a walk over it as one of the `piers`"]),
+    ];
+    for (const [name, line, what] of lines) if (crossesPond(line, p)) faults.push(`${name} from ${at(line[0])} runs through the pond around ${at(middleOf(p))}. ${what}.`);
+    for (const { kind, ring } of plan.landmarks) if (ring && overlap(ring, p)) faults.push(`The ${kind} at ${at(middleOf(ring))} stands in the pond around ${at(middleOf(p))}. Move it.`);
+    for (const { p: line } of plan.powerLines) for (const q of line) if (inside(p, q)) faults.push(`The pylon at ${at(q)} stands in the pond around ${at(middleOf(p))}. Move that point of the power line to the land.`);
+    for (const street of streets.filter(({ kind, over }) => kind !== "path" && !over)) {
+      const { length, place } = alongPond(street.p, { p });
+      if (length > 2 * POND.bank && !crossesPond(street.p, p)) faults.push(`${called(street)} runs along the bank of a pond for ${length} m, up to ${at(place)}. Keep it ${POND.bank + 1} m from the water.`);
+    }
+  }
+  for (const [name, [q]] of dots) if (pondsOf(plan).some(({ p }) => inside(p, q)) || (sea && inside(sea, q)) || streams.some(({ p, w }) => toLine(p, q).d < w / 2)) faults.push(`${name} at ${at(q)} lies in the water.`);
   settleStops(plan, streets, lightsOf(plan).signals).forEach((q, i) => {
     if (!q) faults.push(`The bus stop at ${at(plan.stops[i])} finds no place on its side of the street, ${AFTER} m behind a junction with lights or ${BEFORE} m before one, and clear of side streets, streams and other stops. Move it to a longer stretch, or leave it out.`);
   });
@@ -268,7 +290,7 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
     for (const { p } of own)
       if (!p.every((q) => inside(keep, q))) faults.push(`The building at ${at(p[0])}${known ? ` (${known[0]})` : ""} reaches out of the \`keep\` of its site.`);
   for (const [part, name] of [["quays", "quay"], ["piers", "pier"]])
-    for (const [, line] of plan[part]) if (!line.some((q) => (sea && (inside(sea, q) || toLine(sea, q, true).d < 2.6)) || streams.some(({ p, w }) => toLine(p, q).d < w / 2 + 2.6))) faults.push(`The ${name} at ${at(line[0])} has no water beside it.`);
+    for (const [, line] of plan[part]) if (![...line, ...Array.from({ length: Math.ceil(lengthOf(line)) }, (_, i) => along(line, i))].some((q) => (sea && (inside(sea, q) || toLine(sea, q, true).d < 2.6)) || pondsOf(plan).some(({ p }) => inside(p, q) || toLine(p, q, true).d < 2.6) || streams.some(({ p, w }) => toLine(p, q).d < w / 2 + 2.6))) faults.push(`The ${name} at ${at(line[0])} has no water beside it.`);
   for (const hole of plan.holes) {
     const line = curve(hole),
       off = [...hole, ...Array.from({ length: Math.ceil(lengthOf(line) / 5) }, (_, i) => along(line, i * 5))].find((q) => plan.zoneAt(q) !== "golf");

@@ -35,7 +35,7 @@ function streetCorner(room, near, facing) {
 
 export function building(context) {
   const { room, house, zone, near, facing } = context;
-  if (zone === "yard") return korea.building(context);
+  if (zone === "yard" || zone === "hamlet") return korea.building(context);
   const foot = Math.min(room.wide, room.deep);
   if (house.tower && foot >= 12) {
     return { p: towerFoot(room), type: 2, zone, h: Math.min(house.tower, foot * 5) };

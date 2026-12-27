@@ -16,7 +16,7 @@ test("a real place is noticed in either alphabet, and a made-up one is not", () 
     latin = names.filter((name) => /^\w+$/.test(name));
   assert.ok(latin.length > 10 && latin.length === names.length - latin.length, `${latin.length} of ${names.length}`);
   for (const name of latin) assert.match(`Old ${name.toLowerCase()} Harbour`, REAL);
-  for (const name of ["해랑포", "Haerangpo", "Noeulpo Station"]) assert.doesNotMatch(name, REAL);
+  for (const name of ["해랑포", "Haerangpo", "Noeulpo Station", "느티골 과수원"]) assert.doesNotMatch(name, REAL);
 });
 
 test("only a command that runs the tool counts as a make", () => {

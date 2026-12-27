@@ -16,7 +16,7 @@ const SHORT = 20, // metres that a street keeps at least
   ASHORE = { off: 9, like: [0.7, 1.4] }; // metres from a quay to its shore, and how much shorter or longer the shore may be
 const drawn = ({ straight, p }) => (straight ? p : curve(p));
 /** What nothing may be moved onto, by its name in thingsOf(), as { kind, p, room } or { kind, ring }. Rows of trees give way themselves. */
-const SOLID = new Set(["sea", "stream", "railway", "underpass", "flyover", "hole", "range", "exit", "site", "pitch", "parking", "playground", "fuel", "tall", "pylon", "ropeway", "apron"]);
+const SOLID = new Set(["sea", "stream", "pond", "railway", "underpass", "flyover", "hole", "range", "exit", "site", "pitch", "parking", "playground", "fuel", "tall", "pylon", "ropeway", "apron"]);
 const solidOf = (plan) => thingsOf(plan, plan.streets.map((street) => ({ ...street, p: drawn(street), w: street.w ?? ROAD_METRES[street.kind] })))
   .filter(({ kind }) => SOLID.has(kind)).map(({ kind, at, ring, p, w = 0, reach = w / 2 }) => (ring ? { kind, at, ring } : { kind, p, room: reach }));
 const closed = (ring) => [...ring, ring[0]];

@@ -25,13 +25,16 @@ const REACH = 900, // metres from a lighthouse that its breakwater is followed a
   QUAY = 8; // metres of concrete that one walks on
 const LEGS = [[0, 1, 0], ...[0, 1, 2].map((i) => [0.943 * Math.cos((i * 2 * Math.PI) / 3), -1 / 3, 0.943 * Math.sin((i * 2 * Math.PI) / 3)])]; // of a tetrapod
 const tones = european ? { rock: "#8d8775", block: "#a9a28f", gap: "#625e52", quay: "#b8ae99", joint: "#a2977f" } : { rock: "#8f938d", block: "#b3b5ac", gap: "#5f645f", quay: "#c3c4bd", joint: "#abaca4" };
+const HUT = { least: 7, raft: [5.4, 4.6], room: [3, 2.6], high: 2.1, ridge: 0.8, eaves: 0.35 }; // metres of a pier in a pond with an angler's hut at its end, and of that
+const LIT = -3; // as in known-detail.js
 const concrete = (european ? ["#a8a08c", "#958d7b", "#b6ae9b"] : ["#b4b5ad", "#a3a59d", "#c0c0b8"]).map((hex) => new T.Color(hex)),
   deck = new T.Color("#d5cfc0"),
   hulls = ["#f2f1ea", "#f2f1ea", "#e3e8ea", "#2f4f6d", "#3f7f86"].map((hex) => new T.Color(hex)),
   cabin = new T.Color("#dfe4e4"),
   mast = new T.Color("#cfd3d3"),
   sail = new T.Color("#3f6f97"),
-  timber = new T.Color("#cfb48a");
+  timber = new T.Color("#cfb48a"),
+  hut = { wall: new T.Color("#e4e2d8"), roofs: ["#3f74a8", "#4a7f64", "#a8503f"].map((hex) => new T.Color(hex)), pane: new T.Color("#ffd98f") };
 
 const pick = (x, z, salt) => {
   const n = Math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453;
@@ -343,6 +346,40 @@ function boat(batch, x, y, z, [u, v], long, sails, { unit, vertical }) {
   }
 }
 
+/** The hut in which anglers sit over the water of a reservoir, on a raft at the end `q` of a pier that comes along u, v. */
+function addHut(batch, q, y, [u, v], { unit, vertical }) {
+  const at = (s, t) => [q[0] + (u * s - v * t) / unit, q[1] + (v * s + u * t) / unit],
+    up = (m) => y + m * vertical,
+    [long, wide] = HUT.raft.map((m) => m / 2),
+    [l, w] = HUT.room.map((m) => m / 2),
+    roof = hut.roofs[Math.floor(pick(...q, 31) * hut.roofs.length)],
+    box = (s0, s1, t0, t1, low, high, side, top = side, kind = -1) => batch.add([at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)], up(low), up(high), high - low, side, top, kind);
+  box(-long, long, -wide, wide, -0.3, 0.62, concrete[2], timber);
+  const floor = 0.62,
+    eaves = floor + HUT.high,
+    ridge = eaves + HUT.ridge;
+  box(-l, l, -w, w, floor, eaves, hut.wall);
+  // Windows look out on the water on three sides, and the door back to the shore.
+  for (const t of [-w - 0.06, w]) box(-0.7, 0.7, t, t + 0.06, floor + 0.8, floor + 1.7, hut.pane, hut.wall, LIT);
+  box(l, l + 0.06, -0.8, 0.8, floor + 0.8, floor + 1.7, hut.pane, hut.wall, LIT);
+  box(-l - 0.06, -l, -0.45, 0.45, floor, floor + 1.85, roof);
+  // The roof, with its ridge along the pier.
+  const face = (points, n) => {
+    const k = points.map(([s, t, m]) => { const [x, z] = at(s, t); return batch.push(x, up(m), z, ...n, points.length === 3 ? hut.wall : roof, 0, 0, -1); })[0];
+    for (let i = 2; i < points.length; i++) batch.index.push(k, k + i - 1, k + i);
+  };
+  const [e, o] = [l + HUT.eaves, w + HUT.eaves],
+    low = eaves - (HUT.ridge * HUT.eaves) / w,
+    slope = Math.hypot(HUT.ridge, w);
+  for (const side of [-1, 1]) {
+    const n = [(-v * side * HUT.ridge) / slope, w / slope, (u * side * HUT.ridge) / slope],
+      plane = [[-e, side * o, low], [e, side * o, low], [e, 0, ridge], [-e, 0, ridge]];
+    face(side > 0 ? plane : plane.reverse(), n);
+    const gable = [[side * l, -w, eaves], [side * l, w, eaves], [side * l, 0, ridge]];
+    face(side > 0 ? gable.reverse() : gable, [u * side, 0, v * side]);
+  }
+}
+
 /** The floating `piers` of outdoors.js, with boats beside those that branch off. */
 export function addPiers(batch, piers, { ground, unit, vertical }, own) {
   for (const pier of piers) {
@@ -363,6 +400,10 @@ export function addPiers(batch, piers, { ground, unit, vertical }, own) {
       batch.add([[-1, a], [-1, b], [1, b], [1, a]].map(([s, q]) => [q[0] - v * half * s, q[1] + u * half * s]),
         y - 0.3 * vertical, y + 0.6 * vertical, 0.9, concrete[2], deck, -1);
       const metres = l * unit;
+      if (pier.pond) {
+        if (pier.hut && !european && i === p.length - 1 && metres >= HUT.least && !isJetty(pier, unit)) addHut(batch, b, y, [u, v], { unit, vertical });
+        continue;
+      }
       if (metres > 26 || isJetty(pier, unit)) continue;
       // A finger: a boat on each side, most of the time.
       for (const side of [-1, 1]) {

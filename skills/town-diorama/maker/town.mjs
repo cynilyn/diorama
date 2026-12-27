@@ -6,7 +6,7 @@ import { encodeRecords } from "./records.mjs";
 import { outlineHash } from "../engine/outline-hash.js";
 import { encodeFlow, encodeWidths, LANE } from "../engine/road-flow.js";
 import { pavementOf, ROAD_METRES } from "../engine/road-metres.js";
-import { along, areaOf, between as roomBetween, boxAround, coastOf, crossesOf, curve, gap, inside, lengthOf, meet, middleOf, randomizerAt, rectangle, ringOf, toLine, withinSquare } from "./geometry.mjs";
+import { along, areaOf, between as roomBetween, boxAround, coastOf, crossesOf, curve, gap, grown, inside, lengthOf, meet, middleOf, randomizerAt, rectangle, ringOf, toLine, withinSquare } from "./geometry.mjs";
 import { englishNames } from "./english-names.mjs";
 import { STEEP, steepest } from "./faults.mjs";
 import * as korea from "./themes/korea.mjs";
@@ -26,14 +26,14 @@ import { lotsOf, roomOn, shaped, shedOn } from "./lots.mjs";
 import { withHalls, withLastPylons, withRangeParks } from "./annexes.mjs";
 import { rowsOf } from "./rows.mjs";
 import { alongStreets, greensOf, ledOn } from "./settle.mjs";
-import { steepParts, TILLED } from "./slopes.mjs";
+import { slopeOf, steepParts, TILLED } from "./slopes.mjs";
 import { ROOM, withStations } from "./stations.mjs";
 import { lightsOf, settleStops } from "./stops.mjs";
 import { blocksOf, divide, JOIN, join, knot } from "./streets.mjs";
 import { createTaken, exitsOf, fairwayOf, forecourtsOf, pavedBeside, PYLON, streetThing, thingsOf, viewsOf } from "./taken.mjs";
 import { alleys, frontage, joinPaths, trimmed } from "./links.mjs";
 import { tramLine } from "./tram-line.mjs";
-import { bedOf, besideWater, leveesOf, shoresOf, streamOf, WATER } from "./water.mjs";
+import { alongPond, bedOf, besidePond, besideWater, crossesPond, leveesOf, POND, pondsOf, shoresOf, streamOf, WATER } from "./water.mjs";
 import { carParkWays, clearAt, estateMouths, isInner } from "./ways-in.mjs";
 import { crossingsAt } from "./crossings.mjs";
 import { forEngine, settleLandmarks } from "./landmarks.mjs";
@@ -61,14 +61,14 @@ export const ZONES = european.zones;
 const themeOf = (plan) => (plan.cityStyle === "hong-kong" ? hongKong : plan.theme === "european" ? european : korea);
 /** Landmarks that stand among fields, where a farm track leads to. */
 const LONELY = new Set(["vineyard", "windmill", "ruin", "castle", "farmstead"]);
-/** Where the ground between the houses is paved, so that what is left of it needs a use. */
 /** What models put into the plan, but the engine reads from places.js. */
 const ELSEWHERE = new Set(["themes", "regulars", "places"]);
+/** Where the ground between the houses is paved, so that what is left of it needs a use. */
 const LIVED = new Set(["old", "village", "hamlet", "centre", "villa", "hill", "waterfront"]);
 
 /** What a plan may leave out, as a town needs no sea, no railway and no place drawn by hand. */
 const optional = {
-  island: [], sea: [], shore: [], rail: [], streams: [], fences: [], underpasses: [], flyovers: [], holes: [], ranges: [], subways: [], powerLines: [], cableCars: [], trams: [], paths: [], stations: [], sites: [], landmarks: [], pitches: [],
+  island: [], sea: [], shore: [], rail: [], streams: [], ponds: [], fences: [], underpasses: [], flyovers: [], holes: [], ranges: [], subways: [], powerLines: [], cableCars: [], trams: [], paths: [], stations: [], sites: [], landmarks: [], pitches: [],
   playgrounds: [], parking: [], areas: [], fuel: [], tall: [], quays: [], aprons: [], rows: [], piers: [], stops: [], sites3d: [], poles: true,
 };
 /** What the engine knows how to draw, by the part of the plan that names it. */
@@ -90,6 +90,7 @@ const check = (what, kind) => {
 const words = {
   streets: ["kind", "p", "lanes", "w", "straight", "blind", "name"],
   streams: ["kind", "p", "w", "deep", "straight", "name"],
+  ponds: ["p", "level", "name"],
   underpasses: ["kind", "p", "w", "open", "name"],
   flyovers: ["kind", "p", "lanes", "w", "straight", "name"],
   stations: ["name", "x", "z", "own", "turn", "ground", "bent"], // the last three are for withStations() to tell
@@ -173,6 +174,12 @@ export function complete(plan) {
   for (const pitch of all.pitches) {
     if (pitch.length !== 6 || ![0, 1, 3, 4, 5].every((i) => Number.isFinite(pitch[i]))) throw new Error("A pitch is [x, z, sport, wide, deep, turn].");
     check("sport", pitch[2]);
+  }
+  for (const { p } of all.ponds) points("The `p` of each of the `ponds`, its outline,", p, 3);
+  all.ponds = all.ponds.map((pond) => ({ ...pond, p: ringOf(pond.p) }));
+  for (const { p, level = 0 } of all.ponds) {
+    if (Math.abs(areaOf(p)) < 60) throw new Error(`The pond at ${short(p[0])} is too small. An outline goes once around at least 60 m² of water.`);
+    if (!(level >= 0 && level <= 650)) throw new Error(`The \`level\` of a pond is the height of its water in metres, from 0 to 650, not ${short(level)}.`);
   }
   for (const part of ["streets", "streams", "underpasses", "flyovers"]) for (const { p, kind } of all[part]) points(`The \`p\` of a ${kind} in \`${part}\``, p, 2);
   for (const part of ["paths", "fences", "rows"]) for (const p of all[part]) points(`Each of the \`${part}\``, p, 2);
@@ -353,11 +360,12 @@ export function layOut(given) {
     [streets, overs] = [false, true].map((over) => all.filter((street) => Boolean(street.over) === over).map((street) => (isInner(street, plan.zoneAt) ? { ...street, inner: true } : street))),
     things = [...thingsOf(plan, streets), ...forecourtsOf(plan, streets).map(({ ring }) => ({ kind: "forecourt", ring }))],
     streams = things.filter(({ kind }) => kind === "stream"),
-    wet = (q) => inside(plan.sea, q) || streams.some(({ p, w }) => toLine(p, q).d < w / 2);
+    wet = (q) => inside(plan.sea, q) || streams.some(({ p, w }) => toLine(p, q).d < w / 2) || pondsOf(plan).some(({ p }) => inside(p, q));
   const line = (p) => ({ p: p.map((q) => [...q]) }),
     // The lanes end some metres before these, and the ground beside them is another block.
     barriers = ["railway", "sea", "stream", "flyover"].flatMap((kind) => things.filter((thing) => thing.kind === kind))
-      .map(({ kind, p, reach }) => ({ kind, p, bank: reach, stop: Math.max(13, (reach ?? 0) + 1) })),
+      .map(({ kind, p, reach }) => ({ kind, p, bank: reach, stop: Math.max(13, (reach ?? 0) + 1) }))
+      .concat(pondsOf(plan).map(({ p }) => ({ kind: "pond", p: [...p, p[0]], bank: POND.bank, stop: POND.bank + 4 }))),
     walls = barriers.map(({ p }) => p),
     edge = [[-half, -half], [half, -half], [half, half], [-half, half], [-half, -half]];
   // The fences end at a street or a wall, and so do the underpasses, which divide the ground as well.
@@ -385,7 +393,7 @@ export function layOut(given) {
   const keeps = taken.outlines(),
     // Beside the water or a railway a lane ends before it gets there.
     climbs = (line) => steepest(line, plan.height, (q) => barriers.some(({ p, stop }) => toLine(p, q).d < stop - 1)).steep >= STEEP.street - 0.02,
-    beside = (line) => streams.some((stream) => besideWater(line, stream).length > 3 * stream.reach);
+    beside = (line) => streams.some((stream) => besideWater(line, stream).length > 3 * stream.reach) || pondsOf(plan).some((pond) => alongPond(line, pond).length > POND.bank);
   // A lane that comes out right behind some lights leaves no room for the cars that wait there.
   const { signals, crossings } = lightsOf(plan),
     majors = streets.filter((street) => street.lanes),
@@ -527,7 +535,8 @@ export function layOut(given) {
       lines: [...roads.filter(({ kind }) => kind !== "path").map((road) => ({ p: road.p, reach: road.w / 2 + pavedBeside(road) })), ...things.filter(({ p, kind }) => p?.length && kind !== "row").map(({ p, w = 0, reach = w / 2 }) => ({ p, reach }))],
       half,
     },
-    idle = idleGround(parts.filter(({ zone }) => LIVED.has(zone)), unused).map((green) => ({ kind: plan.zoneAt(middleOf(green.ring)) === "hamlet" ? "farmland" : "park", ...green, idle: true })); // no lawns between farmhouses
+    idle = idleGround(parts.filter(({ zone }) => LIVED.has(zone)), unused)
+      .map((green) => ({ kind: plan.zoneAt(middleOf(green.ring)) !== "hamlet" ? "park" : slopeOf(green.ring, plan.height) < TILLED.korean ? "farmland" : "grass", ...green, idle: true })); // a kitchen garden between farmhouses, unless it is too steep for one
   // What the lots have left side by side takes another house, before a park or a bed is laid there.
   for (const { room, part: { spec, zone }, rand } of infill(parts.filter(({ zone }) => LIVED.has(zone) && zone !== "hamlet"), {
     roads, solid: buildings.map(({ p }) => p), taken, half, height: heightOf(plan), seed: plan.seed,
@@ -607,13 +616,15 @@ function pocketsOf(parts, { roads, buildings, gardens, taken, half, part, height
 
 /** How many parts a town has from west to east, and from north to south. */
 const partsOf = ({ size }) => Math.ceil(size / CHUNK);
-/** The height of the ground of a complete() plan at a place, with the beds of its streams. */
+/** The height of the ground of a complete() plan at a place, with the beds of its streams and its ponds. */
 export function heightOf(plan) {
-  const beds = plan.streams.map(streamOf).map(bedOf);
+  const beds = plan.streams.map(streamOf).map(bedOf),
+    ponds = pondsOf(plan);
   return (q) => {
     const h = plan.height(q);
     if (!(h > -0.01 && h <= 650)) throw new Error(`height() tells ${h} at [${q.map(Math.round)}]. It takes 0 to 650 metres, and the sea is at 0.`);
-    return beds.length ? Math.max(0, h - Math.max(...beds.map((bed) => bed(q)))) : Math.max(0, h);
+    const dry = beds.length ? Math.max(0, h - Math.max(...beds.map((bed) => bed(q)))) : Math.max(0, h);
+    return ponds.reduce((now, pond) => besidePond(pond, q, now), dry);
   };
 }
 /** The heights of the ground, `cols` a row from the north-west and `step` metres apart. */
@@ -739,6 +750,8 @@ export function filesOf(given, town = layOut(given)) {
     ...plan.pitches.map(([x, z, , wide, deep, turn]) => ({ kind: "pitch", ring: rectangle(x, z, wide, deep, turn) })),
     // An island is a hole in the sea.
     ...(plan.island.length ? [{ kind: "water", ring: rectangle(0, 0, 2 * plan.size, 2 * plan.size), holes: [coastOf(plan.island)] }] : plan.sea.length ? [{ kind: "water", ring: plan.sea }] : []),
+    // Nobody ploughs down to the water of a pond either.
+    ...pondsOf(plan).flatMap(({ p }) => [{ kind: "grass", ring: grown(p, POND.bank - 2) }, { kind: "water", ring: p }]),
     // A river has shores like the sea. Its line stays as well, for all that keeps away from streams.
     ...streams.filter(({ kind }) => kind === "river").map((river) => ({ kind: "water", ring: shoresOf(river, [...spans(river), ...quaySpots(plan)]) })),
   ].sort((a, b) => layer(a) - layer(b));
@@ -840,7 +853,13 @@ export function filesOf(given, town = layOut(given)) {
       ...(plan.cableCars.some(({ high }) => high) ? { ropeHigh: plan.cableCars.map(({ high = HIGH }) => high) } : {}),
       ...(plan.trams.length ? { trams: plan.trams.map(({ p, stops = [] }) => ({ p: tramLine(p).map((q) => q.map(fine)), stops: stops.map((q) => q.map(fine)) })) } : {}),
       tall: plan.tall.map(([kind, x, z, ...rest]) => [kind, point(x), point(z), ...rest]),
-      piers: plan.piers.map(([wide, p]) => [wide, steps(p)]),
+      // No fishing fleet and no yachts lie in a pond, so the engine has to know which are there: 1, or 2 if anglers have a hut at its last point.
+      piers: plan.piers.map(([wide, p]) => {
+        const there = pondsOf(plan).find(({ p: ring }) => crossesPond(p, ring));
+        if (!there) return [wide, steps(p)];
+        const [first, last] = [p[0], p.at(-1)].map((q) => inside(there.p, q));
+        return [wide, steps(first && !last ? [...p].reverse() : p), first || last ? 2 : 1];
+      }),
       quays: plan.quays.map(([wide, p]) => [wide, steps(p)]),
       aprons: plan.aprons.map((p) => steps(p)),
       exits: exitsOf(plan).map(({ at: [x, z] }, i) => [point(x), point(z), String(i + 1)]),

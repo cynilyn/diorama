@@ -1,6 +1,6 @@
 // The brooks and rivers of an invented town: how wide they are, the bed that they lie in, and how
 // far a bridge has to reach. Lengths are in metres.
-import { along, areaOf, curve, lengthOf, randomizerAt, toLine } from "./geometry.mjs";
+import { along, areaOf, curve, inside, lengthOf, randomizerAt, toLine } from "./geometry.mjs";
 
 /** The water by its kind: how wide it is, and how deep it lies below the ground beside it. */
 export const WATER = {
@@ -17,6 +17,54 @@ export function streamOf({ kind, p, w = WATER[kind].w, deep = WATER[kind].deep }
   const reach = w / 2 + WATER[kind].bank;
   return { kind, p: curve(p), w, deep, reach, span: reach + FACET };
 }
+/**
+ * Metres of a pond: how far its bank goes, how much of that beside the water is as level as this, how deep the water lies below
+ * the lowest ground at its outline, usually and at most, and how much that ground may rise around it.
+ */
+export const POND = { bank: 9, edge: 1.2, below: 0.6, deep: 4, rise: 5 };
+/**
+ * A pond of a plan as { p, level, rise }: its outline without sharp corners, how high its water stands, and how much the
+ * ground rises from the lowest place of that outline to the highest. `height(q)` is the ground before the pond. Of the `streams` of
+ * the plan those that end here flow in or out, so the water stands no higher than their beds.
+ */
+export function pondOf({ p, level }, height, streams = []) {
+  let ring = p;
+  // Each time every corner is cut off, so that long sides such as that of a dam stay straight.
+  for (let n = 0; n < 3; n++) ring = ring.flatMap((a, i) => {
+    const b = ring[(i + 1) % ring.length],
+      l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+      by = Math.min(0.25, 14 / l);
+    return [by, 1 - by].map((t) => a.map((v, k) => v + (b[k] - v) * t));
+  });
+  if (areaOf(ring) < 0) ring = ring.reverse();
+  const around = [...ring, ring[0]],
+    grounds = Array.from({ length: Math.ceil(lengthOf(around) / 4) }, (_, i) => height(along(around, i * 4))),
+    low = Math.min(...grounds),
+    beds = streams.flatMap(({ kind, p: line, deep = WATER[kind].deep }) => [line[0], line.at(-1)].filter((q) => inside(ring, q) || toLine(ring, q, true).d < POND.bank).map((q) => Math.min(low, height(q)) - deep));
+  return { p: ring, level: level ?? Math.max(0, low - POND.deep, Math.min(low - POND.below, ...beds)), told: level !== undefined, low, rise: Math.max(...grounds) - low };
+}
+const ponds = new WeakMap();
+/** Those of a complete() plan, which are asked for again and again. */
+export function pondsOf(plan) {
+  if (!plan.ponds?.length) return [];
+  // By their ground, as complete() lets the woods rise.
+  if (!ponds.has(plan.height)) ponds.set(plan.height, new Map());
+  const own = ponds.get(plan.height);
+  if (!own.has(plan.ponds)) own.set(plan.ponds, plan.ponds.map((pond) => pondOf(pond, plan.height, plan.streams)));
+  return own.get(plan.ponds);
+}
+/** The height of the ground at a place in or beside a pond, if it is `h` without that. */
+export function besidePond({ p, level }, q, h) {
+  if (inside(p, q)) return level;
+  const { d } = toLine(p, q, true);
+  if (d >= POND.bank) return h;
+  const t = Math.max(0, (d - POND.edge) / (POND.bank - POND.edge));
+  return level + (h - level) * t * t * (3 - 2 * t);
+}
+/** Whether a line has any place, and not only a point, in the water of a pond with the outline `ring`. */
+export const crossesPond = (line, ring) => Array.from({ length: Math.ceil(lengthOf(line)) }, (_, i) => along(line, i)).concat([line.at(-1)]).some((q) => inside(ring, q) && toLine(ring, q, true).d > 0.3);
+/** As besideWater(), for the bank of a pond. */
+export const alongPond = (line, { p }) => besideWater(line, { p: [...p, p[0]], reach: POND.bank + 2 });
 /** How many metres the bed of a stream lies below the ground at a place. */
 export function bedOf({ p, w, deep, reach }) {
   const from = w / 2 + EDGE,

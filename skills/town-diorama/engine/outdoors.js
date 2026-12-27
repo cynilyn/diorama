@@ -82,7 +82,7 @@ export function readOutdoors(facts, bound) {
     wires: facts.wires.map(([kv, circuits, line, posts]) => shape({ kv, circuits, posts }, line)),
     ropes: (facts.ropes ?? []).map((line, i) => ({ ...shape({}, line), high: facts.ropeHigh?.[i] })), // of cable cars, a stand at each point
     rows: facts.rows.map((line) => shape({}, line)),
-    piers: facts.piers.map(([wide, line]) => shape({ wide }, line)),
+    piers: facts.piers.map(([wide, line, pond]) => shape({ wide, pond: Boolean(pond), hut: pond === 2 }, line)),
     quays: (facts.quays ?? []).map(([wide, line]) => shape({ wide }, line)),
     aprons: (facts.aprons ?? []).map((line) => shape({}, line)), // concrete beside them, without an edge
     trams: facts.trams ?? [], // { p, stops } in units

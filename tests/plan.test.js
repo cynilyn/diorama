@@ -40,7 +40,7 @@ test("whatever a plan can name is drawn in one of the towns", async () => {
     can = { ...KINDS, look: Object.values(KINDS.look).flat(), zone: Object.keys(ZONES) };
   for (const [what, kinds] of Object.entries(can)) assert.deepEqual(kinds.filter((kind) => !used[what].includes(kind)), [], `${what} that no town has. Add it to tests/towns/moeum/plan.mjs or tests/towns/markenau/plan.mjs.`);
   // And each part of a plan.
-  all.push(complete((await import(pathToFileURL(`${example("islet")}plan.mjs`).href)).plan));
+  for (const name of ["islet", "dapgol"]) all.push(complete((await import(pathToFileURL(`${example(name)}plan.mjs`).href)).plan));
   const parts = Object.keys(all[0]);
   assert.deepEqual(parts.filter((part) => all.every((plan) => Array.isArray(plan[part]) && !plan[part].length)), []);
 });

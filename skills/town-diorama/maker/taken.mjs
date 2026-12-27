@@ -4,7 +4,7 @@
 import { pavementOf, ROAD_METRES } from "../engine/road-metres.js";
 import { along, between, boxOf, curve, grown, inside, lengthOf, rectangle, toLine } from "./geometry.mjs";
 import { greensOf } from "./settle.mjs";
-import { streamOf } from "./water.mjs";
+import { pondsOf, streamOf } from "./water.mjs";
 
 /** Metres beside a road that are its own: the pavement of a street, or a little of a lane or a path. */
 export const pavedBeside = (road) => pavementOf(road) || ({ path: 0.6, service: 0.2 }[road.kind] ?? 0);
@@ -190,6 +190,7 @@ export function thingsOf(plan, streets) {
     // Others keep away from the shore. The rest of the outline lies beyond the town.
     ...(plan.sea.length ? [{ kind: "sea", name: "the sea", ring: plan.sea, p: plan.shore, w: 0 }] : []),
     ...plan.streams.map((stream) => ({ ...streamOf(stream), kind: "stream", name: "a stream" })),
+    ...pondsOf(plan).map(({ p }) => ({ kind: "pond", name: "a pond", ring: p, room: grown(p, 5) })),
     ...(plan.rail.length ? [{ kind: "railway", name: "the railway", p: curve(plan.rail), w: 5 }] : []),
     ...plan.underpasses.map(({ p, w = 8 }) => ({ kind: "underpass", name: "an underpass", p, w })),
     ...plan.flyovers.map(({ p, w, kind, straight }) => ({ kind: "flyover", name: "a flyover", p: straight ? p : curve(p), w: w ?? ROAD_METRES[kind] })),

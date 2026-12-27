@@ -1,5 +1,5 @@
 // Where the fields of a plan are too steep to be ploughed, let alone flooded. Lengths are in metres.
-import { areaOf, boxOf, inside, ringOf } from "./geometry.mjs";
+import { areaOf, boxOf, gap, inside, ringOf } from "./geometry.mjs";
 
 /** The slope up to which a field is tilled: a paddy has to hold water, while the corn of a European town drinks the rain. */
 export const TILLED = { korean: 0.09, european: 0.2 };
@@ -54,6 +54,10 @@ export function outlinesOf(value, n) {
   for (const hole of holes) sorted.find(({ ring }) => inside(ring, hole[0]))?.holes.push(hole);
   return sorted;
 }
+
+/** How steep a small piece of ground is, as a share: the most from one of its corners to another. */
+export const slopeOf = (ring, height) =>
+  Math.max(0, ...ring.flatMap((a, i) => ring.slice(i + 1).map((b) => [gap(a, b), Math.abs(height(a) - height(b))]).filter(([l]) => l > GRID).map(([l, h]) => h / l)));
 
 /** The steep parts of `fields` without what lies in `others`, as { ring, holes }. Both are lists of outlines, `half` is half the size of the town, and `flat` the slope up to which a field is tilled. */
 export function steepParts(fields, others, height, half, flat = TILLED.korean) {

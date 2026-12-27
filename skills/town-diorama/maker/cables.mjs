@@ -13,7 +13,7 @@ export const LOW = 1;
 /** Degrees that a line may turn by at a pylon. */
 export const TURNS = 25;
 /** Things that no pylon may stand on, by their names in thingsOf(). Streets come on top. */
-const KEPT = new Set(["sea", "stream", "flyover", "hole", "range", "exit", "pitch", "parking", "playground", "fuel", "railway", "site", "tall", "pylon", "ropeway"]);
+const KEPT = new Set(["sea", "stream", "pond", "flyover", "hole", "range", "exit", "pitch", "parking", "playground", "fuel", "railway", "site", "tall", "pylon", "ropeway"]);
 /** Metres that pylons may be high: as usual, and taller where those do not do. */
 export const HEIGHTS = [HIGH, 28, 36];
 const SPAN = [35, 250], // metres from one stand to the next

@@ -23,9 +23,7 @@ export const zones = {
   // Farmhouses among fields: one storey under a pitched roof, each with a yard, a shed and a kitchen garden, along lanes without a pavement.
   hamlet: {
     area: "residential", lanes: { size: 3600, wide: 7000, bend: 4.5, blind: 0.3, kinds: ["service", "service"] }, lots: { wide: 19, deep: 19 }, bare: 0.2,
-    house: (rand, major) => major && rand() < 0.3
-      ? { sizes: [[7, 11], [6, 9]], front: between(1.2, 2.5, rand), side: between(1, 2, rand), h: 4, type: 2 }
-      : { sizes: [[8, 13], [5.5, 7.5]], front: between(2.5, 6, rand), side: between(1.4, 2.6, rand), h: pick([3.4, 3.4, 3.6, 3.8], rand), type: 0 },
+    house: (rand) => ({ sizes: [[8, 13], [5.5, 7.5]], front: between(2.5, 6, rand), side: between(1.4, 2.6, rand), h: pick([3.4, 3.4, 3.6, 3.8], rand), type: 0 }),
     shed: (rand) => (rand() < 0.55 ? { wide: between(3.2, 5.5, rand), deep: between(2.8, 3.6, rand), h: 2.7 } : null),
   },
   centre: {

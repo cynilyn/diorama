@@ -54,7 +54,7 @@ const toPiers = (piers, [x, z], unit) =>
 export function moorAtPiers(piers, there, wet, unit) {
   const boats = [];
   for (const pier of piers) {
-    if (!isJetty(pier, unit)) continue;
+    if (pier.pond || !isJetty(pier, unit)) continue;
     const others = piers.filter((o) => o !== pier);
     for (const { a, way: [u, v], metres, at } of piecesOf(pier, unit))
       for (const side of [-1, 1])
