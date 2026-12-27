@@ -71,8 +71,8 @@ const optional = {
 /** What the engine knows how to draw, by the part of the plan that names it. */
 export const KINDS = {
   theme: ["korean", "european"],
-  known: ["store", "bigbox", "hospital", "culture", "arena", "civic", "market", "terminal", "campus", "school", "hotel", "hanok", "fire", "bath", "church", "kindergarten", "parkingtower", "parkingdeck", "inn", "construction", "metro"],
-  look: { hanok: ["straw"], culture: ["theatre"], arena: ["open"] },
+  known: ["store", "bigbox", "hospital", "culture", "arena", "civic", "market", "terminal", "campus", "school", "hotel", "hanok", "fire", "bath", "church", "kindergarten", "parkingtower", "parkingdeck", "inn", "construction", "metro", "post", "police", "hall"],
+  look: { hanok: ["straw", "temple"], culture: ["theatre"], arena: ["open"] },
   tall: ["chimney", "mast", "lighthouse", "silo", "tank", "watertower", "lookout"],
   landmark: Object.keys(LANDMARKS),
   sport: ["", "soccer", "basketball", "tennis", "badminton", "volleyball", "jokgu", "baseball", "running", "skateboard", "gateball"],
@@ -160,7 +160,7 @@ export function complete(plan) {
     if (typeof known[0] !== "string") throw new Error(`The \`known\` of a site is ["name", "kind"], and its name is written on the building, not ${short(known)}. See docs/plan.md.`);
     check("known", known[1]);
     if (known[2] !== undefined && !KINDS.look[known[1]]?.includes(known[2]))
-      throw new Error(`"${known[2]}" is no look of the kind "${known[1]}". There are ${Object.entries(KINDS.look).map(([kind, list]) => `"${list}" for "${kind}"`).join(", ")}.`);
+      throw new Error(`"${known[2]}" is no look of the kind "${known[1]}". There are ${Object.entries(KINDS.look).map(([kind, list]) => `${list.map((name) => `"${name}"`).join(" or ")} for "${kind}"`).join(", ")}.`);
   }
   for (const [kind, ...numbers] of all.tall) {
     check("tall", kind);
@@ -701,6 +701,8 @@ function railOf(plan, streams) {
 /** All files of the town, by their names. `town` is what layOut() has made of the plan. */
 /** Who is on the ground of a school with these known buildings: children, even beside a college, or students alone. */
 export const levelOf = (kinds) => (kinds.includes("campus") && !kinds.some((kind) => kind === "school" || kind === "kindergarten") ? "u" : "1");
+/** Names of temples, such as 해조암 and 솔바람사, which have a pagoda in their yard. */
+const TEMPLE = /[가-힣]{2}(사|암|사찰|암자)$|^(절|사찰|산사)$/;
 export function filesOf(given, town = layOut(given)) {
   const plan = complete(given),
     ground = groundOf(plan),
@@ -767,7 +769,7 @@ export function filesOf(given, town = layOut(given)) {
       if (!told) return [];
       const own = buildings.flatMap((b, i) => (b.site === n ? [[i, outlineHash(rounded(b.p), PRECISION)]] : [])),
         [x, z] = middleOf(plan.sites[n].keep);
-      return [{ name: told[0], kind: told[1], score: 9, x: point(x), z: point(z), id: `plan/${n}`, why: { tag: told[2] ?? (told[1] === "metro" ? plan.metro : undefined) }, buildings: own }];
+      return [{ name: told[0], kind: told[1], score: 9, x: point(x), z: point(z), id: `plan/${n}`, why: { tag: told[2] ?? (told[1] === "metro" ? plan.metro : told[1] === "hanok" && TEMPLE.test(told[0]) ? "temple" : undefined) }, buildings: own }];
     }),
     ...(plan.cityStyle === "hong-kong" && {
       estates: buildings.flatMap((b, i) => plan.sites[b.site]?.estate ? [i] : []),

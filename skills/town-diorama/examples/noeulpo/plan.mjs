@@ -159,7 +159,7 @@ export const plan = {
     { known: ["노을탕", "bath"], keep: rectangle(48, 76, 26, 26), buildings: [house(48, 75, 17, 13, 0, 10, 2)] },
     { known: ["노을빌딩 신축", "construction"], keep: rectangle(146, -5, 36, 38), buildings: [house(146, -8, 30, 24, -4, 20, 2)] },
     { known: ["바다호텔", "hotel"], keep: rectangle(128, 178, 32, 32), buildings: [house(128, 174, 24, 15, -4, 37, 2)] },
-    { known: ["산사", "hanok"], keep: rectangle(-62, -194, 58, 46), buildings: [
+    { known: ["산사", "hanok", "temple"], keep: rectangle(-62, -194, 58, 46), buildings: [
       house(-62, -204, 17, 10, 0, 7, 0), house(-80, -192, 8, 15, 0, 5, 0), house(-44, -192, 8, 13, 0, 5, 0), house(-61, -181, 11, 6, 0, 5, 0),
     ] },
     { known: ["노을포초등학교", "school"], keep: rectangle(-215, 92, 150, 104), buildings: [house(-214, 60, 86, 13, 4, 15, 2), house(-276, 104, 24, 36, 2, 9, 2)] },

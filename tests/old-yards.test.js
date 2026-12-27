@@ -13,8 +13,8 @@ const bound = (item, points, margin = 0) => {
   return Object.assign(item, { box: [Math.min(...xs) - margin, Math.max(...xs) + margin, Math.min(...zs) - margin, Math.max(...zs) + margin] });
 };
 /** A house of `wide` by `deep` metres around x, z, turned by `angle`. */
-const house = (x, z, wide, deep, { straw = false, angle = 0, place = 0, kind = "hanok" } = {}) => ({
-  known: { kind, straw, place },
+const house = (x, z, wide, deep, { straw = false, angle = 0, place = 0, kind = "hanok", tag } = {}) => ({
+  known: { kind, straw, place, tag },
   p: m([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [x + (s * wide * Math.cos(angle) - t * deep * Math.sin(angle)) / 2, z + (s * wide * Math.sin(angle) + t * deep * Math.cos(angle)) / 2])),
 });
 const street = { kind: "minor", w: 7, p: m([[-200, 40], [200, 40]]) };
@@ -40,6 +40,33 @@ test("halls that stand together share a yard, and each house of straw has its ow
   assert.equal(plan([house(0, 0, 16, 10), house(60, 0, 16, 10)]).length, 2, "too far apart");
   assert.equal(plan([house(0, 0, 16, 10, { kind: "market" })]).length, 0);
   assert.deepEqual(plan([]), []);
+});
+
+test("a temple has a pagoda and a lantern in its yard, clear of its halls, its walls and the way in, and a gate on two pillars", () => {
+  for (const angle of [0, 0.4, 2.5]) for (const halls of [[[0, 0, 16, 10]], [[0, 0, 16, 10], [-17, 12, 8, 14], [17, 12, 8, 14]]]) {
+    const own = (tag) => halls.map(([x, z, ...size]) => house(x * Math.cos(angle) - z * Math.sin(angle), x * Math.sin(angle) + z * Math.cos(angle), ...size, { angle, tag })),
+      far = [{ ...street, p: m([[-200, 70], [200, 70]]) }],
+      [yard] = plan(own("temple"), far),
+      [plainYard] = plan(own(), far);
+    assert.deepEqual(plainYard.stones, []);
+    assert.equal(yard.stones.length, 2);
+    const [pagoda, lantern] = yard.stones.map(metres),
+      edge = (ring, [x, z]) => Math.min(...ring.map(metres).map(([a, b], i, all) => {
+        const [c, d] = all[(i + 1) % all.length],
+          t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2)));
+        return Math.hypot(x - a - t * (c - a), z - b - t * (d - b));
+      }));
+    assert.ok(Math.hypot(pagoda[0] - lantern[0], pagoda[1] - lantern[1]) >= 2.6);
+    for (const q of [pagoda, lantern]) {
+      assert.ok(inside([yard.ring], m([q])[0]) && edge(yard.ring, q) > 1.5);
+      for (const { p } of yard.houses) assert.ok(!inside([p], m([q])[0]) && edge(p, q) > 1.5);
+      for (const { side, s } of yard.gates) assert.ok(Math.hypot(...metres(yard.on(yard.sides[side], s)).map((v, k) => v - q[k])) > 3.5);
+      for (const step of yard.steps) assert.ok(Math.hypot(...metres(step).map((v, k) => v - q[k])) > 1.5, "no stepping stone under it");
+    }
+    const tallest = (yards) => Math.max(...draw(yards).map(({ top }) => top));
+    assert.ok(tallest([yard]) > 5 && tallest([plainYard]) < 3.5);
+    for (const { foot, top } of draw([yard], { compact: true })) assert.ok(top > foot);
+  }
 });
 
 test("the wall goes around the houses at any angle, with a gate towards the street", () => {

@@ -36,6 +36,9 @@ const looks = {
   parkingtower: { type: 2, clad: CLAD.rib, own: true, walls: ["#d5d8d5", "#c3cbcd", "#d9d2c4"], roofs: ["#b9bdb8", "#a9aeac"], marks: ["#5b7f93", "#7f8f78", "#a07a5c"], parts: { trim: "#8f979a", warn: "#c79c48", disc: "#8b8f8e" } },
   parkingdeck: { type: 2, clad: CLAD.stone, own: true, walls: ["#dcdad2", "#cfd0cb", "#d8cfbf"], roofs: ["#a3a59f", "#9b9f9c"], marks: ["#5f7f92", "#7c8f74", "#a5765a"], parts: { shade: "#4a4f51", floor: "#83857f", trim: "#aeb0aa", warn: "#d0a448", sign: "#33393d" } },
   inn: { type: 2, clad: CLAD.tile, walls: ["#cbb9a4", "#b9a08c", "#b7b5ab", "#c7c2b4"], roofs: ["#a9bfb2", "#c1bcae"], marks: ["#7d5a4c", "#5f7480", "#8a7650"], parts: { trim: "#d9d3c6", base: "#6f6a64", strips: ["#5f7f78", "#6b8b84", "#56756e"] } },
+  post: { type: 2, family: FAMILY.picture, look: 0, own: true, walls: ["#e9e5da", "#dfdcd2", "#e4dccd"], roofs: ["#b8bdb7", "#c1bcae"], marks: ["#a83a30"], parts: { trim: "#f1eee6" } },
+  police: { type: 2, family: FAMILY.picture, look: 0, own: true, walls: ["#e6e6e0", "#dcdfde", "#e2dccf"], roofs: ["#b3b9ba", "#a9b3a9"], marks: ["#2f4f7a"], parts: { trim: "#f1f1ec", warn: "#d0a448" } },
+  hall: { type: 2, clad: CLAD.brick, own: true, walls: ["#a86a50", "#b58a68", "#ddd2bd"], roofs: ["#4f6b8a", "#8a4a3c", "#5a6a5c"], marks: ["#6d4c36"], parts: { trim: "#ece7da", deck: "#a5754c" } },
   // The hall of an underground station, whose roof has the colour of the line if the plan tells one.
   metro: { type: 2, clad: CLAD.stone, own: true, walls: ["#e3ded2", "#d8d8d2"], roofs: ["#dfe2de"], marks: ["#2f6ea5"], parts: { frame: "#5a666b", glass: "#7fa3ad", pale: "#f1efe7" } },
   construction: { type: 2, clad: CLAD.sheet, own: true, walls: ["#dfe0da", "#d3d9da", "#e2dccf"], roofs: ["#b9bdb8"], marks: ["#5f8aa0", "#6f9a7c", "#c08a4e"], parts: {

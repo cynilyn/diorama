@@ -553,6 +553,28 @@ test("a parking tower is slim, without a window, with one gate and a disc that t
   assert.ok(near.position.length / 3 < 900);
 });
 
+test("a post office, a police box and a village hall are told apart from afar, and stay whole at any size", () => {
+  const red = small("post", [15, 10], 7),
+    mark = red.b.tones.marks?.[0] ?? red.b.tones.mark;
+  assert.ok(red.seen.some(({ y, color }) => y > red.b.h + 2 && color === mark.getHexString()), "a red fin over the roof");
+  const box = small("police", [15, 10], 7),
+    mast = box.seen.filter(({ y }) => y > box.b.h + 5);
+  assert.ok(mast.length && mast.every(({ z }) => z < 0), "a mast at the back");
+  assert.ok(box.close.some(({ kind, y, z }) => kind === -3 && y > 3 && y < 4 && z > box.front), "a beacon that is lit over the door");
+  const home = small("hall", [16, 9], 4),
+    horns = home.seen.filter(({ y }) => y > 8);
+  assert.ok(horns.length && horns.every(({ z }) => z > home.front), "loudspeakers on a mast before the front");
+  assert.ok(home.close.some(({ y, z, color }) => color === home.b.tones.parts.deck.getHexString() && y < 0.6 && z > home.front + 1), "a deck to sit on");
+  for (const kind of ["post", "police", "hall"]) {
+    assert.ok(!small(kind, [15, 10], 7).known.drives(0, (5 + 3) / UNIT), `${kind}: people walk there`);
+    for (const size of [[7, 7], [10, 16], [24, 12]]) for (const high of [3, 4, 7, 10]) for (const compact of [false, true]) {
+      const { far, near } = small(kind, size, high, { compact });
+      sound(far, `${kind}, ${size}, ${high} m`);
+      sound(near, `${kind}, ${size}, ${high} m, from close by`);
+    }
+  }
+});
+
 test("strips hang before the way into an inn, and its windows are small", () => {
   const { b, seen, close, front, known } = small("inn", [13, 13], 16),
     tints = b.tones.parts.strips.map((c) => c.getHexString()),
@@ -684,7 +706,7 @@ test("the columns of a car park stay within its walls in a sharp corner", () => 
 });
 
 test("the smaller places cost little, less on a phone and from afar", () => {
-  const sizes = { fire: [28, 14, 10], bath: [17, 13, 10], church: [13, 24, 8], kindergarten: [26, 11, 7], parkingtower: [8, 16, 30], parkingdeck: [28, 17, 9.3], inn: [13, 13, 16], metro: [18, 11, 5], construction: [34, 28, 24] };
+  const sizes = { fire: [28, 14, 10], bath: [17, 13, 10], church: [13, 24, 8], kindergarten: [26, 11, 7], parkingtower: [8, 16, 30], parkingdeck: [28, 17, 9.3], inn: [13, 13, 16], metro: [18, 11, 5], post: [15, 10, 7], police: [15, 10, 7], hall: [16, 9, 4], construction: [34, 28, 24] };
   for (const [kind, [w, d, h]] of Object.entries(sizes)) {
     const count = ({ far, near }) => [far, near].map(({ position }) => position.length / 3),
       full = count(small(kind, [w, d], h)),

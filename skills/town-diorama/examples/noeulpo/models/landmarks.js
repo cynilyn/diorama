@@ -1,5 +1,5 @@
-// The pieces of Noeulpo that no rule would build: the church above the old lanes, the pagoda of the
-// temple, the pavilion on the hill, the slipway, the watch and the parasols on the beach. All of
+// The pieces of Noeulpo that no rule would build: the church above the old lanes, the pavilion on
+// the hill, the slipway, the watch and the parasols on the beach. All of
 // them are made up. draw(b) works in metres around x, z, +x east, +z south.
 
 const BRICK = 0x9d5a48,
@@ -48,25 +48,6 @@ const church = ([x, z]) => ({
     b.cylinder(0, 8.2, 12.45, 0.9, 0.9, 0.2, DARK, 12, true, true);
     for (const [dx, dz] of [[-8, 13], [8, 13], [-8, -8], [8, -6]]) b.tree(dx, 0.5, dz, 2.2);
     for (const [dx, dz, turn] of [[-3, 14, 1], [2, 15, 4], [3.2, 14.6, 5]]) b.person(dx, 0.5, dz, turn);
-  },
-});
-
-const pagoda = ([x, z]) => ({
-  key: "pagoda",
-  x: x * M,
-  z: z * M,
-  preserve: true,
-  box: around(x, z, 5, 5),
-  draw(b) {
-    b.box(0, 0.4, 0, 3.6, 0.8, 3.6, GRANITE);
-    let y = 0.8;
-    for (const [w, h] of [[2, 1.5], [1.65, 1], [1.3, 0.8]]) {
-      b.box(0, y + h / 2, 0, w, h, w, GRANITE);
-      y += h;
-      b.roof(0, y + 0.22, 0, w + 1.2, 0.44, w + 1.2, 0xa6a397, { top: [w * 0.8, w * 0.8] });
-      y += 0.44;
-    }
-    b.cylinder(0, y + 0.6, 0, 0.08, 0.2, 1.2, STEEL, 6, true);
   },
 });
 
@@ -255,4 +236,4 @@ const beach = ([x, z], places) => ({
   },
 });
 
-export { beach, church, culvert, pagoda, pavilion, slipway };
+export { beach, church, culvert, pavilion, slipway };

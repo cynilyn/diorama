@@ -1,6 +1,6 @@
 // What was modelled by hand for this town, which does not exist. Everything else in it comes from
 // plan.mjs, where the same places are kept free.
-import { beach, church, culvert, pagoda, pavilion, slipway } from "./models/landmarks.js";
+import { beach, church, culvert, pavilion, slipway } from "./models/landmarks.js";
 
 export * from "#engine/blank/places.js";
 
@@ -9,7 +9,6 @@ const parasols = [-50, -39, -29, -18, 14, 25, 35, 47].flatMap((x, i) => [[x, -3 
 
 export const sites = [
   church([114, -210]),
-  pagoda([-62, -192]),
   pavilion([-104, -264], "hill-pavilion", 9.5, { yard: 3, way: -Math.PI / 2 }),
   pavilion([150, 191], "sea-pavilion", 6, { sides: 6 }),
   slipway([225, 212]),

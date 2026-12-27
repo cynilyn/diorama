@@ -17,12 +17,13 @@ const TOGETHER = 12, // metres between two houses that share a yard
   GAP = 6, // metres of a wall at most that stay open for a path, besides the gates
   LANE = 1.2, // metres from the wall to a street
   APART = 1, // metres between two yards
-  BEFORE = 2.5; // metres before a gate that stay clear
+  BEFORE = 2.5, // metres before a gate that stay clear
+  PAGODA = { clear: 1.9, wall: 1.7, gate: 4, apart: 2.7 }; // metres from its middle to a house, the wall and a gate, and to the lantern beside it
 const tone = (hex) => new Color(hex);
 const earth = { swept: "#d8c9a6", worn: "#cfbe98", rim: "#bfae88" };
 const C = {
   stone: ["#a39d90", "#b0aa9c", "#948f84"].map(tone), plaster: tone("#e4dccb"), tiles: tone("#4c5357"), ridge: tone("#5a6165"),
-  timber: tone("#6b4a33"), door: tone("#80583c"), jars: ["#5b3a2a", "#6a4532", "#4a3026"].map(tone), step: tone("#bdb7a9"),
+  timber: tone("#6b4a33"), door: tone("#80583c"), jars: ["#5b3a2a", "#6a4532", "#4a3026"].map(tone), step: tone("#bdb7a9"), granite: tone("#c4beb1"), shade: tone("#a8a295"), post: tone("#8f4334"), paint: tone("#4f8a76"),
 };
 const pick = (x, z, salt) => {
   const n = Math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453;
@@ -158,7 +159,24 @@ export function planOldYards({ buildings, roads }, { unit, vertical, ground, wet
         if (!inYard(...q, 1.3)) break;
         steps.push(q);
       }
-      yards.push(bound({ houses: group, main, ring, sides, gates, open, straw: group.every((b) => b.known.straw), jars: corners[0], turn: [ux, uz], steps, on }, ring, 0.01));
+      // Before the hall of a temple stands a pagoda, and a stone lantern beside it, as close to the middle of its front as there is room.
+      const temple = main.known.tag === "temple" && !main.known.straw,
+        stones = [];
+      if (temple) {
+        const places = [];
+        for (let s = s0 + PAGODA.wall; s <= s1 - PAGODA.wall; s += 0.5) for (let t = t0 + PAGODA.wall; t <= t1 - PAGODA.wall; t += 0.5) {
+          const q = at(s, t);
+          if (toGates(q) * unit < PAGODA.gate || !inYard(...q, PAGODA.clear) || ways.some(({ p, w }) => foot(p, ...q) * unit < w / 2 + 1.5) || (corners[0] && Math.hypot(q[0] - corners[0][0], q[1] - corners[0][1]) * unit < 3.4)) continue;
+          // On the side of the gate rather than behind the hall.
+          places.push({ q, far: Math.hypot(q[0] - goal[0], q[1] - goal[1]) + 0.7 * Math.hypot(q[0] - start[0], q[1] - start[1]) });
+        }
+        places.sort((a, b) => a.far - b.far);
+        if (places[0]) stones.push(places[0].q);
+        const lantern = places.find(({ q }) => stones[0] && Math.hypot(q[0] - stones[0][0], q[1] - stones[0][1]) * unit >= PAGODA.apart);
+        if (lantern) stones.push(lantern.q);
+      }
+      const trodden = steps.filter((q) => stones.every((o) => Math.hypot(q[0] - o[0], q[1] - o[1]) * unit > 1.6));
+      yards.push(bound({ houses: group, main, ring, sides, gates, open, straw: group.every((b) => b.known.straw), jars: corners[0], turn: [ux, uz], steps: trodden, temple, stones, on }, ring, 0.01));
       break search;
     }
   }
@@ -231,9 +249,41 @@ export function addOldYards(batch, yards, { ground, unit, vertical, compact = fa
     const [first] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => batch.push(x + (u * s * long - v * t * wide) / 2 / unit, base + y * vertical, z + (v * s * long + u * t * wide) / 2 / unit, 0, -1, 0, color, 0, 0, -1));
     batch.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
   };
+  const levelAt = (q, r) => Math.max(...[[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => ground(q[0] + a / unit, q[1] + b / unit)));
+  /** Three storeys of granite on two bases, each smaller than the one below, with roofs as thin as slabs. */
+  function stonePagoda(q, way) {
+    const base = levelAt(q, 1.1),
+      put = (wide, low, high, color = C.granite) => box(q, way, wide, wide, base, low, high, color);
+    put(2.2, -0.6, 0.2, C.shade);
+    put(1.8, 0.2, 0.75);
+    put(2, 0.75, 0.88, C.shade);
+    put(1.45, 0.88, 1.5);
+    put(1.7, 1.5, 1.62, C.shade);
+    let y = 1.62;
+    for (const [body, tall, eaves] of [[0.98, 0.95, 1.75], [0.84, 0.42, 1.5], [0.7, 0.36, 1.25]]) {
+      put(body, y, y + tall);
+      if (!compact) put(body + 0.3, y + tall, y + tall + 0.1, C.shade);
+      put(eaves, y + tall + 0.1, y + tall + 0.24);
+      put(eaves * 0.68, y + tall + 0.24, y + tall + 0.36);
+      y += tall + 0.36;
+    }
+    put(0.4, y, y + 0.25, C.shade);
+    put(0.14, y + 0.25, y + 1, C.shade);
+  }
+  function stoneLantern(q, way) {
+    const base = levelAt(q, 0.4),
+      put = (wide, low, high, color = C.granite) => box(q, way, wide, wide, base, low, high, color);
+    put(0.85, -0.5, 0.22, C.shade);
+    put(0.26, 0.22, 1.05);
+    put(0.7, 1.05, 1.2, C.shade);
+    put(0.46, 1.2, 1.72);
+    put(0.95, 1.72, 1.88);
+    put(0.5, 1.88, 2.05);
+    put(0.2, 2.05, 2.3, C.shade);
+  }
   const middle = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   for (const yard of yards) {
-    const { sides, gates, straw, jars, turn, steps, on } = yard;
+    const { sides, gates, straw, jars, turn, steps, temple, stones: [pagoda, lantern] = [], on } = yard;
     for (const { a, b, way, odd } of (yard.walls ??= wallsOf(yard))) {
       const m = middle(a, b);
       if (!own(...m)) continue;
@@ -256,7 +306,9 @@ export function addOldYards(batch, yards, { ground, unit, vertical, compact = fa
       box(m, way, long + 0.8, 0.8 + proud, base, 1.6, 1.76 + proud / 2, C.tiles);
       if (!compact) under(m, way, long + 0.8, 0.8 + proud, base, 1.6, C.ridge);
     }
-    for (const { side: k, s, wide } of gates) {
+    if (pagoda && own(...pagoda)) stonePagoda(pagoda, turn);
+    if (lantern && own(...lantern)) stoneLantern(lantern, turn);
+    for (const [n, { side: k, s, wide }] of gates.entries()) {
       const side = sides[k],
         m = on(side, s);
       if (!own(...m)) continue;
@@ -264,6 +316,15 @@ export function addOldYards(batch, yards, { ground, unit, vertical, compact = fa
         heights = [...ends, m].map((q) => ground(...q)),
         base = Math.max(...heights),
         deep = (Math.min(...heights) - base) / vertical - 0.3;
+      if (temple && !n) {
+        // The first gate of a temple is one of two pillars under a heavy roof, painted below its eaves.
+        for (const q of ends) box(q, side.way, 0.5, 0.5, base, deep, 3.3, C.post);
+        for (const q of ends) box(q, side.way, 0.8, 0.8, base, deep, 0.25, C.granite);
+        for (const [more, thick, low, high, color] of [[0.6, 0.36, 2.95, 3.3, C.post], [1.5, 0.9, 3.3, 3.6, C.paint], [2, 1.5, 3.6, 3.85, C.paint], [3, 2.9, 3.85, 4.1, C.tiles], [2.5, 1.8, 4.1, 4.45, C.tiles], [2.1, 0.7, 4.45, 4.85, C.tiles], [1.9, 0.4, 4.85, 5.1, C.ridge]])
+          box(m, side.way, wide + more, thick, base, low, high, color);
+        under(m, side.way, wide + 3, 2.9, base, 3.85, C.paint);
+        continue;
+      }
       for (const q of ends) box(q, side.way, 0.3, 0.3, base, deep, straw ? 1.7 : 2.5, C.timber);
       if (straw) continue;
       const across = [-side.way[1], side.way[0]];

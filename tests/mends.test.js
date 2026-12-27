@@ -111,6 +111,15 @@ test("a playground on a lane lies beside it", () => {
   }
 });
 
+test("an old hall is a temple by its name, or if the plan says so", () => {
+  const tagOf = (...known) => filesOf(complete(plain({ sites: [{ known, keep: rectangle(80, 80, 40, 36), buildings: [{ p: rectangle(80, 80, 16, 10), h: 5, type: 0 }] }] }))).known.places[0].why.tag;
+  assert.deepEqual(["해조암", "솔바람사", "산사"].map((name) => tagOf(name, "hanok")), ["temple", "temple", "temple"]);
+  assert.deepEqual(["한옥마을", "향교", "은사"].map((name) => tagOf(name, "hanok")), [undefined, undefined, undefined]);
+  assert.equal(tagOf("관음원", "hanok", "temple"), "temple");
+  assert.equal(tagOf("민속마을", "hanok", "straw"), "straw");
+  assert.equal(tagOf("한빛회사", "civic"), undefined);
+});
+
 test("the engine learns which small parks lie around the old tree of a Korean village, and of no other", async () => {
   const { plan } = await import("./towns/islet/plan.mjs"),
     eldersOf = (more) => { const town = complete({ ...plan, ...more }); return filesOf(town, layOut(town)).outdoors.elders; };

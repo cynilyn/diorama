@@ -1,6 +1,7 @@
 import { footprint } from "./building-types.js";
 import { CLAD, DRIVES, axisOf, middleOf, within } from "./known-places.js";
 import { createDeck, gateOf } from "./known-deck.js";
+import { OFFICE_COURTS, createOffices } from "./known-offices.js";
 import { SITE_GATE, createSite } from "./known-site.js";
 import { FINISH } from "./roof-finish.js";
 
@@ -15,7 +16,7 @@ const SOLID = -1,
 /** What stands on the walls of car parks besides their names. */
 export const PARK_WORD = "주차";
 /** Metres of the forecourt to both sides of its middle, and how deep it is. */
-export const SMALL_COURTS = { fire: [26, 13], bath: [8, 6], church: [9, 9], kindergarten: [22, 12], parkingtower: [7, 10], parkingdeck: [13, 9], inn: [9, 7], construction: [26, 7], metro: [11, 7] };
+export const SMALL_COURTS = { fire: [26, 13], bath: [8, 6], church: [9, 9], kindergarten: [22, 12], parkingtower: [7, 10], parkingdeck: [13, 9], inn: [9, 7], construction: [26, 7], metro: [11, 7], ...OFFICE_COURTS };
 
 export function createSmall({ C, unit, vertical, ground, compact, noise, skin, wayIn, levelOf, girdle, planters, name, kept }) {
   /**
@@ -722,6 +723,8 @@ export function createSmall({ C, unit, vertical, ground, compact, noise, skin, w
   const site = createSite({ C, unit, vertical, compact, noise, levelOf, name, pane }),
     deck = createDeck({ C, unit, vertical, ground, compact, noise, levelOf, girdle, name, pane, from, span, same, word: PARK_WORD });
 
+  const offices = createOffices({ C, unit, vertical, ground, compact, levelOf, wayIn, girdle, planters, frontOf, depthOf, roomFor, roofTop, gable, window, same });
+
   // -------------------------------------------------------------- Names
 
   const plates = {
@@ -731,9 +734,11 @@ export function createSmall({ C, unit, vertical, ground, compact, noise, skin, w
     tower: { board: "#f1eee6", ink: "#3f5a69", shine: [0.75, 0.05] },
     metro: { board: "#f4f2ea", ink: "#22343f", shine: [0.45, 0.6] },
     inn: { board: "#5a3a36", ink: "#fbe9cf", shine: [0.2, 1] },
+    ...offices.plates,
   };
   /** Where the name of a place goes on its front: the middle along it and up, the size of the plate, and how far out. */
   const names = {
+    ...offices.names,
     fire(t, front) {
       const { room, wide } = gatesOf(t, front);
       return { s: from(t, front, room + wide / 2), y: DOOR + 0.75, wide: Math.min(12, wide - 0.8), tall: 1.2, out: 0.62 };
@@ -786,16 +791,17 @@ export function createSmall({ C, unit, vertical, ground, compact, noise, skin, w
       metro: metroHall,
       construction: (t) => site.shape(t, frontOf(t)),
       parkingdeck: (t) => deck.shape(t, frontOf(t)),
+      ...offices.shapes,
     },
     closeups: Object.fromEntries(Object.entries({
-      fire: fireStationNear, bath: bathHouseNear, church: churchNear, kindergarten: kindergartenNear, parkingtower: parkingTowerNear, inn: innNear, metro: metroHallNear, construction: site.near, parkingdeck: deck.near,
+      fire: fireStationNear, bath: bathHouseNear, church: churchNear, kindergarten: kindergartenNear, parkingtower: parkingTowerNear, inn: innNear, metro: metroHallNear, construction: site.near, parkingdeck: deck.near, ...offices.closeups,
     }).map(([kind, draw]) => [kind, (t, front, ...lists) => {
       const own = zoned(front, kind);
       draw(t, own, ...lists);
       if (names[kind]) hang(t, own);
     }])),
     /** The floors before them: plain concrete for cars, and small slabs within a narrow kerb for people. */
-    floors: { fire: drive, parkingtower: drive, parkingdeck: drive, inn: drive, construction: drive, bath: walk, church: walk, kindergarten: walk, metro: walk },
+    floors: { fire: drive, parkingtower: drive, parkingdeck: drive, inn: drive, construction: drive, bath: walk, church: walk, kindergarten: walk, metro: walk, post: walk, police: walk, hall: walk },
     /**
      * Where cars cross the pavement to a front, in metres along it as { s, half }, or null. `wall` is a
      * front and `seed` that of its building.
