@@ -49,7 +49,7 @@ test("each step is held against all that was laid before it", () => {
   told({ parking: [yard], pitches: [[60, 60, "tennis", 24, 11, 0]] }, /The car park at \[40, 45\] lies on a pitch \(tennis\)/);
   told({ pitches: [[60, 60, "tennis", 24, 11, 0]], playgrounds: [[60, 60]] }, /The playground at \[60, 60\] lies on a pitch \(tennis\)/);
   told({ parking: [yard], fuel: [[60, 60]] }, /The petrol station at \[60, 60\] lies on a car park/);
-  told({ parking: [yard], rows: [[[20, 60], [100, 60]]] }, /The row of trees at \[20, 60\] lies on a car park/);
+  told({ parking: [yard], rows: [[[38, 60], [84, 60]]] }, /The row of trees at \[38, 60\] lies on a car park/);
   told({ parking: [yard], streams: [{ kind: "stream", p: [[60, -150], [60, 150]] }] }, /The car park at \[40, 45\] lies in a stream/);
   told({ tall: [["silo", 60, 0, 0, 20]] }, /A street \(secondary\) runs across the silo at \[60, 0\]/);
   told({ sites: [{ keep: yard, buildings: [house(60, 60)] }], playgrounds: [[60, 60]] }, /The building at \[55, 55\] stands on a playground/);

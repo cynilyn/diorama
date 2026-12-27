@@ -445,3 +445,25 @@ test("a meadow of an old European town is open grass, and nothing else changes w
   assert.ok(open.plants - open.shrubs > 200, "tufts and flowers stay");
   for (const cover of [park, wood, () => [0, 0.2, 0]]) assert.deepEqual(of(cover, true), of(cover, false));
 });
+
+test("the parks and school grounds of a Korean town are mown, with trees and bushes in groups", () => {
+  const plain = { ...map, roads: [], streams: [], buildings: [], areas: [] },
+    empty = { ...chunk, roads: [] },
+    yard = (x) => (x < 0.5 ? LAWN : NONE), // little enough for the budget
+    of = (cover, schools, ground) => {
+      const g = createGreens({ map: plain, cover, ground: () => 0, unit, size, compact: false, schools }),
+        trees = g.trees(empty, [], never, false, ground),
+        { plants, shrubs } = g.low(new Batch(), empty, [], never, ground);
+      return { trees: trees.length, shrubs: shrubs.length, plants: plants.length };
+    },
+    [wild, park] = [null, () => false].map((schools) => of((x) => (x < 1.5 ? [0, 1, 0] : [0, 0, 0]), schools));
+  assert.ok(park.shrubs < wild.shrubs * 0.45 && park.shrubs > 50, `${park.shrubs} of ${wild.shrubs} bushes in a park`);
+  assert.ok(park.trees > wild.trees * 0.5 && park.trees < wild.trees, `${park.trees} of ${wild.trees} trees in a park`);
+  const bare = () => [0, 0, 0],
+    [house, school] = [() => false, () => true].map((schools) => of(bare, schools, yard));
+  assert.ok(school.shrubs < house.shrubs * 0.5, `${school.shrubs} of ${house.shrubs} bushes at a school`);
+  assert.ok(school.trees < house.trees * 0.6 && school.trees > 10, `${school.trees} of ${house.trees} trees at a school`);
+  // Lawns behind houses, woods and open grass are none of it.
+  assert.deepEqual(house, of(bare, null, yard));
+  for (const cover of [wood, () => [0, 0.55, 0]]) assert.deepEqual(of(cover, () => false), of(cover, null));
+});

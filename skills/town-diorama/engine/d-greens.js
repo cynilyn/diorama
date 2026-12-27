@@ -50,6 +50,12 @@ const FRINGE = { trees: 0.25, shrubs: 0.65, tries: 5 };
  * lawn behind a house.
  */
 const MEADOW = { from: 0.5, to: 0.7, trees: 0.16, tufts: 0.34, bush: 0.02, thicket: 0.22, garden: 0.09 };
+/**
+ * Tended ground of a Korean town, a park or the ground of a school, where the grass is mown and bushes stand in groups:
+ * the green in the planting mask from which on a lawn is a park, the share of the usual trees, how often a tuft with
+ * flowers stands there, and how often one is a bush, alone and in a group.
+ */
+const TENDED = { from: 0.9, park: { trees: 0.75, tufts: 0.2, bush: 0.02, thicket: 0.3 }, school: { trees: 0.3, tufts: 0.05, bush: 0, thicket: 0.2 } };
 /** Metres kept clear beyond the edge of a carriageway, and around a junction. */
 export const CLEAR = { tree: 4, low: 7, path: 1.5, water: 2, treeNode: 14, lowNode: 12 };
 
@@ -276,9 +282,10 @@ function flowers(batch, x, y, z, r, color, rand, compact) {
  * { x, z, seed, roads }, `size` their [width, depth]. `blocked(x, z, r)` adds what only
  * region.js knows: decks, models, plots, stops and forecourts. `kept(x, z, r)` is ground with a
  * use of its own, see yard-cover.js, which belts and thickets leave alone. With `meadows` the
- * open grass is kept short, as around an old European town, instead of growing over.
+ * open grass is kept short, as around an old European town, instead of growing over. `schools(x, z)` tells of a Korean town
+ * where the ground of a school is, and then that and the parks are tended.
  */
-export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept = () => false, meadows = false }) {
+export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept = () => false, meadows = false, schools = null }) {
   const free = createGuard(map, unit),
     budget = greenBudget(compact);
   const slope = (x, z, r) => {
@@ -416,6 +423,8 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
   }
   /** Whether the grass is kept short there. */
   const grazed = (w, g) => meadows && w < 0.1 && g > MEADOW.from && g < MEADOW.to;
+  /** How the ground is tended there, or null. */
+  const tendedAt = (x, z, w, g) => (!schools || w > 0.1 ? null : g > TENDED.from ? TENDED.park : schools(x, z) ? TENDED.school : null);
   /** From 0 to 1, how overgrown wild land is: thickets of some 60 m, apart by meadows. */
   const thicket = (x, z) => smoothstep(drift(x * 1.7 + 5, z * 1.6 - 3), 0.62, 0.82);
 
@@ -468,7 +477,7 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
           ground = yard(x, z),
           chance = rand(), size = rand();
         if (ground !== LAWN && ground !== PAVED) continue;
-        const rate = (ground === LAWN ? 0.62 : 0.15) * (0.35 + 1.3 * smoothstep(drift(z, x), 0.3, 0.7));
+        const rate = (ground === LAWN ? 0.62 : 0.15) * (0.35 + 1.3 * smoothstep(drift(z, x), 0.3, 0.7)) * (tendedAt(x, z, 0, 0)?.trees ?? 1);
         if (chance < rate) plant(x, z, 0.017 + size * size * 0.018, 0.85);
       }
     }
@@ -491,7 +500,7 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
         if (far) others--;
       } else if (w < 0.1 && g > 0.1 && others > 0) {
         // Parks most, then lawns, then the greens between houses, always in loose groups.
-        const rate = (0.22 + 0.55 * g) * (0.15 + 1.6 * smoothstep(drift(x, z), 0.32, 0.68)) * (grazed(w, g) ? MEADOW.trees : 1);
+        const rate = (0.22 + 0.55 * g) * (0.15 + 1.6 * smoothstep(drift(x, z), 0.32, 0.68)) * (grazed(w, g) ? MEADOW.trees : tendedAt(x, z, w, g)?.trees ?? 1);
         if (chance < rate && plant(x, z, far ? 0.055 + size * 0.045 : 0.027 + size * 0.028, 0.8)) others--;
       }
     }
@@ -612,8 +621,9 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
       // Between houses only where a lawn shows: shrubs out of bare ground look lost.
       const mown = meadows && lawn > 0 && w < 0.1,
         short = !mown && grazed(w, g),
-        bushy = mown ? chance < MEADOW.garden : !short || chance < MEADOW.bush + MEADOW.thicket * thicket(x, z);
-      if (w > 0.6 ? chance > 0.15 : chance > (short || mown ? MEADOW.tufts : Math.max(lawn, wild, g > GREEN ? 0.3 + 0.6 * g : 0))) continue;
+        tended = tendedAt(x, z, w, g),
+        bushy = tended ? chance < tended.bush + tended.thicket * thicket(x, z) : mown ? chance < MEADOW.garden : !short || chance < MEADOW.bush + MEADOW.thicket * thicket(x, z);
+      if (w > 0.6 ? chance > 0.15 : chance > (tended ? Math.max(tended.tufts, tended.thicket * thicket(x, z)) : short || mown ? MEADOW.tufts : Math.max(lawn, wild, g > GREEN ? 0.3 + 0.6 * g : 0))) continue;
       if (!free(x, z, 0.012, true) || blocked(x, z, 0.012)) continue;
       // One kind leads, a second one mixes in, and flowers keep to a single color.
       // The leading shrub and the grass hold over a whole grove.

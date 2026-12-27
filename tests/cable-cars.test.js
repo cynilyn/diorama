@@ -136,9 +136,16 @@ test("a cabin turns with its line, and only a little at a time", () => {
 });
 
 const wood = (p, more) => ({ id: "a", title: "a", size: 600, seed: 1, height: () => 0, zoneAt: () => "wood", streets: [{ kind: "minor", p: [[-300, 100], [300, 100]] }], cableCars: [{ p }], ...more }),
+  /** What is said of a line as it is told, before any pylon of it is moved, and of what complete() makes of it. */
   told = (p, more) => {
-    const plan = complete(wood(p, more));
+    const plan = { ...complete(wood(p, more)), cableCars: more?.cableCars ?? [{ p }] };
     return faultsOf(plan, layOut(plan)).filter((text) => /cable car/.test(text)).join("\n");
+  },
+  mended = (p, more) => {
+    const plan = complete(wood(p, more));
+    assert.deepEqual(faultsOf(plan, layOut(plan)).filter((text) => /cable car/.test(text)), []);
+    assert.deepEqual([plan.cableCars[0].p[0], plan.cableCars[0].p.at(-1)], [p[0], p.at(-1)], "its stations stay");
+    return plan.cableCars[0].p;
   };
 
 test("a plan with a cable car that cannot stand is refused", () => {
@@ -172,4 +179,38 @@ test("the cabins need room below them and beside them", () => {
   const site = (h) => ({ sites: [{ keep: rectangle(0, 0, 24, 24), buildings: [{ p: rectangle(0, 0, 16, 16), h, type: 0 }] }] });
   assert.equal(told(good, site(6)), "");
   assert.match(told(good, site(15)), /too low/);
+});
+
+test("pylons that stand too far apart, too close to a hill or in the wrong place are set anew", () => {
+  const good = [[-100, 0], [-50, 0], [50, 0], [100, 0]],
+    site = { sites: [{ keep: rectangle(0, 0, 24, 24), buildings: [{ p: rectangle(0, 0, 16, 16), h: 8, type: 0 }] }] };
+  assert.deepEqual(mended(good), good, "what is right stays as it is told");
+  assert.equal(mended([[-50, 0], [50, 0]]).length, 3, "no more of them than it takes");
+  assert.ok(mended([[-120, 0], [120, 0]]).length > 2);
+  mended([[-180, 0], [0, 0], [180, 0]], { height: ([x]) => 25 * Math.exp(-(((x - 60) / 25) ** 2)) });
+  mended(good, { height: ([x]) => Math.max(0, Math.min(40, 0.35 * (x + 50))) });
+  assert.ok(mended([[-150, 0], [0, 0], [150, 0]], site).every(([x]) => Math.abs(x) > 14), "none in the ground of a house");
+  assert.ok(mended([[-150, 0], [0, 0], [150, 0]], { streets: [{ kind: "minor", p: [[4, -300], [4, 300]] }] }).every(([x]) => Math.abs(x - 4) > 6), "nor on a street");
+  // A bend that the line needs stays, with a pylon at it.
+  assert.ok(mended([[-200, 0], [0, 0], [180, 60]]).some(([x, z]) => x === 0 && z === 0));
+  // One pylon a little aside bends the line too much, and stands on the straight way then.
+  for (const [x, z] of mended([[-100, 0], [-40, 22], [100, 0]])) assert.ok(Math.abs(z) < 0.1, `${x}, ${z}`);
+  // Where a street or a bank lies right before a station the pylons are taller, or the station gives way by a few metres.
+  const lorry = complete(wood([[-100, 0], [100, 0]], { height: ([x]) => (x > -84 && x < -76 ? 9 : 0) }));
+  assert.deepEqual(faultsOf(lorry, layOut(lorry)).filter((text) => /cable car/.test(text)), []);
+  assert.ok(lorry.cableCars[0].high > 21 || lorry.cableCars[0].p[0][0] !== -100);
+  const [tall, usual] = [36, undefined].map((high) => planRopes([{ p, high }], { ground: hill, unit, vertical })[0].stands.map((o) => o.high));
+  assert.deepEqual([tall[1], tall[0]], [36, usual[0]], "a station is as high as ever");
+  // Two stations are enough however far apart they are, and what complete() has made is a plan as well.
+  assert.ok(mended([[-280, 0], [280, 0]]).length > 3);
+  const again = complete({ ...wood([[-280, 0], [280, 0]]), cableCars: [{ p: [[-280, 0], [280, 0]], high: 36 }] });
+  assert.equal(again.cableCars[0].high, 36, "no lower than the plan tells");
+  assert.ok(complete({ ...again, id: "b" }));
+  assert.throws(() => complete({ ...wood(good), cableCars: [{ p: good, high: 50 }] }), /21, 28, 36/);
+  // What cannot be mended is soon given up.
+  const start = performance.now();
+  for (const height of [([x]) => (x > 0 ? 300 : 0), ([x]) => 80 * Math.exp(-((x / 9) ** 2)) + 60 * Math.sin(x / 40)]) complete(wood([[-280, 0], [280, 0]], { height }));
+  assert.ok(performance.now() - start < 30000, `${performance.now() - start} ms`);
+  // Nothing helps where the ground is higher than any pylon.
+  assert.match(told([[-100, 0], [100, 0]], { height: ([x]) => (x > -80 && x < -70 ? 60 : 0) }), /too low .* no pylons on its way mend that/);
 });

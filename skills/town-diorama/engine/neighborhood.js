@@ -13,7 +13,7 @@ import {
 import { onLotWays } from "./alley-guard.js";
 import { addCourtyards, COURTYARD_SHARE } from "./courtyard-detail.js";
 import { plannedLots } from "./lot-surface.js";
-import { cornerOf, drawCorner, drawPocket, paving as pocketPaving, pocketOf, pocketSize } from "./pocket-parks.js";
+import { cornerOf, drawCorner, drawElder, drawPocket, paving as pocketPaving, pocketOf, pocketSize, trodden } from "./pocket-parks.js";
 import { drawGate, GATE_CAP, legOf, WING } from "./estate-gates.js";
 import { drawParkGate, drawRamp, STANDS } from "./park-gates.js";
 import { noise } from "./region-facades.js";
@@ -210,7 +210,7 @@ export function prepareNeighborhood(map) {
       if (ground.pitch) items.set(ground.pitch, ground);
       given.put(box, ground);
     } else if (kind === "school" || kind === "park" || kind === "residential")
-      grounds.put(box, { ...item, size: sizeOf(rings[0]), level: area.level, use: area.use });
+      grounds.put(box, { ...item, size: sizeOf(rings[0]), level: area.level, use: area.use, elder: area.elder });
   });
   const ways = [...map.roads, ...map.streams];
   // Half width plus a verge. Stations stand on both sides of their rails.
@@ -1554,8 +1554,8 @@ export function addNeighborhood(
     const n = noise(plot.x, plot.z);
     const before = count();
     let made;
-    if (!spread(plot, pocketPaving, 5, (p) => {
-      made = drawPocket(p, L, W, n, compact);
+    if (!spread(plot, area.elder ? trodden : pocketPaving, 5, (p) => {
+      made = (area.elder ? drawElder : drawPocket)(p, L, W, n, compact);
       lamp(p.move(...made.lamp), 3.6);
     })) return;
     details.push({ kind: "pocket", x: plot.x, z: plot.z, vertices: count() - before });

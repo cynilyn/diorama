@@ -21,8 +21,8 @@ export const ROPEWAY = { station: [15, 13], pylon: [4, 4] };
 /** Metres across the feet of a pylon, by the voltage of its line in kV, and across the ground that `footings` of engine/region.js keeps free there, with a metre around it. */
 export const PYLON = { 154: 6.4, 345: 9.5 };
 export const PYLON_ROOM = { 154: 12.4, 345: 16.4 };
-const FUEL = { wide: 38, deep: 36, roof: 7 }, // a petrol station with its concrete, and the least roof of one
-  PLAY = { room: 20, least: 5 }; // the engine turns and moves a playground, and takes the largest that fits
+const FUEL = { wide: 38, deep: 36, roof: 7 }; // a petrol station with its concrete, and the least roof of one
+export const PLAY = { room: 20, least: 5 }; // the engine turns and moves a playground, and takes the largest that fits
 
 /** The fairway around the line of a hole, from its tee to its green. The engine puts the green at the wider end. */
 export function fairwayOf(hole) {

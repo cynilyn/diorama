@@ -258,7 +258,9 @@ test("a street may stop short of the edge of the town or at the bank of a stream
     assert.deepEqual(faults(plain({ height: () => 8, zoneAt, ...plan })).filter((text) => text.startsWith("A street")), []);
   }
   const wrong = (to) => faults(plain({ height: () => 8, zoneAt, streams, streets: [{ ...streets[0], p: [[-150, 0], [to, 0]] }] })).join("\n");
-  assert.match(wrong(56), /A street \(secondary\) ends within the bank of a stream at \[56, 0\]/);
+  assert.doesNotMatch(wrong(50), /within the bank/, "see mends.test.js");
+  // Two of them that end there side by side are nothing that offBanks() can tell the meaning of.
+  assert.match(faults(plain({ height: () => 8, zoneAt, streams, streets: [{ ...streets[0], p: [[41, 0], [50, 0]] }, { ...streets[0], p: [[-150, 90], [150, 90]] }] })).join("\n"), /A street \(secondary\) ends within the bank of a stream at \[50, 0\]/);
 });
 
 test("no lane of the rules runs over a car park or a pitch of the plan", () => {
@@ -303,7 +305,7 @@ test("faults name what is wrong and where", () => {
     house = (x, z, wide = 12) => ({ p: rectangle(x, z, wide, 12), h: 6, type: 0 });
   told({ sites: [{ keep: rectangle(60, 0, 40, 40), buildings: [house(60, 0)] }] }, /The building at \[\d+, -?\d+\] stands on a street \(secondary\)/);
   told({ sites: [{ keep: rectangle(60, 60, 60, 40), buildings: [house(60, 60), house(66, 60)] }] }, /overlap/);
-  told({ sites: [{ keep: rectangle(60, 60, 20, 20), buildings: [house(60, 60, 30)] }] }, /reaches out of the `keep`/);
+  told({ sites: [{ keep: rectangle(60, 60, 20, 20), buildings: [house(60, 60, 40)] }] }, /reaches out of the `keep`/);
   told({ streams: [{ kind: "stream", p: [[60, -150], [60, 150]] }], sites: [{ keep: rectangle(60, 60, 30, 30), buildings: [house(60, 60)] }] }, /stands in a stream/);
   told({ height: ([x]) => 60 + 0.3 * x }, /\(secondary\) climbs by 30%/);
   told({ rail: [[-150, 80], [150, 80]], stations: [{ name: "빈터", x: 0, z: 80, own: true }], height: ([x]) => 20 + 0.05 * x }, /not level at the station 빈터/);
@@ -344,7 +346,7 @@ test("faults name what is wrong and where", () => {
   told({ pitches: [[60, 60, "tennis", 24, 11, 0]], sites: [{ keep: rectangle(60, 60, 40, 40), buildings: [house(60, 60)] }] }, /stands on a pitch/);
   told({ parking: [rectangle(60, 60, 30, 20)], sites: [{ keep: rectangle(60, 60, 40, 40), buildings: [house(60, 60)] }] }, /stands on a car park/);
   told({ pitches: [[60, 0, "tennis", 24, 11, 0]] }, /A street \(secondary\) runs across the pitch \(tennis\) at \[60, 0\]/);
-  told({ playgrounds: [[60, 2]] }, /A street \(secondary\) runs across the playground at \[60, 2\]/);
+  told({ sites: [{ keep: rectangle(60, 45, 90, 60) }, { keep: rectangle(60, -45, 90, 60) }], playgrounds: [[60, 2]] }, /A street \(secondary\) runs across the playground at \[60, 2\]/);
   told({ quays: [[17, [[-40, 60], [40, 60]]]] }, /quay at \[-40, 60\] has no water/);
   told({ piers: [[3, [[-40, 60], [-40, 90]]]] }, /pier at \[-40, 60\] has no water/);
   told({ fuel: [[0, 200]] }, /petrol station at \[0, 200\] lies beyond the town/);
@@ -400,8 +402,8 @@ test("a river gets a bed, shores and bridges from its line and its width alone",
 test("the probe tells what a place of the plan is", () => {
   const tool = fileURLToPath(new URL("../skills/town-diorama/tools/probe.mjs", import.meta.url)),
     ask = (...places) => spawnSync(process.execPath, [tool, example("deulmaru"), ...places], { encoding: "utf8" });
-  const [creek, field] = ask("-122,-40", "-180,100").stdout.trim().split("\n");
-  assert.match(creek, /^\[-122, -40\]; 4\.3 m high, 2\.7 m in the bed of a stream; in a stream; .* to the middle of a street \(\w+\); .* m to a building$/);
+  const [creek, field] = ask("-126,-40", "-180,100").stdout.trim().split("\n");
+  assert.match(creek, /^\[-126, -40\]; 4\.3 m high, 2\.7 m in the bed of a stream; in a stream; .* to the middle of a street \(\w+\); .* m to a building$/);
   assert.match(field, /^\[-180, 100\]; 3\.2 m high; zone "farm"; /);
   const wrong = ask("12");
   assert.deepEqual([wrong.status, wrong.stdout], [1, ""]);
@@ -444,8 +446,9 @@ test("water neither climbs nor crosses other water, and flows on at the edge", (
   assert.deepEqual(of([{ kind: "stream", p: [[-100, 60], [0, 150]] }, { kind: "drain", p: [[100, 60], [0, 150]] }]), [], "two that leave at the same place");
   const along = complete(plain({ streams: [{ kind: "stream", p: [[150, -100], [150, 0]] }] })).streams[0].p;
   assert.deepEqual(along, [[150, -100], [150, 0]], "one along the edge does not grow");
-  const hill = ([, z]) => 5 + 12 * Math.exp(-((z / 40) ** 2));
-  assert.match(of([creek], { height: hill }).join(), /^The stream climbs over ground that is 12\.0 m higher at \[0, -?\d\]/);
+  const hill = (high) => ([, z]) => 5 + high * Math.exp(-((z / 40) ** 2));
+  assert.match(of([creek], { height: hill(20) }).join(), /^The stream climbs over ground that is \d+\.\d m higher at \[/, "too high for a valley");
+  assert.deepEqual(of([creek], { height: hill(12) }), [], "a valley leads it through");
   assert.deepEqual(of([creek], { height: ([, z]) => 20 + z / 10 }), [], "downhill all the way");
   assert.deepEqual(complete(plain({ streams: [creek] })).streams[0].p, [[0, -180], [0, -150], [0, 150], [0, 180]]);
 });

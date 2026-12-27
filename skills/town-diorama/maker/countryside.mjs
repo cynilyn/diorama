@@ -67,11 +67,11 @@ const beside = (plan) => [
 const farFrom = (q, { line, ring, reach = 0 }) => (ring ? (inside(ring, q) ? 0 : toLine(ring, q, true).d) : toLine(line, q).d - reach);
 
 /**
- * The plan of a European town with a valley wherever its water would climb over a swell of the ground. A hill that is
+ * The plan with a valley wherever its water would climb over a swell of the ground. A hill that is
  * too high for that stays, and faultsOf() tells of it.
  */
 export function withValleys(plan) {
-  if (plan.theme !== "european") return plan;
+  if (plan.cityStyle || !plan.streams.length) return plan;
   const half = plan.size / 2,
     // What has to stay level: a valley would tilt it.
     level = [...plan.sites.map(({ keep }) => keep), ...plan.pitches.map(([x, z, , wide, deep, turn]) => rectangle(x, z, wide, deep, turn)), ...plan.parking, ...plan.stations.flatMap(({ ground }) => (ground ? [ground] : [])), ...(plan.rail.length ? [plan.rail] : [])],
@@ -130,9 +130,9 @@ export function lowered(plan) {
   return { ...plan, height: (q) => height(q) - by };
 }
 
-/** The plan of a European town with bends in water that was drawn straight, wherever nothing stands beside it. */
+/** The plan with bends in water that was drawn straight, wherever nothing stands beside it. The ditches between Korean fields are straight. */
 export function winding(plan) {
-  if (plan.theme !== "european" || !plan.streams.length) return plan;
+  if (plan.cityStyle || !plan.streams.length) return plan;
   const things = beside(plan),
     half = plan.size / 2;
   return {
@@ -142,7 +142,7 @@ export function winding(plan) {
       const { p: smooth, reach, deep } = streamOf(stream),
         p = lengthOf(smooth) > WIND.straight * lengthOf(stream.p) ? stream.p : smooth,
         long = lengthOf(p);
-      if (!deep || long < WIND.long[0] || long > WIND.straight * gap(p[0], p.at(-1))) return stream;
+      if (!deep || stream.straight || (plan.theme !== "european" && stream.kind === "drain") || long < WIND.long[0] || long > WIND.straight * gap(p[0], p.at(-1))) return stream;
       // Where another stream flows in, it stays as well.
       const others = [...things, ...plan.streams.filter((o) => o !== stream).map((o) => ({ line: streamOf(o).p, reach: -reach }))],
         rand = randomizerAt(Math.round(long), p[0]),
@@ -162,7 +162,7 @@ export function winding(plan) {
           for (let d = most * swing; Math.abs(d) > 0.5; d *= 0.6) if (Math.abs(plan.height(at(d)) - plan.height(q)) < WIND.climb) return at(d);
           return q;
         });
-      return line.every((q) => q.some((v) => Math.abs(v) > half)) ? stream : { ...stream, p: line };
+      return line.every((q, i) => q.some((v) => Math.abs(v) > half) || gap(q, along(p, (long * i) / n)) < 0.01) ? stream : { ...stream, p: line };
     }),
   };
 }

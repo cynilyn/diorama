@@ -20,7 +20,7 @@ const minor = (...p) => ({ kind: "minor", straight: true, p }),
   /** How much longer a line is than the way from end to end. */
   bends = (p) => lengthOf(p) / gap(p[0], p.at(-1));
 
-test("water that was drawn with a ruler winds, but not at a bridge, a quay or a house, and never in a Korean town", () => {
+test("water that was drawn with a ruler winds, but not at a bridge, a quay or a house, and no ditch between Korean fields", () => {
   const brook = { kind: "stream", p: [[-300, 80], [300, 80]] },
     more = { size: 600, streets: [minor([-300, 0], [300, 0]), minor([0, -300], [0, 300])], zoneAt: () => "meadow" },
     streamIn = (extra) => complete(town({ ...more, streams: [brook], ...extra })).streams[0].p,
@@ -39,7 +39,9 @@ test("water that was drawn with a ruler winds, but not at a bridge, a quay or a 
   assert.deepEqual(faults(town({ ...more, streams: [brook] })), []);
   const wound = [[-300, 80], [-200, 40], [-100, 120], [0, 80], [100, 120], [200, 40], [300, 80]];
   assert.ok(streamIn({ streams: [{ ...brook, p: wound }] }).filter((q) => wound.some((o) => gap(o, q) < 0.01)).length >= 5, "what winds already stays as it is");
-  assert.ok(bends(complete(plain({ streams: [{ kind: "stream", p: [[-150, 80], [150, 80]] }] })).streams[0].p) < 1.0001);
+  const korean = (kind) => bends(complete(plain({ size: 600, zoneAt: () => "farm", streams: [{ ...brook, kind }] })).streams[0].p);
+  assert.ok(korean("stream") > 1.01 && korean("river") > 1.005 && korean("drain") < 1.0001, "those are laid with a ruler");
+  assert.ok(bends(complete(plain({ size: 600, zoneAt: () => "farm", streams: [{ ...brook, straight: true }] })).streams[0].p) < 1.0001, "and so is what the plan wants straight");
 });
 
 test("two waters that meet still do when they wind", () => {

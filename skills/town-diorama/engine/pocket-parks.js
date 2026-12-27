@@ -7,12 +7,14 @@ import { signedArea } from "./block-paving.js";
 const C = Object.fromEntries(Object.entries({
   paving: "#d8cdb6", rubber: "#a9674f", moss: "#7f9468", kerb: "#b9b3a6", wood: "#a5754c", beam: "#7a5238", shingle: "#6b5547",
   white: "#eceee8", dark: "#4a5350", soil: "#6b5139", cover: "#647443",
+  earth: "#bfa983", stone: "#a49c8d", rock: "#8d8a83", totem: "#9a7350", face: "#c49a6c", hat: "#3a3733", rouge: "#a8483a",
 }).map(([name, hex]) => [name, new T.Color(hex)]));
 /** The colour of the posts of the machines, one for each park. */
 const POSTS = ["#5f86a8", "#6f9a63", "#8f7bab"].map((hex) => new T.Color(hex));
 const LEAVES = ["#4b7a3a", "#5d8a40", "#3d6b3a"].map((hex) => new T.Color(hex)),
   BLOOMS = ["#e7a3b0", "#e8c65a", "#f2ead8"].map((hex) => new T.Color(hex));
-export const paving = C.paving;
+export const paving = C.paving,
+  trodden = C.earth; // the ground below the old tree of a village
 const tau = 2 * Math.PI;
 const LARGEST = 0.02, // square units, 450 m². A larger park has a pavilion and more, see neighborhood.js
   CORNER = 0.0031; // 70 m². What is smaller is a bed with a tree on a corner
@@ -21,6 +23,8 @@ const LARGEST = 0.02, // square units, 450 m². A larger park has a pavilion and
 export const pocketOf = (area, roads) => (isCorner(area) ? null : rectOf(area, roads));
 /** The same of a green corner, which is smaller. */
 export const cornerOf = (area, roads) => (isCorner(area) ? rectOf(area, roads) : null);
+/** Whether a park is as small as a pocket park, whatever its outline. */
+export const isPocket = (area) => !isCorner(area) && Math.abs(signedArea(area.rings[0])) <= LARGEST;
 export const isCorner = ({ kind, rings }) => kind === "park" && Math.abs(signedArea(rings[0])) <= CORNER;
 function rectOf({ rings: [ring] }, roads) {
   const closed = ring.length === 5 && ring[0].every((n, k) => n === ring[4][k]),
@@ -74,11 +78,17 @@ function planPocket(L, W, n) {
     from = -at + half + 0.8; // as if the shelter were on the left
   return { flip, half, at, from, lamp: [flip * from, 0.7 - W / 2] };
 }
+/** Where the old tree of a village stands in its park, how wide its crown is, and the place of the lamp, for drawElder(). */
+function planElder(L, W, n) {
+  const flip = n < 0.5 ? 1 : -1,
+    crown = Math.min(6, W / 2 + 0.6, L / 3);
+  return { flip, crown, at: Math.min(L / 2 - crown, L / 5), lamp: [flip * (L / 2 - 0.9), 0.7 - W / 2] };
+}
 /** The points of a map below the lamps of its pocket parks. `noise` is that of region-facades.js. */
 export const pocketLamps = ({ areas, roads }, unit, noise) => areas.filter(({ kind }) => kind === "park").flatMap((area) => {
   const o = pocketOf(area, roads);
   if (!o) return [];
-  const [u, v] = planPocket(...pocketSize(o, unit), noise(o.x, o.z)).lamp;
+  const [u, v] = (area.elder ? planElder : planPocket)(...pocketSize(o, unit), noise(o.x, o.z)).lamp;
   return [[o.x + (u * o.c - v * o.s) / unit, o.z + (u * o.s + v * o.c) / unit]];
 });
 
@@ -190,6 +200,68 @@ export function drawPocket(p, L, W, n, compact) {
       shrubs.push([side * (l - 0.35), v, own > 0.72 ? 0.36 : 0.46, own > 0.72 ? BLOOMS[Math.floor(n * 53) % 3] : LEAVES[Math.floor(own * 40) % 3]]);
     }
   return { trees, shrubs, benches, lamp };
+}
+
+/** A post with a carved face under a hat, as a pair of them guards the way into a village. */
+function totem(p, hat, compact) {
+  p.box(0, 0, 0.36, 0.34, 0, 2.3, C.totem);
+  p.box(0, -0.15, 0.32, 0.1, 1.45, 2.15, C.face);
+  p.box(0, 0, 0.62, 0.5, 2.3, 2.4, hat);
+  p.box(0, 0, 0.36, 0.34, 2.4, 2.7, hat);
+  if (compact) return;
+  for (const u of [-0.08, 0.08]) p.box(u, -0.21, 0.08, 0.04, 1.88, 1.97, C.hat);
+  p.box(0, -0.23, 0.07, 0.08, 1.68, 1.88, C.totem);
+  p.box(0, -0.21, 0.18, 0.04, 1.54, 1.61, C.rouge);
+}
+/** A pole with a wooden duck on top. */
+function perch(p, high) {
+  p.box(0, 0, 0.12, 0.12, 0, high, C.totem);
+  p.box(0, 0, 0.62, 0.2, high, high + 0.2, C.face);
+  p.box(0.3, 0, 0.12, 0.12, high + 0.2, high + 0.4, C.face);
+  p.box(0.42, 0, 0.16, 0.08, high + 0.3, high + 0.37, C.totem);
+}
+
+/**
+ * Draws the shade of a village by `L` by `W` metres: an old tree within a ring of stone, decks to sit on, the stone
+ * with the name of the village at the street, and in about half of them a pair of guardian posts and poles with ducks.
+ * Returns the same as drawPocket().
+ */
+export function drawElder(p, L, W, n, compact) {
+  const [l, w] = [L / 2, W / 2],
+    { flip, crown, at, lamp } = planElder(L, W, n),
+    shrubs = [],
+    ring = Math.min(1.9, w - 1.4),
+    sides = compact ? 8 : 12,
+    round = (r) => Array.from({ length: sides }, (_, i) => [r * Math.cos((i * tau) / sides), r * Math.sin((i * tau) / sides)]),
+    tree = p.move(-flip * at, 0.2);
+  tree.prism(round(ring), 0, 0.5, C.stone, C.kerb);
+  tree.flat(round(ring - 0.35), 0.52, C.soil);
+  // The decks stand clear of the ring, in the shade.
+  const deck = (u, v, wide, deep) => {
+    const q = p.move(u, v);
+    q.box(0, 0, wide, deep, 0.34, 0.46, C.beam, C.wood);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) q.box(a * (wide / 2 - 0.12), b * (deep / 2 - 0.12), 0.12, 0.12, 0, 0.34, C.beam);
+  };
+  const beside = flip * (ring + 1.6 - at);
+  deck(beside, 0.6, 2.2, 1.8);
+  if (L >= 17) deck(beside + flip * 2.8, 0.9, 2.2, 1.8);
+  // The stone lies on a low base at the end with the lamp, a little rough.
+  const stone = p.move(flip * (l - 2.4), 0.9 - w);
+  stone.box(0, 0, 1.5, 0.7, 0, 0.25, C.kerb);
+  stone.prism([[-0.55, -0.2], [0.5, -0.24], [0.6, 0.1], [0.2, 0.24], [-0.5, 0.2]], 0.25, 1.45, C.rock);
+  stone.prism([[-0.38, -0.16], [0.36, -0.2], [0.4, 0.06], [-0.34, 0.16]], 1.45, 1.75, C.rock);
+  if (n * 7 % 1 < 0.55 && L >= 13) {
+    totem(p.move(flip * (l - 4.4), 0.8 - w), C.hat, compact);
+    totem(p.move(flip * (l - 5.4), 0.8 - w), C.rouge, compact);
+    perch(p.move(flip * (l - 0.8), w - 0.8), 4.6);
+    if (!compact) perch(p.move(flip * (l - 1.6), w - 0.7, 0.5), 3.9);
+  }
+  // Low flowers at the back, where a wall or a field begins.
+  if (!compact) for (let u = 0.8 - l; u < l - 2.4; u += 0.9) {
+    const own = Math.abs(Math.sin(u * 91.7 + n * 57)) % 1;
+    if (own > 0.25) shrubs.push([flip * u, w - 0.4, 0.3 + 0.1 * own, own > 0.75 ? BLOOMS[Math.floor(n * 53) % 3] : LEAVES[Math.floor(own * 40) % 3]]);
+  }
+  return { trees: [[-flip * at, 0.2, crown, null]], shrubs, benches: [[beside, w - 1.1, 0]], lamp };
 }
 
 /**

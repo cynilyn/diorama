@@ -1,13 +1,15 @@
 // Where a cable car runs: its stands, its cable and its cabins. Pure, as the maker of the plan measures with it too, see
 // maker/faults.mjs. cable-cars.js draws it.
 
-export const HIGH = 21, // metres of a pylon, up to its cable
+export const HIGH = 21, // metres of a pylon, up to its cable, if its line tells no others
   DOCK = 6.5, // of the cable above the floor of a station
   APART = 2.7, // from the middle to the cable of each cabin
   /** A cabin: metres from the cable to its roof, from there to its floor, and half of its length and width. */
   CABIN = { hang: 3.4, tall: 2.7, long: 2, wide: 1.35 },
   ROOM = { long: 13, wide: 11 }, // of a station
   LEVEL = 10; // metres from the middle of a station in which the cable lies level, so that no cabin meets its roof or floor
+/** Metres above what lies below it that the cable needs at least, a little beside the line, on a way of its own between two stands. */
+export const cableRoom = { aside: APART, level: LEVEL, hang: CABIN.hang + CABIN.tall, need: (s) => Math.min(3, 0.1 + 0.12 * Math.max(0, s - LEVEL)) };
 /** How far from the line trees stay away. */
 export const SWATH = APART + CABIN.wide + 1;
 const SAG = 0.00022, // metres for each square metre of a span
@@ -19,12 +21,12 @@ const SAG = 0.00022, // metres for each square metre of a span
 export const HALT = 3.6;
 
 /**
- * The lines `ropes` of outdoors.js, { p } each, as { stands, long, at, way, marks }. `stands` have x, z, the way u, v uphill, `high`
+ * The lines `ropes` of outdoors.js, { p, high } each, `high` being the metres of its pylons, as { stands, long, at, way, marks }. `stands` have x, z, the way u, v uphill, `high`
  * and `end`, -1 for the first station, 1 for the last and 0 for a pylon. at(s, side) is the place of a cable s metres
  * from the first station, in map units, and way(s) the angle of the line there, from +x towards +z.
  */
 export function planRopes(ropes, { ground, unit, vertical }) {
-  return ropes.map(({ p }) => {
+  return ropes.map(({ p, high = HIGH }) => {
     const total = [0],
       turns = [];
     for (let i = 1; i < p.length; i++) {
@@ -45,7 +47,7 @@ export function planRopes(ropes, { ground, unit, vertical }) {
       const floor = end
         ? Math.max(...[-1, 1].flatMap((s) => [-1, 1].map((t) => ground(x + (u * s * ROOM.long - v * t * ROOM.wide) / 2 / unit, z + (v * s * ROOM.long + u * t * ROOM.wide) / 2 / unit)))) + 0.3 * vertical
         : ground(x, z);
-      return { x, z, u, v, end, floor, high: end ? DOCK : HIGH };
+      return { x, z, u, v, end, floor, high: end ? DOCK : high };
     });
     const spanAt = (s) => {
       const i = total.findIndex((n, k) => k && n >= s);
@@ -102,7 +104,7 @@ export function tooLow({ long, at }, top, { unit, vertical }, least = 3) {
     // From where the back of a cabin leaves the floor of a station.
     for (let s = ROOM.long / 2 + CABIN.long; s <= long - ROOM.long / 2 - CABIN.long; s++) {
       const [x, y, z] = at(s, side),
-        need = Math.min(least, 0.1 + 0.12 * Math.max(0, Math.min(s, long - s) - LEVEL)),
+        need = Math.min(least, cableRoom.need(Math.min(s, long - s))),
         [ahead] = [at(Math.min(long, s + 1), side)],
         l = Math.hypot(ahead[0] - x, ahead[2] - z) || 1,
         [u, v] = [(ahead[0] - x) / l, (ahead[2] - z) / l];

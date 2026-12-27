@@ -23,6 +23,7 @@ import { CLOSE, cutIntoCells, GROVES, LEAVES, sortByCell } from "./chunk-cells.j
 import { paintContactShade } from "./contact-shade.js";
 import { addCrossingCorners } from "./crossing-corners.js";
 import { createCutEdge } from "./cut-edge.js";
+import { addPaint, addThings, planStreets, streetWords } from "./korean-streets.js";
 import { createGreens, SUNK } from "./d-greens.js";
 import { dressLand } from "./d-land.js";
 import { leadAround } from "./path-detours.js";
@@ -149,7 +150,7 @@ import { inside, meets } from "./block-paving.js";
 import { planMappedParks } from "./mapped-parks.js";
 import { hillLight } from "./hill-light.js";
 import { plantingMask } from "./planting-mask.js";
-import { isCorner, pocketLamps, smallGreens } from "./pocket-parks.js";
+import { isCorner, isPocket, pocketLamps, smallGreens } from "./pocket-parks.js";
 import { indexBoxes } from "./box-index.js";
 import { inTheWay, PASSAGE, placeTubs, plantBanks, plantHedges, plantRows, wallDistance } from "./street-trees.js";
 import { SEATING, createTreeBeds } from "./tree-beds.js";
@@ -399,6 +400,7 @@ function load({ curves = true } = {}) {
   map.oldYards = planOldYards(map, { unit, vertical, ground, wet: map.wet, bound: bounded });
   map.tall = planTall(outdoors.tall, map.buildings, unit);
   map.breakwaters = planBreakwaters(map.tall.filter(({ kind }) => kind === "lighthouse"), roads.filter(({ kind }) => kind !== "rail"), map.wet, unit, bounded);
+  for (const [x, z] of outdoors.elders) for (const area of areas) if (area.kind === "park" && isPocket(area) && inside(area.rings, [x, z])) area.elder = true;
   map.trams = outdoors.trams;
   map.tramPosts = []; // those that carry its wires
   if (map.trams.length) {
@@ -1262,6 +1264,8 @@ export function addRegion(scene, invalidate = () => {}) {
       reserved(x, z) || map.gates.some(({ clear }) => inside([clear], [x, z])),
   });
   map.poles = poles;
+  const koreanStreets = european || hongKong ? null : planStreets(map, streetIndex, { unit, crossings: streets.crossings });
+  map.koreanStreets = koreanStreets;
   /** Whether the next house is some metres away. Asked first, as most gaps between houses are too narrow. */
   const roomy = (x, z, metres) => {
     const r = metres / unit;
@@ -1343,7 +1347,7 @@ export function addRegion(scene, invalidate = () => {}) {
     [seen, seenFine] = [PEOPLE_SEEN, PEOPLE_FINE].map((o) => o[compact ? "compact" : "desktop"]);
   const [car, smallCar] = [carShape(false), carShape(true)],
     carPaint = carMaterial(),
-    lettering = signMaterial(darkness, compact, [...knownPlaces.places.map(({ name }) => name), ...new Set(data.stations.map(stationWord).filter(Boolean)), SITE_WORD, PARK_WORD, EMERGENCY, ...BAY_NUMBERS]),
+    lettering = signMaterial(darkness, compact, [...knownPlaces.places.map(({ name }) => name), ...new Set(data.stations.map(stationWord).filter(Boolean)), SITE_WORD, PARK_WORD, EMERGENCY, ...BAY_NUMBERS, ...(european || hongKong ? [] : streetWords)]),
     decksSeen = compact ? 12 : 20, // width of a view that shows what is below a bridge
     decksKept = compact ? 8 : 24, // cells of them in memory, see deck-details.js
     [carsSeen, carDetail] = [CARS_SEEN, CAR_DETAIL].map((o) => o[compact ? "compact" : "desktop"]);
@@ -1374,7 +1378,9 @@ export function addRegion(scene, invalidate = () => {}) {
     EDGE = (SEATING + 0.3) / unit,
     SHADY = 4, // metres of the crown of a tree that gets a seat around it
     RURAL = new Set(["golf", "farmland", "military", "sand"]); // without cherries along its streams
-  const greens = createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept, meadows: european });
+  const yards = indexBoxes(map.areas.filter(({ kind }) => kind === "school")),
+    onSchool = (x, z) => yards([x, x, z, z]).some(({ rings }) => inside(rings, [x, z]));
+  const greens = createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept, meadows: european, schools: european || hongKong ? null : onSchool });
   const yardCover = createYardCover({
     context: canvasContext,
     lots(ctx, rect) {
@@ -2116,6 +2122,7 @@ export function addRegion(scene, invalidate = () => {}) {
     addRetailDriveways(batch, chunk, [CW, CD], ground, gates);
     if (aprons.length) addRetailDriveways(batch, { ...chunk, roads: map.roads }, [CW, CD], ground, aprons);
     addInterchangeDetail(batch, chunk, map, ground, compact);
+    if (koreanStreets) addPaint(batch, koreanStreets, { unit, ground, compact, here: (x, z) => chunkAt(x, z) === chunk });
     yield;
     // The forecourts of shops come last, as they give way to everything on the ground.
     const all = [...chunk.major, ...chunk.minor],
@@ -2140,7 +2147,14 @@ export function addRegion(scene, invalidate = () => {}) {
         !streets.covered(x, z, metres / unit) && !crossed(x, z, metres) && !streets.scene.index.built(x, z, 0.05) &&
         chunk.roads.every((road) => distance(road.p, x, z) * unit > road.w / 2 + (pavementOf(road) ? PASS : 0.2) + metres),
       footing = { unit, vertical, level: (x, z) => Math.max(ground(x, z), pavement(x, z)) },
-      goods = compact ? [] : addGoods(batch, planGoods(signs, { unit, free: besideWall }), footing);
+      goods = compact ? [] : addGoods(batch, planGoods(signs, { unit, free: besideWall }), footing),
+      onStreet = koreanStreets && addThings(batch, koreanStreets, {
+        ...footing, compact, here: (x, z) => chunkAt(x, z) === chunk, built: (x, z) => streets.scene.index.built(x, z, 0.05),
+        index: streets.scene.index, apart: (x, z) => !poles.covers(x, z, 0.9),
+        free: (x, z, metres) => !occupied(x, z, metres) && !lively.strolled(x, z, metres * 0.6) && !lively.stepped(x, z, metres) && !plots.covers(x, z, metres / unit) && !forecourts.covers(x, z, metres / unit) &&
+          !streets.covered(x, z, metres / unit) && !crossed(x, z, metres + 0.8) && !known.covers(x, z, metres) && !homePlots(map, unit).covers(x, z, metres / unit) && !onGreen(x, z, metres) && !goods.some((o) => Math.hypot(o.x - x, o.z - z) * unit < o.radius + metres),
+      });
+    if (onStreet) goods.push(...onStreet.things);
     yield;
     const potted = [], // the plants of the tubs and beds between the houses
       housesIn = roofed.filter((b) => !homePlots(map, unit).walledIn(b)),
@@ -2171,7 +2185,7 @@ export function addRegion(scene, invalidate = () => {}) {
     addRailFence(batch, fenceOf(), { ground, unit, vertical, compact, here: (x, z) => chunkAt(x, z) === chunk });
     const famous = known.near(batch, all),
       below = halls.near(batch, all, compact);
-    const writing = signsMesh([...signs, ...famous.names, ...exitNames(ways, { ground, unit, vertical, here: (x, z) => x >= chunk.x && x < chunk.x + CW && z >= chunk.z && z < chunk.z + CD })], lettering, { unit, vertical, compact });
+    const writing = signsMesh([...signs, ...(onStreet?.signs ?? []), ...famous.names, ...exitNames(ways, { ground, unit, vertical, here: (x, z) => x >= chunk.x && x < chunk.x + CW && z >= chunk.z && z < chunk.z + CD })], lettering, { unit, vertical, compact });
     if (writing) near.add(writing);
     Object.assign(near.userData, { writing, goods, count: { gear, goods: goods.length } });
     const players = golfers(map.golf.list, [chunk.x, chunk.z, CW, CD], { unit, ground, wet: map.wet });

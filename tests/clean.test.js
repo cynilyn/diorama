@@ -12,8 +12,9 @@ const root = fileURLToPath(new URL("../", import.meta.url)),
 function* files(folder) {
   for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
     const path = join(folder, entry.name);
+    if (made.has(entry.name)) continue; // node_modules may be a link to those of another working tree
     if (entry.isDirectory()) {
-      if (!made.has(entry.name) && !entry.name.startsWith(".")) yield* files(path);
+      if (!entry.name.startsWith(".")) yield* files(path);
     } else if (entry.name !== ".git") yield path; // a file, not a folder, in a second working tree
   }
 }

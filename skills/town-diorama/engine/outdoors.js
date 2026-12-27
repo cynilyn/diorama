@@ -80,7 +80,7 @@ export function readOutdoors(facts, bound) {
     golf: facts.golf.map(([part, line]) => shape({ part: PARTS[part] }, line)),
     ranges: facts.ranges.map((line) => shape({}, line)),
     wires: facts.wires.map(([kv, circuits, line, posts]) => shape({ kv, circuits, posts }, line)),
-    ropes: (facts.ropes ?? []).map((line) => shape({}, line)), // of cable cars, a stand at each point
+    ropes: (facts.ropes ?? []).map((line, i) => ({ ...shape({}, line), high: facts.ropeHigh?.[i] })), // of cable cars, a stand at each point
     rows: facts.rows.map((line) => shape({}, line)),
     piers: facts.piers.map(([wide, line]) => shape({ wide }, line)),
     quays: (facts.quays ?? []).map(([wide, line]) => shape({ wide }, line)),
@@ -89,6 +89,7 @@ export function readOutdoors(facts, bound) {
     trees: facts.trees,
     exits: facts.exits,
     fuel: facts.fuel,
+    elders: facts.elders ?? [], // the middles of the small parks around the old tree of a village
     poles: facts.poles ?? [], // places in the blocks whose lanes have poles
     tall: facts.tall.map(([kind, x, z, wide, high, color]) => ({ kind, x, z, wide, high, red: color === "red" })),
   };

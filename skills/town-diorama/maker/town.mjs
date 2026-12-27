@@ -11,9 +11,10 @@ import { englishNames } from "./english-names.mjs";
 import { STEEP, steepest } from "./faults.mjs";
 import * as korea from "./themes/korea.mjs";
 import * as hongKong from "./themes/hong-kong.mjs";
+import { alongShore, offBanks, playgroundsBeside, rowsBeside, sitesAround } from "./mends.mjs";
 import { bent, linked, lowered, winding, withValleys, withFarms } from "./countryside.mjs";
 import * as european from "./themes/european.mjs";
-import { cabinsOver } from "./cables.mjs";
+import { cabinsOver, eased, HEIGHTS, roped, turnAt, TURNS } from "./cables.mjs";
 import { farmLanes } from "./farm-lanes.mjs";
 import { graded } from "./grade.mjs";
 import { bordersOf, halvesOf } from "./halves.mjs";
@@ -36,6 +37,7 @@ import { carParkWays, clearAt, estateMouths, isInner } from "./ways-in.mjs";
 import { crossingsAt } from "./crossings.mjs";
 import { forEngine, settleLandmarks } from "./landmarks.mjs";
 import { LANDMARKS } from "../engine/landmark-kinds.js";
+import { HIGH } from "../engine/cable-line.js";
 
 const UNIT = 150, // metres
   PRECISION = 3000, // steps in a unit, 5 cm
@@ -84,13 +86,13 @@ const check = (what, kind) => {
 /** What the parts of a plan may tell that are objects. */
 const words = {
   streets: ["kind", "p", "lanes", "w", "straight", "blind", "name"],
-  streams: ["kind", "p", "w", "deep", "name"],
+  streams: ["kind", "p", "w", "deep", "straight", "name"],
   underpasses: ["kind", "p", "w", "open", "name"],
   flyovers: ["kind", "p", "lanes", "w", "straight", "name"],
   stations: ["name", "x", "z", "own", "turn", "ground", "bent"], // the last three are for withStations() to tell
   subways: ["name", "x", "z", "exits"],
   powerLines: ["p", "kv", "circuits"],
-  cableCars: ["p"],
+  cableCars: ["p", "high"],
   trams: ["p", "stops"],
   sites: ["keep", "buildings", "known", "name", "estate"],
   areas: ["kind", "ring"],
@@ -126,9 +128,6 @@ export function complete(plan) {
   if (plan.theme !== undefined && !KINDS.theme.includes(plan.theme)) throw new Error(`The \`theme\` of a town is ${KINDS.theme.map((name) => `"${name}"`).join(" or ")}, not ${short(plan.theme)}.`);
   if (plan.english !== undefined && !(plan.english?.constructor === Object && Object.values(plan.english).every((name) => typeof name === "string" && name.trim() && !/[가-힣]/.test(name))))
     throw new Error(`\`english\` gives names of the plan in English, as { "광장": "Market square" }, not ${short(plan.english)}.`);
-  for (const name of Object.keys(plan.english ?? {}))
-    if (![plan.title, ...(plan.sites3d ?? []).map(([place]) => place), ...[...(plan.stations ?? []), ...(plan.subways ?? [])].map(({ name }) => name?.trim?.() || "역"), ...(plan.landmarks ?? []).map((o) => o.name ?? LANDMARKS[o.kind]?.name)].some((place) => String(place).includes(name)))
-      throw new Error(`\`english\` has "${name}", but neither the \`title\` nor a place of \`sites3d\`, \`stations\` or \`landmarks\` is called so.`);
   if (plan.grid !== undefined && typeof plan.grid !== "boolean") throw new Error(`\`grid\` is true or left out, not ${short(plan.grid)}.`);
   if (plan.south !== undefined && (typeof plan.south !== "boolean" || (plan.south && plan.theme !== "european"))) throw new Error(`\`south\` is true for a town of the European south, which has \`theme: "european"\` as well, or left out, not ${short(plan.south)}.`);
   if (plan.south) {
@@ -196,15 +195,18 @@ export function complete(plan) {
       if (!(l >= 60 && l <= 450)) throw new Error(`The pylons at ${short(p[i - 1])} and ${short(q)} are ${Math.round(l)} m apart. It takes 60 to 450.`);
     });
   }
-  for (const { p } of all.cableCars) {
+  for (const { p, high = HIGH } of all.cableCars) {
     points("The `p` of one of the `cableCars`, the first station, the pylons and the last station,", p, 2);
+    if (!HEIGHTS.includes(high)) throw new Error(`The pylons of a cable car are ${HEIGHTS.join(", ")} m \`high\`, not ${short(high)}.`);
+  }
+  all.cableCars = all.cableCars.map(eased);
+  for (const { p } of all.cableCars) {
     p.forEach((q, i) => {
       const l = i ? gap(p[i - 1], q) : 100;
       if (!(l >= 35 && l <= 250)) throw new Error(`The cable car from ${short(p[i - 1])} to ${short(q)} spans ${Math.round(l)} m. It takes 35 to 250.`);
       if (i && i < p.length - 1) {
-        const [a, b] = [p[i - 1], p[i + 1]].map((o, k) => Math.atan2(...(k ? [o[1] - q[1], o[0] - q[0]] : [q[1] - o[1], q[0] - o[0]]))),
-          bend = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) * (180 / Math.PI);
-        if (bend > 25) throw new Error(`The cable car bends by ${Math.round(bend)} degrees at ${short(q)}. It takes 25 at most.`);
+        const bend = turnAt(p, i);
+        if (bend > TURNS) throw new Error(`The cable car bends by ${Math.round(bend)} degrees at ${short(q)}. It takes ${TURNS} at most.`);
       }
       if (Math.max(...q.map(Math.abs)) > all.size / 2 - 10) throw new Error(`A cable car stands at ${short(q)}, but it has to stay 10 m within the town.`);
     });
@@ -293,9 +295,9 @@ export function complete(plan) {
   });
   // Bays only find room along a straight lane, so those of an estate keep the corners that the plan tells.
   all.streets = all.streets.map((street) => (isInner(street, all.zoneAt) ? { ...street, straight: true } : street));
-  const laid = withFarms(ledOn(withStations(bent(withValleys(lowered(winding(linked(all))))))));
+  const laid = withFarms(offBanks(ledOn(withStations(bent(withValleys(lowered(winding(linked(alongShore(sitesAround(rowsBeside(playgroundsBeside(all)))))))))))));
   settleLandmarks(laid);
-  const made = withHalls(withRangeParks(withLastPylons(alongStreets(hilled(graded(withHills(laid)))))));
+  const made = roped(withHalls(withRangeParks(withLastPylons(alongStreets(hilled(graded(withHills(laid))))))));
   completed.add(made);
   return made;
 }
@@ -786,6 +788,7 @@ export function filesOf(given, town = layOut(given)) {
       return d;
     });
   };
+  const elders = plan.theme === "european" || plan.cityStyle ? [] : town.areas.filter(({ pocket, zone }) => pocket && zone === "village").map(({ ring }) => middleOf(ring).map(point));
   return {
     config: {
       ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(town.buildings.some(({ zone }) => zone === "chalet") && { alpine: true }), ...(plan.south && { south: true }),
@@ -818,6 +821,7 @@ export function filesOf(given, town = layOut(given)) {
       golf: plan.holes.map((hole) => ["f", steps(fairwayOf(hole))]), ranges: plan.ranges.map((ring) => steps(ring)), rows: plan.rows.map((p) => steps(p)), trees: [],
       wires: plan.powerLines.map(({ p, kv = 154, circuits = 2 }) => [kv, circuits, steps(p), "t".repeat(p.length)]),
       ...(plan.cableCars.length ? { ropes: plan.cableCars.map(({ p }) => steps(p)) } : {}),
+      ...(plan.cableCars.some(({ high }) => high) ? { ropeHigh: plan.cableCars.map(({ high = HIGH }) => high) } : {}),
       ...(plan.trams.length ? { trams: plan.trams.map(({ p, stops = [] }) => ({ p: tramLine(p).map((q) => q.map(fine)), stops: stops.map((q) => q.map(fine)) })) } : {}),
       tall: plan.tall.map(([kind, x, z, ...rest]) => [kind, point(x), point(z), ...rest]),
       piers: plan.piers.map(([wide, p]) => [wide, steps(p)]),
@@ -825,6 +829,8 @@ export function filesOf(given, town = layOut(given)) {
       aprons: plan.aprons.map((p) => steps(p)),
       exits: exitsOf(plan).map(({ at: [x, z] }, i) => [point(x), point(z), String(i + 1)]),
       fuel: plan.fuel.map((q) => q.map(point)),
+      // The small parks of Korean villages, which lie around an old tree.
+      ...(elders.length ? { elders } : {}),
       poles: plan.poles ? town.areas.filter(({ zone, place }) => place && themeOf(plan).poled.has(zone)).map(({ place }) => place.map(point)) : [],
     },
     known,

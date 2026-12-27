@@ -13,6 +13,7 @@ import { bareSquares, foreignFaults, landmarkFaults, levelledFor } from "./landm
 import { ROAD_METRES } from "../engine/road-metres.js";
 import { tramLine } from "./tram-line.mjs";
 import { closestOn } from "../engine/closest-on.js";
+import { CLIMBS, LOW, steepFrom, topsUnder } from "./cables.mjs";
 import { planRopes, SWATH, tooLow } from "../engine/cable-line.js";
 
 const UPHILL = 2.5; // metres that the ground along a stream may rise, as beds are cut through a low swell
@@ -63,9 +64,6 @@ const depthIn = (line, ring) => Math.max(0, ...Array.from({ length: Math.ceil(le
 const closed = (ring) => [...ring, ring[0]];
 /** Metres between two lines, 0 where they cross. */
 const gap = (p, o) => (crossing(p, o) ? 0 : Math.min(...p.map((q) => toLine(o, q).d), ...o.map((q) => toLine(p, q).d)));
-/** How steeply the line of a cable car may rise from a pylon, so that its cabins pass below the arm of that. */
-const CLIMBS = 0.8;
-const LOW = 1; // metres of the three below a cabin that may be missing
 const crossing = (p, o) => p.some((b, i) => i && o.some((d, k) => k && meet(p[i - 1], b, o[k - 1], d)));
 /** Whether two things come closer than `metres`, or reach further into each other if it is less than 0. */
 function meeting(a, b, metres) {
@@ -288,24 +286,18 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
     for (const { at: q, far } of exits ? made : []) if (far > STAIRS.most) faults.push(`The exit ${of} at ${at(q)} is ${far.toFixed(1)} m from a street. It takes ${STAIRS.most} m or less.`);
   }
   // The cabins of a cable car pass over the ground, houses and streets with their lorries, but not through them.
-  const metres = { unit: 1, vertical: 1 },
-    lines = [...(rail ? [[rail, 5, 8]] : []), ...streets.filter(({ kind, lane }) => kind !== "path" && !lane).map(({ p, w, over }) => [p, w, over ? 12 : 4])]; // no lorries in the lanes, which the rules have made
-  for (const { p } of plan.cableCars) {
-    const [line] = planRopes([{ p }], { ...metres, ground: (x, z) => plan.height([x, z]) }),
+  const metres = { unit: 1, vertical: 1 };
+  for (const car of plan.cableCars) {
+    const { p } = car,
+      [line] = planRopes([car], { ...metres, ground: (x, z) => plan.height([x, z]) }),
       from = `the cable car from ${at(p[0])}`;
     for (const [kind, x, z, wide] of plan.tall) if (toLine(p, [x, z]).d < (wide || WIDE[kind]) / 2 + SWATH) faults.push(`The ${kind} at ${at([x, z])} stands in the way of ${from}.`);
     for (const { p: wires, kv } of plan.powerLines) if (gap(p, wires) < PYLON[kv ?? 154] / 2 + SWATH) faults.push(`The power line from ${at(wires[0])} comes too close to ${from}.`);
     for (const { p: other } of plan.cableCars.slice(0, plan.cableCars.findIndex((o) => o.p === p))) if (gap(p, other) < 2 * SWATH) faults.push(`The cable car from ${at(other[0])} comes too close to ${from}.`);
     // Only where the line rises from a pylon does the arm of a cabin come near that of the pylon.
-    p.slice(1, -1).forEach((q, i) => {
-      const s = line.marks[i + 2],
-        rise = Math.max(...[-2, 2].map((d) => line.at(s + d, 0)[1] - line.at(s, 0)[1])) / 2;
-      if (rise > CLIMBS) faults.push(`The line of ${from} rises by ${Math.round((Math.atan(rise) * 180) / Math.PI)} degrees from its pylon at ${at(q)}. It takes ${Math.round((Math.atan(CLIMBS) * 180) / Math.PI)} at most: put the next one further away or lower.`);
-    });
-    const under = buildings.filter(({ p: ring }) => between(p, ring) < SWATH),
-      crossed = lines.filter(([o, w]) => crossing(p, o) || o.some((q) => toLine(p, q).d < w / 2 + SWATH) || p.some((q) => toLine(o, q).d < w / 2 + SWATH)),
-      low = tooLow(line, (x, z) => plan.height([x, z]) + Math.max(0, ...under.filter(({ p: ring }) => inside(ring, [x, z])).map(({ h }) => h), ...crossed.filter(([o, w]) => toLine(o, [x, z]).d < w / 2).map(([, , high]) => high)), metres);
-    if (low?.metres > LOW) faults.push(`The cabins of ${from} come ${low.metres.toFixed(1)} m too low at ${at([low.x, low.z])}. Put a pylon near there, or move the line.`);
+    for (const [i, rise] of steepFrom(line)) faults.push(`The line of ${from} rises by ${Math.round((Math.atan(rise) * 180) / Math.PI)} degrees from its pylon at ${at(p[i])}. It takes ${Math.round((Math.atan(CLIMBS) * 180) / Math.PI)} at most: put the next one further away or lower.`);
+    const low = tooLow(line, topsUnder(plan, p, { streets, buildings }), metres);
+    if (low?.metres > LOW) faults.push(`The cabins of ${from} come ${low.metres.toFixed(1)} m too low at ${at([low.x, low.z])}, and no pylons on its way mend that. Move the line, or give it lower ground there.`);
   }
   // A wood on a cliff stays bare, and seen from afar that is a hole in the mountain.
   const cliffs = [];
