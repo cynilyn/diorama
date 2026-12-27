@@ -6,7 +6,9 @@
 import * as T from "three";
 import { addBar } from "./bars.js";
 import { addBoat, furnish, guestsOf, longOf, stone, wideOf } from "./european-quays.js";
-import { european } from "./theme.js";
+import { european, southern } from "./theme.js";
+
+const barges = european && !southern; // on canals. By a warm sea lie the boats of fishermen
 
 const DEEP = 8, // metres of the slab at most, two steps of a fine terrain, which slopes down to the water
   RISE = 0.12, // metres of the slab above the highest ground below it
@@ -174,7 +176,7 @@ export function addQuays(batch, quays, kit, own, detailed = false) {
 
 /** A fishing boat of `long` metres around x, z on the water at `y`, with its bow towards u, v. */
 export function addFishingBoat(batch, x, y, z, [u, v], long, { unit, vertical }) {
-  if (european) return addBoat(batch, x, y, z, [u, v], long, { unit, vertical }, pick);
+  if (barges) return addBoat(batch, x, y, z, [u, v], long, { unit, vertical }, pick);
   const wide = Math.min(4.6, long * 0.29),
     boot = boots[Math.floor(pick(x, z, 41) * boots.length)],
     at = (s, t) => [x + (u * s * long - v * t * wide) / unit, z + (v * s * long + u * t * wide) / unit],
@@ -230,9 +232,9 @@ export function moor(quays, piers, wet, unit) {
       for (let s = 3; s < l; ) {
         const luck = pick(a[0] + s, a[1], 51),
           share = pick(a[0] + s, a[1], 52),
-          long = european ? longOf(luck, share) : 9 + 6.5 * share;
+          long = barges ? longOf(luck, share) : 9 + 6.5 * share;
         if (s + long > l - 2) break;
-        const off = (european ? wideOf(long) / 2 : long * 0.145) + (european ? 0.4 : 0.9),
+        const off = (barges ? wideOf(long) / 2 : long * 0.145) + (barges ? 0.4 : 0.9),
           out = ([m, n]) => [a[0] + (u * m + v * n) / unit, a[1] + (v * m - u * n) / unit], // n metres out on the water
           middle = out([s + long / 2, off]),
           free = [0, 0.5, 1].every((k) => [0.4, 1.9].every((n) => {

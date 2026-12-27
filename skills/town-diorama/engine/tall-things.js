@@ -4,6 +4,7 @@
 import * as T from "three";
 import { addBar, addTurned } from "./bars.js";
 import { inside } from "./block-paving.js";
+import { european } from "./theme.js";
 
 const VESSELS = new Set(["silo", "tank", "watertower"]);
 const tone = (hex) => new T.Color(hex);
@@ -14,7 +15,8 @@ const white = tone("#ecebe2"),
   steel = tone("#a3adad"),
   dark = tone("#6b7675"),
   glass = tone("#8fb0b8"),
-  wood = tone("#a57c55");
+  wood = tone("#a57c55"),
+  [brick, soot, stone] = ["#b06a50", "#6b463a", "#c3b596"].map(tone); // of a European one
 
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 /** Metres across and high of each kind, from the width that the map tells, which may be 0. */
@@ -58,7 +60,14 @@ export function addTall(batch, { kind, x, z, wide, high, red: warm }, { ground, 
     r = wide / 2 / unit,
     up = (metres) => y + metres * vertical;
   const turned = (rings, sides = 12, code) => addTurned(batch, x, z, rings.map(([h, share, color]) => [up(h), share * r, color]), sides, code);
-  if (kind === "chimney") {
+  if (kind === "chimney" && european) {
+    // Of brick, on a square foot, with a crown in steps.
+    turned([[-1, 1.5], [high * 0.12, 1.45, brick], [high * 0.12, 1.55, stone], [high * 0.14, 1.55, stone], [high * 0.14, 0.95, stone]], 4);
+    turned([
+      [high * 0.1, 1.02], [high * 0.55, 0.82, brick], [high * 0.55, 0.88, soot], [high * 0.57, 0.88, soot], [high * 0.57, 0.81, brick], [high * 0.9, 0.68, brick],
+      [high * 0.92, 0.82, stone], [high * 0.95, 0.86, stone], [high * 0.95, 0.72, soot], [high, 0.7, soot], [high, 0.5, dark], [high - 1.5, 0.5, dark],
+    ]);
+  } else if (kind === "chimney") {
     const body = high > 45 ? white : grey;
     turned([
       [-1, 1], [high * 0.62, 0.8, body], [high * 0.72, 0.77, red], [high * 0.82, 0.74, body],

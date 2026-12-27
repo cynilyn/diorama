@@ -16,7 +16,7 @@ import { planUrbanBlocks } from "./urban-blocks.js";
 /** Built land below the lots, cooler than the open country. */
 export const lotLand = {
   residential: european ? "#8b9f5e" : "#ccc4b7", // gardens lie behind the houses of old European towns
-  industrial: "#b4b1aa",
+  industrial: european ? "#b9ab8b" : "#b4b1aa", // trodden earth and cinders in the one, concrete in the other
   commercial: "#cec6b9",
 };
 export const CEMENT = blockTones.old;

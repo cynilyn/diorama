@@ -2,8 +2,10 @@ import * as T from "three";
 import { hongKong } from "./city-style.js";
 import { dressRoof } from "./hong-kong/roofs.js";
 import { chaletRoof, chaletTone } from "./european-chalets.js";
+import { roofTone as southTone, southernRoof } from "./southern-roofs.js";
+import { slateTone, worksRoof } from "./european-works.js";
 import { roofTone as clayTone, steepRoof } from "./european-roofs.js";
-import { european } from "./theme.js";
+import { european, southern } from "./theme.js";
 import { FINISH, HALL_SPAN } from "./roof-finish.js";
 
 // Flat roofs of the ordinary buildings, seen from close by: a mitred parapet, a stair
@@ -212,7 +214,9 @@ function planOf({ p, h }, unit, plant) {
 // ------------------------------------------------------------------ Planning
 
 /** The colour of a pitched roof over a building with this middle. */
-export function roofTone(cx, cz, shed) {
+export function roofTone(cx, cz, shed, works) {
+  if (works) return slateTone(hash(cz, cx + 7));
+  if (southern) return southTone(hash(cz, cx + 7));
   if (european) return clayTone(hash(cz, cx + 7));
   const list = shed ? sheets : tiles;
   return list[Math.floor(hash(cz, cx + 7) * list.length)];
@@ -222,12 +226,14 @@ export function roofTone(cx, cz, shed) {
  * A pitched roof over a plan that is close to a rectangle, or null. Hipped below tiles, with
  * plain gables below the sheets of a shed.
  */
-function pitchedRoof({ outline, area, cx, cz }, { wall, timber, chalet }, shed, compact, h) {
+function pitchedRoof({ outline, area, cx, cz }, { wall, timber, chalet, works }, shed, compact, h) {
   if (outline.length !== 4) return null;
   const [s0, t0] = [0, 1].map((k) => Math.min(...outline.map((q) => q[k]))),
     [s1, t1] = [0, 1].map((k) => Math.max(...outline.map((q) => q[k])));
   if (area < 0.9 * (s1 - s0) * (t1 - t0)) return null;
+  if (works) return worksRoof({ s0, s1, t0, t1 }, { wall, compact, n: (k) => hash(cx + k * 1.7, cz - k * 2.3) });
   if (chalet) return chaletRoof({ s0, s1, t0, t1 }, { wall, color: chaletTone(hash(cz, cx + 7)), compact, h, n: (k) => hash(cx + k * 1.7, cz - k * 2.3) });
+  if (southern) return southernRoof({ s0, s1, t0, t1 }, { wall, barn: shed, color: roofTone(cx, cz, shed), compact, n: (k) => hash(cx + k * 1.7, cz - k * 2.3) });
   if (european) return steepRoof({ s0, s1, t0, t1 }, { wall, timber, barn: shed, color: roofTone(cx, cz, shed), compact, h, n: (k) => hash(cx + k * 1.7, cz - k * 2.3) });
   // The ridge runs along the longer side, whichever wall gave the axes.
   const turned = t1 - t0 > s1 - s0,

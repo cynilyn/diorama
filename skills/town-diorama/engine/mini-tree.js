@@ -2,12 +2,14 @@
 // one vertex-colored geometry for miniTreeMaterial(), which can instance it. Both tiers grow from
 // the same seed, so a tree keeps its limbs and cushions when it changes tier.
 import * as T from "three";
+import { southern } from "./theme.js";
 import { makeTree } from "./miniature.js";
 import { LEAF_UV, PLAIN_UV, sprigCards } from "./mini-leaf.js";
 
 const HEIGHT = 2.65,
   REACH = [0.95, 1.1]; // radius of a crown, within the room cleared for it
 const FIR = 1.18; // width of a fir at its foot, against that of the others
+const CYPRESS = 0.36; // width of the slender tree that stands for it in the south
 const MODEL = { height: 5.8, radius: 2.25 }; // of makeTree(), before it is baked
 const { clamp, lerp, smoothstep } = T.MathUtils;
 
@@ -188,7 +190,7 @@ function spire({ attributes: { position, color } }, woodEnd) {
       up = h < foot ? (h * low) / foot : low + ((h - foot) * (1 - low)) / (1 - foot),
       // Boughs hang in storeys, each wider than the one above it.
       storey = 0.86 + 0.14 * Math.sin(up * 30),
-      wide = lerp(FIR, 0.05, smoothstep(up, 0, 1.1)) * (i < woodEnd ? 0.8 : storey);
+      wide = southern ? CYPRESS * Math.min(1, 0.45 + up * 2.2) * (1.05 - up ** 3) : lerp(FIR, 0.05, smoothstep(up, 0, 1.1)) * (i < woodEnd ? 0.8 : storey);
     position.setXYZ(i, position.getX(i) * wide, up * HEIGHT, position.getZ(i) * wide);
     if (i >= woodEnd) color.setXYZ(i, color.getX(i) * 0.5, color.getY(i) * 0.7, color.getZ(i) * 0.74);
   }

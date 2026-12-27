@@ -4,6 +4,7 @@
 // files share. Lengths are in metres unless noted, points in map units.
 
 import { DRIVES } from "./known-places.js";
+import { european } from "./theme.js";
 
 const CELL = 0.5; // map units, one cell of the index
 const FAR = 38; // longest way from a wall or car park to its street
@@ -18,7 +19,7 @@ export const blockTones = {
   block: "#c9c1b5",
   shop: "#d5cdbf",
   house: "#ccc4b8",
-  drive: "#8e9393",
+  drive: european ? "#aa9e86" : "#8e9393", // for carts, or of asphalt
   entry: "#c9ad90",
   old: "#aeafad", // cement between old houses, too cool for the flagstones of the ground shader
   step: "#bdbebb", // before a gate in it

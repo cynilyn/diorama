@@ -97,7 +97,7 @@ export const orders = {
   },
   eubay: {
     theme: "european", text: "가파른 비탈이 바다로 떨어지는 작은 만의 어촌. 알록달록한 집이 층층이 있고 방파제 안에 고깃배가 있어. 유럽풍으로.",
-    has: { ...european, 바다: (o) => o.keys.has("sea"), 비탈: (o) => o.high >= 20, 항구: (o) => o.keys.has("quays") || o.keys.has("piers") },
+    has: { ...european, 바다: (o) => o.keys.has("sea"), 비탈: (o) => o.high >= 20, 항구: (o) => o.keys.has("quays") || o.keys.has("piers"), "남유럽 집": (o) => o.keys.has("south") },
   },
   eufair: {
     theme: "european", text: "가을 축제가 열린 유럽풍 마을. 마을 옆 풀밭에 회전목마와 천막, 긴 식탁이 있고 광장에는 장이 섰어. 500m.",

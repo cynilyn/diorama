@@ -26,7 +26,8 @@ const SOLID = -1,
   PLOT = [38, 30], // metres of the grid in which the fields themselves are looked at
   SOME = 0.42; // share of it in use
 /** Half the length and the width that each takes, and its share among those of its list. */
-export const YARD = { containers: [6.6, 2.8, 22], pallets: [3, 2.2, 28], drums: [1.7, 1.5, 14], pipes: [3.4, 1.5, 14], forklift: [2.2, 1.2, 9], lorry: [4.3, 1.6, 13] };
+export const YARD = european ? { stack: [3, 2.2, 30], logs: [2.4, 1.1, 22], bricks: [3, 1.7, 20], barrels: [1.7, 1.5, 14], wagon: [3.4, 1.2, 14] } : { containers: [6.6, 2.8, 22], pallets: [3, 2.2, 28], drums: [1.7, 1.5, 14], pipes: [3.4, 1.5, 14], forklift: [2.2, 1.2, 9], lorry: [4.3, 1.6, 13] };
+const SMALL = european ? ["barrels", YARD.barrels] : ["pallets", YARD.pallets];
 export const FARM = european ? AT_ROADS : { bales: [4.6, 1, 12], shelter: [2.1, 2.1, 14], tiller: [2.4, 1.1, 22], scarecrow: [1, 0.8, 14] };
 /** And out on the fields, where white herons look for frogs. Rolls of straw lie there in autumn only, when the trees are no longer green. */
 export const PLOTS = european ? {} : { herons: [4.5, 3.5, 60], scarecrow: [1, 0.8, 18] };
@@ -54,6 +55,8 @@ const boxes = paint(["#8d4a3c", "#3f6880", "#5d7a62", "#b0703f", "#8f9698", "#c9
   cabs = paint(["#e3e4df", "#4f7391", "#6d8f86"]),
   shirts = paint(["#a8553f", "#4f6d86", "#c49a4f"]),
   trucks = paint(["#4a6f94", "#e6e6e0", "#e6e6e0", "#5f7f74"]),
+  planks = paint(["#b08a5a", "#9c7649", "#c2a06e", "#8a6640"]),
+  clays = paint(["#a55a42", "#b4664a", "#8f4a38"]),
   mopeds = paint(["#a8483a", "#3f5f7c", "#4c6b54", "#d8d5ca"]),
   crates = paint(["#4f7fa0", "#5f8f5a", "#c9a56c", "#d9d5c8", "#b5533f"]),
   produce = paint(["#c9473a", "#e0a13a", "#86a957", "#d8d6bc", "#d8773a"]),
@@ -167,7 +170,7 @@ export function planStock(areas, roads, { unit, vertical, ground, angleOf, free,
           x = (s * u - t * v) / unit,
           z = (s * v + t * u) / unit;
         // Where there is no room for the larger ones, a few pallets still fit.
-        if (!put(name, YARD[name], x, z, u, v, within) && YARD[name][0] > YARD.pallets[0]) put("pallets", YARD.pallets, x, z, u, v, within);
+        if (!put(name, YARD[name], x, z, u, v, within) && YARD[name][0] > SMALL[1][0]) put(...SMALL, x, z, u, v, within);
       }
   }
   const fields = areas.filter(({ kind }) => kind === "farmland");
@@ -308,6 +311,34 @@ export function addStock(batch, stock, { unit, vertical, ground, compact, here }
       low = (s, t) => (ground(...at(s, t)) - base) / vertical;
     if (european && drawField(o, { batch, unit, at, flat, low, up, block, bar, wheel, own, compact })) continue;
     ({
+      /** Planks that dry in piles with laths between them. */
+      stack() {
+        for (const t of [-1.15, 1.15]) {
+          const tall = 2 + Math.floor(4 * own(t > 0 ? 1 : 2));
+          for (let y = 0; y < tall; y++) {
+            const shift = 0.2 * (own(y * 2 + (t > 0 ? 11 : 12)) - 0.5);
+            block(-2.7 + shift, 2.7 + shift, t - 0.8, t + 0.8, 0.12 + y * 0.42, 0.44 + y * 0.42, planks[Math.floor(own(y + 20 + t) * planks.length)]);
+            if (!compact) for (const s of [-2.2, 0, 2.2]) block(s - 0.08, s + 0.08, t - 0.82, t + 0.82, y * 0.42, 0.12 + y * 0.42, timber);
+          }
+        }
+      },
+      bricks() {
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+          if (own(i * 2 + j) < 0.2) continue;
+          const [s, t] = [(i - 1.5) * 1.45, (j - 0.5) * 1.6],
+            tall = 0.5 + 0.35 * Math.floor(3 * own(i + j * 4 + 20)),
+            color = clays[Math.floor(own(i + j * 4 + 40) * clays.length)];
+          block(s - 0.6, s + 0.6, t - 0.6, t + 0.6, 0, tall, color);
+        }
+      },
+      barrels() {
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+          if (own(i * 3 + j) < 0.3) continue;
+          const [s, t] = [(i - 1.5) * 0.78, (j - 1) * 0.78];
+          bar([s, t, 0], [s, t, 0.95], 0.62, planks[(i + j) % planks.length]);
+          if (!compact) for (const y of [0.2, 0.72]) bar([s, t, y], [s, t, y + 0.07], 0.67, dark);
+        }
+      },
       containers() {
         const rows = own(0) < 0.5 ? 2 : 1;
         for (let k = 0; k < rows; k++) {

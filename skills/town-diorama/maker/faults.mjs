@@ -459,10 +459,17 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
     if (Math.max(...near) - Math.min(...near) > 1) faults.push(`The railway is not level at the station ${name} ${at([x, z])}: ${(Math.max(...near) - Math.min(...near)).toFixed(1)} m.`);
   }
   if (sea) {
-    for (const [, line] of plan.quays)
-      for (const q of line) if (toLine(sea, q, true).d >= 2.6) faults.push(`A quay leaves the edge of the sea at ${at(q)}.`);
-    for (const ring of plan.aprons)
-      for (const q of ring) if (inside(sea, q) && toLine(sea, q, true).d >= 1.5) faults.push(`An apron reaches into the sea at ${at(q)}.`);
+    // A quay lies at the sea or at a canal, which is one of the streams.
+    const atWall = (q) => toLine(sea, q, true).d < 2.6 || streams.some(({ p, w }) => Math.abs(toLine(p, q).d - w / 2) < 2.6);
+    for (const [, line] of plan.quays) {
+      // Told once for each, as it is one line that went astray.
+      const off = line.filter((q) => !atWall(q));
+      if (off.length) faults.push(`A quay leaves the edge of the sea at ${at(off[0])}${off.length > 1 ? ` and at ${off.length - 1} more of its ${line.length} points, up to ${at(off.at(-1))}` : ""}. Take its points from the line of \`sea\`, or from the edge of a stream if it lies at one.`);
+    }
+    for (const ring of plan.aprons) {
+      const off = ring.filter((q) => inside(sea, q) && toLine(sea, q, true).d >= 1.5);
+      if (off.length) faults.push(`An apron reaches into the sea at ${at(off[0])}${off.length > 1 ? ` and at ${off.length - 1} more of its ${ring.length} points` : ""}.`);
+    }
   }
   return [...new Set(faults)];
 }

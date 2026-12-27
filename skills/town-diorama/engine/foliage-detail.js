@@ -2,6 +2,7 @@
 // break up the crown's outline, and bare twigs in winter. All of it is drawn procedurally
 // on one shared geometry, so a grove remains a single draw call without any texture.
 import * as T from "three";
+import { southern } from "./theme.js";
 
 /** What a vertex belongs to, in the z of the `leaf` attribute. */
 export const PART = { bark: 0, crown: 1, spray: 2, far: 3, branch: 4 };
@@ -17,7 +18,7 @@ export const habits = [
   [1, 0.8, -0.12, 0.92], // maple: a low dome
   [0.82, 1, -0.1, 0.8], // cherry: wide and spreading
   [0.58, 1, 0.08, 0.98], // zelkova: a vase
-  [0.8, 0.06, -0.45, 1.25], // fir: a spire down to the ground
+  southern ? [0.2, 0.2, -0.5, 1.6] : [0.8, 0.06, -0.45, 1.25], // a cypress in the south, or a fir: a spire down to the ground
 ].map((h) => new T.Vector4(...h));
 
 const FORK = 0.8; // height below which only the trunk stands

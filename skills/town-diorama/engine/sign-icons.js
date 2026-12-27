@@ -5,6 +5,8 @@
 // ["line", points, width] is a stroke, ["ring", x, y, r, width, from?, to?] one around a point, with angles in half turns.
 // "cut", "dent" and "score" (a line) take away what is there.
 
+import { italian } from "./european-words.js";
+
 const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const wheel = (x, y, r) => [["ring", x, y, r, 1.8], ["disc", x, y, 1.4]];
 
@@ -58,7 +60,7 @@ export const iconOf = Object.fromEntries(Object.entries({
   // Those of european-words.js.
   cup: "Café Tee", bread: "Bäckerei", cake: "Konditorei", pill: "Apotheke", flower: "Blumen", book: "Bücher", mug: "Gasthaus Wein", clock: "Uhren", glasses: "Optik", scissors: "Friseur",
   shoe: "Schuhe", shirt: "Schneiderei", fish: "Fisch", apple: "Obst", leaf: "Gemüse", wrench: "Schmiede Tischlerei Werkzeug", cone: "Eis",
-})).flatMap(([icon, list]) => list.split(" ").map((word) => [word, icon])));
+})).flatMap(([icon, list]) => list.split(" ").flatMap((word) => [[word, icon], ...(italian[word] ? [[italian[word], icon]] : [])])));
 
 /** Draws one into the square of `size` pixels at x, y, in white and black. */
 export function drawIcon(ctx, name, x, y, size) {

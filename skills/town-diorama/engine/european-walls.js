@@ -3,10 +3,14 @@
 // bars, a pale casing, and shutters or a box of flowers here and there. What is where was learnt from
 // photographs in the public domain; no house is one of those.
 
+import { southern } from "./theme.js";
+
 /** The numbers are those of FAMILY in building-types.js, which the shader knows. */
 const PLASTER = 1,
   TIMBER = 2,
   CHALET = 3,
+  WORKS = 4,
+  SOUTH = 5,
   BARN = 6;
 
 export const familyWalls = [
@@ -14,11 +18,12 @@ export const familyWalls = [
   ["#ecdcb8", "#e6c98f", "#dfae7c", "#efe6d2", "#d9b8a0", "#c9cfb4", "#e2c4b0", "#cfd3cf", "#d99b7a"],
   ["#efe8d8", "#f2ecdf", "#e9dcc0", "#ecd9ae", "#e4d8c8"],
   ["#8a5a38", "#744a2e", "#9a6a42", "#6a4630"], // the boards of chalets, whose ground floor is white
-  null, null,
+  ["#9a4f38", "#a65a40", "#8c4532", "#a8674a"], // the brick of works
+  ["#e6b35c", "#de8f63", "#e3a597", "#eebf88", "#f0dfb6", "#eed07a", "#cf745a", "#ebc7b4", "#d9a066", "#f1e8d2", "#b9cbb9"], // plaster by a warm sea
   ["#8a6a4c", "#77604a", "#94785a"],
   null,
 ];
-export const familyFor = ({ type, n, chalet }) => (chalet ? CHALET : type === 3 ? BARN : type === 1 ? 0 : n < 0.46 ? TIMBER : PLASTER);
+export const familyFor = ({ type, n, chalet, works }) => (southern && type !== 3 && type !== 1 ? SOUTH : chalet ? CHALET : works && type === 3 ? WORKS : type === 3 ? BARN : type === 1 ? 0 : n < 0.46 ? TIMBER : PLASTER);
 
 /**
  * As familyGrid of building-types.js. Walls are measured in steps of 10 cm, and the shader rounds their length by the
@@ -28,8 +33,10 @@ export const familyFor = ({ type, n, chalet }) => (chalet ? CHALET : type === 3 
 export const familyGrid = `
           float form=floor(style/1024.+.0005);
           vec3 relief=vec3(1.,0.,0.);
-          bool masonry=form>.5&&form<2.5;
+          bool south=${southern}&&form>4.5&&form<5.5,masonry=form>.5&&form<2.5||south;
           if(form>5.5){size=vec2(5.003,7.003);low=vec2(.3,.6);high=vec2(.7,.78);}
+          else if(south){size=vec2(2.403,3.103);low=vec2(.32,.27);high=vec2(.68,.8);glass=vec3(.05,.08,.1);}
+          else if(form>3.5&&form<4.5){size=vec2(3.603,4.303);low=vec2(.24,.26);high=vec2(.76,.84);glass=vec3(.05,.08,.1);}
           else if(form>2.5){size=vec2(2.903,2.903);low=vec2(.31,.34);high=vec2(.69,.78);glass=vec3(.05,.08,.1);}
           else if(form>1.5){
             size=vec2(look<1.5?2.203:2.603,2.803);low=vec2(look<1.5?.27:.3,.34);high=vec2(look<1.5?.73:.7,.82);glass=vec3(.05,.08,.1);
@@ -46,7 +53,7 @@ export const familyDetail = `
             float across=facadeStrip(a.x,b.x,m.x,w.x),up=facadeStrip(a.y,b.y,m.y,w.y);
             float own=fract(seed*17.3),kindOf=fract(seed*41.7);
             // The frame of a timbered house begins above a ground floor of plaster, or right on its base.
-            bool framed=form>1.5&&(shop>.5||id.y>.5||own>.6);
+            bool framed=form>1.5&&!south&&(shop>.5||id.y>.5||own>.6);
             if(framed){
               vec3 beam=own<.45?vec3(.045,.028,.02):own<.75?vec3(.12,.04,.028):vec3(.1,.062,.035);
               float t=.1,wood=0.;
@@ -87,11 +94,19 @@ export const familyDetail = `
             paint=mix(paint,vec3(.8,.78,.72),bars*above*.9);
             // Shutters stand open on both sides.
             float leaf=min(.46,a.x-.2);
-            if(fract(seed*7.3)<.5&&leaf>.2){
+            if((south||fract(seed*7.3)<.5)&&leaf>.2){
               vec3 coat=kindOf<.3?vec3(.045,.13,.075):kindOf<.55?vec3(.2,.045,.03):kindOf<.8?vec3(.075,.13,.18):vec3(.14,.085,.045);
+              if(south)coat=kindOf<.7?vec3(.045,.15,.085):kindOf<.85?vec3(.16,.09,.05):vec3(.1,.2,.22);
               float open=(facadeStrip(a.x-.04-leaf,a.x-.04,m.x,w.x)+facadeStrip(b.x+.04,b.x+.04+leaf,m.x,w.x))*up*above;
               coat*=1.-.35*facadeStrip(0.,.05,fract(m.y/.14)*.14,w.y)*(1.-smoothstep(.04,.12,w.y));
               paint=mix(paint,coat,open*.95);
+              // By a warm sea some are closed against the sun, and washing hangs below others.
+              if(south&&fract(roll*5.3+seed)<.24){float shut=across*up*above;paint=mix(paint,coat*(1.-.5*facadeStrip(-.03,.03,m.x-mix(a.x,b.x,.5),w.x)),shut);pane*=1.-shut;}
+              else if(south&&id.y>.5&&fract(roll*9.1+seed*5.)<.13){
+                float at=floor((m.x-a.x)/.32),dye=fract(sin(at*12.9898+roll*78.233)*43758.5453);
+                float cloth=facadeStrip(a.x-.2,b.x+.2,m.x,w.x)*facadeStrip(a.y-.3-.35*fract(dye*7.),a.y-.12,m.y,w.y)*facadeStrip(.03,.29,m.x-a.x-at*.32,w.x)*above;
+                paint=mix(paint,dye<.5?vec3(.85,.84,.8):dye<.7?vec3(.2,.32,.5):dye<.85?vec3(.6,.14,.1):vec3(.8,.6,.2),cloth*.95);
+              }
             }
             // Flowers in a box on some of the sills.
             if(fract(roll*13.1+seed*3.)<.34&&(id.y>.5||shop>.5)){
@@ -132,6 +147,29 @@ export const familyDetail = `
             paint=mix(paint,coat*(1.-.3*facadeStrip(0.,.05,fract(m.y/.16)*.16,w.y)*(1.-smoothstep(.04,.14,w.y))),open*.95);
             paint=mix(paint,vec3(.33,.31,.28)*(.8+.4*fract(sin(dot(floor(vec2(bayMetres.x/.55+.5*step(.5,fract(y/.6)),y/.3)),vec2(39.3468,11.135)))*24634.63)),(1.-smoothstep(-.5,.5,(y-.7)/w.y))*.9);
             paint*=1.-.42*facadeStrip(tall-1.1,tall+9.,bayMetres.y,w.y);
+          }else if(form>3.5&&form<4.5){
+            // Works: piers of brick between tall windows with a flat arch and iron bars, a base of stone and a cornice in steps.
+            vec2 m=f*cell,a=low*cell,b=high*cell,w=bayWidth;
+            float above=step(lowest,bayMetres.y)*sharp,y=bayMetres.y-rise,across=facadeStrip(a.x,b.x,m.x,w.x),up=facadeStrip(a.y,b.y,m.y,w.y);
+            float middle=mix(a.x,b.x,.5),half0=(b.x-a.x)*.5,off=clamp(abs(m.x-middle)/half0,0.,1.);
+            float arch=b.y-.42*off*off,below=1.-smoothstep(-.5,.5,(m.y-arch)/max(w.y,.02));
+            // Courses of brick, some of them burnt darker.
+            float row=floor(y/.1),brick=fract(sin(dot(vec2(floor(bayMetres.x/.26+.5*mod(row,2.)),row),vec2(12.9898,78.233)))*43758.5453);
+            paint*=1.+.26*(brick-.5)*(1.-smoothstep(.05,.14,max(w.x*.4,w.y)));
+            paint*=1.-.16*facadeStrip(0.,.02,fract(y/.1)*.1,w.y)*(1.-smoothstep(.03,.07,w.y));
+            float pier=max(facadeStrip(-1.,.34,m.x,w.x),facadeStrip(cell.x-.34,cell.x+1.,m.x,w.x));
+            paint*=mix(.86,1.08,pier);
+            float bow=facadeStrip(a.x-.14,b.x+.14,m.x,w.x)*(1.-smoothstep(-.5,.5,(m.y-arch-.3)/max(w.y,.02)))*smoothstep(-.5,.5,(m.y-arch)/max(w.y,.02))*above;
+            paint=mix(paint,vec3(.5,.42,.3),bow*.85);
+            paint=mix(paint,vec3(.5,.45,.36),facadeStrip(a.x-.14,b.x+.14,m.x,w.x)*facadeStrip(a.y-.22,a.y,m.y,w.y)*above*.85);
+            float slat=fract((m.x-a.x)/(b.x-a.x)*4.)*(b.x-a.x)*.25,rung=fract((m.y-a.y)/.62)*.62;
+            float bars=max(facadeStrip(0.,.06,slat,w.x),facadeStrip(0.,.06,rung,w.y))*across*up;
+            pane*=below;
+            pane*=1.-.8*bars*above;
+            paint=mix(paint,vec3(.05,.06,.06),bars*below*above*.9);
+            paint=mix(paint,vec3(.33,.3,.26),(1.-smoothstep(-.5,.5,(y-.8)/w.y))*.9);
+            paint=mix(paint,vec3(.52,.44,.32),facadeStrip(tall-.4,tall+9.,bayMetres.y,w.y)*.85);
+            paint*=mix(vec3(.78,.78,.8),vec3(1.),smoothstep(0.,2.6,y));
           }else if(form>5.5){
             // Barns: upright boards, and a wide gate in every other bay.
             float board=fract(bayMetres.x/.28);

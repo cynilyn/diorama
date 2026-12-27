@@ -4,3 +4,5 @@ import config from "#town/config.json";
 export const european = config.theme === "european";
 /** Whether it lies in the high mountains: then the houses on its meadows are chalets, and its cattle graze there. */
 export const alpine = european && config.alpine === true;
+/** Whether it lies in the south, on a warm coast: walls of coloured plaster, low roofs, cypresses and Italian signs. */
+export const southern = european && config.south === true;

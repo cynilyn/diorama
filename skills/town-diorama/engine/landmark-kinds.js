@@ -1,11 +1,11 @@
 // The landmarks that a plan names in `landmarks`, for the maker, which finds their place, and for
 // european-landmarks.js, which draws them. `wide` and `deep` are metres along x and z as a model is drawn, `looks`
 // is where its front looks then: 0 south, 90 east, 180 north, 270 west. `off` is the middle of that rectangle, seen
-// from the point around which it is drawn. What is `round` needs level ground so many metres around its middle alone.
+// from the point around which it is drawn. `south` is the look in a town of the south. What is `round` needs level ground so many metres around its middle alone.
 export const LANDMARKS = {
   square: { name: "광장", wide: 53, deep: 41, looks: 0 },
-  townhall: { name: "시청", wide: 20, deep: 16, looks: 0, look: ["red", "green", "brown"] },
-  church: { name: "교회", wide: 53, deep: 24, looks: 270, off: [-2, 0], look: ["spire", "onion", "stone"] },
+  townhall: { name: "시청", wide: 20, deep: 16, looks: 0, look: ["red", "green", "brown", "plaster"], south: "plaster" },
+  church: { name: "교회", wide: 53, deep: 24, looks: 270, off: [-2, 0], look: ["spire", "onion", "stone"], south: "stone" },
   chapel: { name: "예배당", wide: 13, deep: 17, looks: 0 },
   castle: { name: "성", wide: 48, deep: 44, looks: 0 },
   ruin: { name: "망루", wide: 36, deep: 30, looks: 0, round: 16.5 },

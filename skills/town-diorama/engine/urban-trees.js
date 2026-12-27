@@ -12,7 +12,7 @@ import {
   setFoliageSeason,
 } from "./foliage-detail.js";
 import { isMobile } from "./quality.js";
-import { alpine } from "./theme.js";
+import { alpine, southern } from "./theme.js";
 
 export const leaves = [
   "#5c8338",
@@ -196,7 +196,7 @@ const species = {
   },
 };
 
-const FIRS = alpine ? 0.56 : 0.93; // the higher, the fewer: a tenth or so of the trees that line no road
+const FIRS = alpine ? 0.56 : southern ? 0.8 : 0.93; // the higher, the fewer: a tenth or so of the trees that line no road
 const WILD = 0.09; // of the leafy trees of a wood are cherries, in some places twice as many
 const lattice = (i, j) => part(Math.sin(i * 127.1 + j * 311.7) * 43758.5453);
 /** Smooth noise from 0 to 1 that turns over about once a unit. */

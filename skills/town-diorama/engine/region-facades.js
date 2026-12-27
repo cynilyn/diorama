@@ -132,7 +132,7 @@ function mayPitch({ type, h, shop, stilts }, cx, cz) {
 export function farTones(b) {
   const [cx, cz] = [0, 1].map((k) => b.p.reduce((sum, q) => sum + q[k] / b.p.length, 0)),
     own = b.tones ?? paletteOf(b.type, b.style, cx, cz);
-  return b.p.length === 4 && mayPitch(b, cx, cz) ? { ...own, roof: roofTone(cx, cz, b.type === 3) } : own;
+  return b.p.length === 4 && mayPitch(b, cx, cz) ? { ...own, roof: roofTone(cx, cz, b.type === 3, european && familyOf(b.style) === FAMILY.glazed) } : own;
 }
 /** Length, width and height of the plant room relative to the plain one. */
 export const plantShape = (type, style) =>
@@ -609,6 +609,8 @@ export function createFacades({ ground, unit, vertical, land }) {
     const served = createStreetReach(roads, unit, SHOP_REACH);
     const alps = areas.filter(({ kind }) => alpine && kind === "grass"),
       onAlp = alps.length ? (x, z) => alps.some(({ rings, box: [x0, x1, z0, z1] }) => x > x0 && x < x1 && z > z0 && z < z1 && inside(rings, [x, z])) : null;
+    const grounds = european ? areas.filter(({ kind }) => kind === "industrial") : [],
+      onWorks = (x, z) => grounds.some(({ rings, box: [x0, x1, z0, z1] }) => x > x0 && x < x1 && z > z0 && z < z1 && inside(rings, [x, z]));
     const civic = new Set(["school", "hospital", "military", "cemetery", "industrial"]);
     const CELL = 4,
       cells = new Map();
@@ -662,6 +664,7 @@ export function createFacades({ ground, unit, vertical, land }) {
       const family = familyFor({
         type: b.type, h: b.h, area: footprint(b.p, unit), shop: b.shop, campus,
         chalet: onAlp && b.type === 0 && onAlp(x, z),
+        works: b.type === 3 && onWorks(x, z),
         n: noise(x + 3.7, z - 1.9),
       });
       // Their lowest storey is no longer the one of granite.
@@ -902,7 +905,7 @@ export function createFacades({ ground, unit, vertical, land }) {
         pitched = (european ? !b.known : !done) && mayPitch(b, cx, cz);
       return {
         top, wall, plant, cap, shape: plantShape(b.type, b.style), rim: rim && !european, gear: !european, pitched, shafts: done && home,
-        timber: european && family === FAMILY.brick, chalet: alpine && family === FAMILY.villa,
+        timber: european && family === FAMILY.brick, chalet: alpine && family === FAMILY.villa, works: european && b.type === 3 && !b.known && family === FAMILY.glazed,
         // The parapets of dressHome() and dressShop() reach half a metre in.
         roof, edge: 0.5, grid: b.clad === undefined ? roofGrid(sides, b.type, unit, b.h) : null,
       };

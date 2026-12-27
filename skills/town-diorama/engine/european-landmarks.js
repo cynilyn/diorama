@@ -3,6 +3,7 @@
 // names them in `landmarks`, see landmark-kinds.js. Each is drawn in metres around its place, +x east, +z south, and
 // turned as a whole.
 import { LANDMARKS, onMap, outlineOf } from "./landmark-kinds.js";
+import { southern } from "./theme.js";
 
 const STONE = 0xc4b79f,
   PALE = 0xded3bd,
@@ -305,10 +306,64 @@ function timbered(b, z, half, y0, y1, step, tone) {
   for (const y of [y0, (y0 + y1) / 2 - 0.5, y1]) b.box(0, y, z, 2 * half + 0.24, 0.24, 0.13, tone, 0, true);
 }
 
+/** The town hall of the south: ochre plaster over an arcade of white stone, a balcony for speeches, and a slender tower with bells. */
+function southHall(b) {
+  const [OCHRE, TILE, SHUTTER] = [0xdf9f5c, 0xc27449, 0x3f6650];
+  b.box(0, 0.1, 0.4, 19, 0.4, 15.4, PALE);
+  b.box(0, 2.6, -2, 17.6, 5.2, 9.6, PALE);
+  for (let i = 0; i < 6; i++) {
+    const s = -8.2 + i * 3.28;
+    b.box(s, 2.7, 5.6, 0.9, 5, 0.9, WHITE);
+    if (i > 4) continue;
+    b.beam(s + 1.64, 4.75, 5.6, 2.6, 0.9, 0.9, WHITE);
+    for (const way of [-1, 1]) b.beam(s + 1.64 + way * 1, 4.1, 5.6, 0.45, 0.5, 0.86, WHITE);
+    b.box(s + 1.64, 2, 2.9, 1.5, 3, 0.14, i === 2 ? WOOD : DARK, 0, true, i !== 2);
+  }
+  b.beam(0, 8, 0.2, 18, 5.6, 12.2, OCHRE);
+  for (const [y, high] of [[5.3, 0.34], [8.1, 0.2], [10.75, 0.4]]) b.beam(0, y, 0.2, 18.4, high, 12.6, WHITE);
+  for (const s of [-8.8, 8.8]) for (const z of [-5.8, 6.2]) b.box(s, 8, z, 0.6, 5.2, 0.6, WHITE, 0, true);
+  const pane = (x, y, z, yaw, lit) => {
+    const [ox, oz] = [Math.sin(yaw), Math.cos(yaw)];
+    b.box(x, y, z, 1.4, 1.8, 0.1, WHITE, yaw, true);
+    b.box(x + ox * 0.06, y, z + oz * 0.06, 1, 1.6, 0.1, DARK, yaw, true, lit);
+    for (const way of [-0.92, 0.92]) b.box(x + oz * way + ox * 0.06, y, z - ox * way + oz * 0.06, 0.6, 1.7, 0.1, SHUTTER, yaw, true);
+  };
+  for (let i = 0; i < 5; i++) for (const y of [6.8, 9.4]) {
+    pane(-7.2 + i * 3.6, y, 6.36, 0, i % 2 === 0);
+    pane(-7.2 + i * 3.6, y, -5.96, Math.PI, i % 2 > 0);
+  }
+  for (const side of [-1, 1]) for (const t of [-3.8, 0.2, 4.2]) for (const y of [6.8, 9.4]) pane(side * 9.06, y, t, (side * Math.PI) / 2, t > 0);
+  for (const side of [-1, 1]) for (const t of [-5, -2, 1]) {
+    b.box(side * 8.84, 2.1, t, 0.1, 2.9, 1.5, WHITE, 0, true);
+    b.box(side * 8.9, 2, t, 0.1, 2.6, 1.1, t === -2 ? WOOD : DARK, 0, true, t === 1);
+  }
+  b.box(0, 5.7, 7, 5.4, 0.22, 1.4, WHITE);
+  b.box(0, 6.45, 7.62, 5.4, 0.1, 0.08, IRON, 0, true);
+  for (let s = -2.6; s <= 2.61; s += 0.4) b.box(s, 6.1, 7.62, 0.06, 0.7, 0.06, IRON, 0, true);
+  for (const side of [-1, 1]) b.box(side * 2.66, 6.45, 7, 0.08, 0.1, 1.3, IRON, 0, true);
+  b.roof(0, 12.1, 0.2, 19.6, 2.3, 13.8, TILE, { top: [8, 0], tiled: true });
+  // The tower rises behind the middle of the front.
+  b.box(0, 13, 1.6, 3.6, 7, 3.6, OCHRE);
+  for (const y of [13.4, 16.5]) b.beam(0, y, 1.6, 4, 0.3, 4, WHITE);
+  for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const [ox, oz] = [Math.sin(yaw), Math.cos(yaw)];
+    b.box(ox * 1.84, 15, 1.6 + oz * 1.84, 2.1, 2.1 / 1.65, 0.1, WHITE, yaw, true);
+    b.box(ox * 1.9, 15, 1.6 + oz * 1.9, 1.7, 1.7 / 1.65, 0.1, 0x26364a, yaw, true);
+    b.box(ox * 1.97, 15.2, 1.6 + oz * 1.97, 0.12, 0.45, 0.05, GOLD, yaw, true, true);
+    for (const [s, t] of [[1.35, 1.35]]) b.box(ox * s + oz * t, 17.7, 1.6 + oz * s - ox * t, 0.6, 2.2, 0.6, OCHRE, 0);
+  }
+  b.box(0, 17.4, 1.6, 0.9, 0.9, 0.9, GOLD, 0, true);
+  b.beam(0, 18.95, 1.6, 3.8, 0.35, 3.8, WHITE);
+  b.roof(0, 19.9, 1.6, 4.2, 1.6, 4.2, TILE, { top: [0, 0], tiled: true });
+  b.cylinder(0, 21.3, 1.6, 0.05, 0.05, 1.4, IRON, 6, true);
+  for (const [dx, dz, turn] of [[-3, 6.9, 1], [4.6, 4.2, 5]]) b.person(dx, 0.3, dz, turn);
+}
+
 /** The beams of its front by its look. */
 const BEAMS = { red: OXBLOOD, green: 0x3c5142, brown: 0x5b4230 };
 const townHall = {
   draw(b, { look }) {
+    if (look === "plaster") return southHall(b);
     const FRAME = BEAMS[look] ?? OXBLOOD;
     // An arcade of stone, open to the square, and two floors of timber over it.
     b.box(0, 0.1, 0.4, 19, 0.4, 15.4, STONE);
@@ -662,7 +717,8 @@ const farmstead = {
   clearance: 0.0008,
   lamps: () => [[-3.4, 5.5]],
   draw(b) {
-    const BOARDS = 0x8a6a4c,
+    const POST = southern ? PLASTER : TIMBER, // no frame shows in the walls of the south
+      BOARDS = 0x8a6a4c,
       EARTH = 0xb39f7c,
       THATCH = 0x9c5a38;
     b.box(2.6, -0.02, 4.4, 19, 0.12, 19.6, EARTH);
@@ -673,15 +729,15 @@ const farmstead = {
     b.beam(hx, 4.5, hz, 9.1, 2.4, 15.2, PLASTER);
     gabled(b, hx, 8.5, hz, 10.4, 5.8, 16.2, CLAY, PLASTER, { along: "z" });
     for (const side of [-1, 1]) {
-      for (const [y, wide] of [[3.4, 9.1], [5.6, 9.1], [7.7, 5.2]]) b.box(hx, y, hz + side * (y > 6 ? 8.14 : 7.66), wide, 0.22, 0.12, TIMBER, 0, true);
-      for (const s of [-4.4, -2.2, 0, 2.2, 4.4]) b.box(hx + s, 4.5, hz + side * 7.66, 0.22, 2.2, 0.12, TIMBER, 0, true);
-      for (const s of [-1.2, 1.2]) b.box(hx + s, 6.7, hz + side * 8.14, 0.2, 1.9, 0.12, TIMBER, 0, true);
+      for (const [y, wide] of [[3.4, 9.1], [5.6, 9.1], [7.7, 5.2]]) b.box(hx, y, hz + side * (y > 6 ? 8.14 : 7.66), wide, 0.22, 0.12, POST, 0, true);
+      for (const s of [-4.4, -2.2, 0, 2.2, 4.4]) b.box(hx + s, 4.5, hz + side * 7.66, 0.22, 2.2, 0.12, POST, 0, true);
+      for (const s of [-1.2, 1.2]) b.box(hx + s, 6.7, hz + side * 8.14, 0.2, 1.9, 0.12, POST, 0, true);
       b.box(hx, 6.6, hz + side * 8.16, 0.9, 1.1, 0.12, DARK, 0, true, side > 0);
     }
     for (const s of [-2.6, 1.6]) b.box(hx + s, 2, hz - 7.56, 1, 1.2, 0.12, DARK, 0, true, s > 0);
     for (const side of [-1, 1]) {
-      for (let t = -7.4; t <= 7.5; t += 2.1) b.box(hx + side * 4.58, 4.5, hz + t, 0.12, 2.3, 0.22, TIMBER, 0, true);
-      for (const y of [3.4, 5.6]) b.box(hx + side * 4.58, y, hz, 0.12, 0.22, 15.2, TIMBER, 0, true);
+      for (let t = -7.4; t <= 7.5; t += 2.1) b.box(hx + side * 4.58, 4.5, hz + t, 0.12, 2.3, 0.22, POST, 0, true);
+      for (const y of [3.4, 5.6]) b.box(hx + side * 4.58, y, hz, 0.12, 0.22, 15.2, POST, 0, true);
       for (const t of [-5.3, -1.1, 3.1]) for (const y of [2, 4.5]) if (!(side > 0 && t === -1.1 && y === 2)) b.box(hx + side * 4.6, y, hz + t, 0.14, 1.2, 1, DARK, 0, true, y > 3);
     }
     for (const s of [-2.6, 2.6]) b.box(hx + s, 1.9, hz + 7.56, 1.1, 1.3, 0.12, DARK, 0, true, s > 0);

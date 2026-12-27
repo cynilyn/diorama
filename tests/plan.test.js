@@ -13,6 +13,7 @@ import { complete, filesOf, levelOf, heightOf, KINDS, layOut, ZONES } from "#mak
 import { KINDS as places } from "#engine/known-places.js";
 import { tagOf } from "#engine/court-rows.js";
 import { decodeRoads } from "#engine/road-flow.js";
+import { streamOf } from "#maker/water.mjs";
 import { example, names, plain } from "./examples.mjs";
 
 const plans = await Promise.all(names.map(async (name) => (await import(pathToFileURL(`${example(name)}plan.mjs`).href)).plan));
@@ -321,6 +322,20 @@ test("faults name what is wrong and where", () => {
   told({ sea, shore }, /street \(minor\) runs into the sea at \[0, 6\d\]/);
   told({ ...coast, sites: [{ keep: rectangle(60, 100, 40, 40), buildings: [house(60, 100)] }] }, /stands in the sea/);
   told({ ...coast, quays: [[17, [[-40, 60], [40, 60], [40, 40]]]] }, /quay leaves the edge of the sea at \[40, 40\]/);
+  const canal = { ...coast, streams: [{ kind: "river", w: 14, deep: 2.2, p: [[-60, -150], [-60, 60]] }] };
+  assert.ok(!faults(plain({ ...canal, quays: [[12, [[-67, -60], [-67, 0]]], [12, [[-52, -60], [-52, 0]]]] })).some((text) => /quay/.test(text)), "a quay at a canal of a town by the sea");
+  const bent = { ...coast, streams: [{ kind: "river", p: [[-110, -150], [-50, -60], [-110, 60]] }] };
+  const [river] = bent.streams.map(streamOf),
+    bank = Array.from({ length: 9 }, (_, i) => {
+      const s = 60 + i * 8,
+        [a, b] = [along(river.p, s), along(river.p, s + 1)];
+      return [a[0] - (b[1] - a[1]) * (river.w / 2), a[1] + (b[0] - a[0]) * (river.w / 2)];
+    });
+  assert.ok(!faults(plain({ ...bent, quays: [[12, bank]] })).some((text) => /quay leaves/.test(text)), "of a river that bends and tells no width");
+  told({ ...canal, quays: [[12, [[-67, -60], [-80, 0]]]] }, /quay leaves the edge of the sea at \[-80, 0\]/);
+  const astray = faults(plain({ ...coast, quays: [[17, [[-40, 60], [40, 60], [40, 40], [30, 30], [20, 20]]]] })).filter((text) => /quay leaves/.test(text));
+  assert.equal(astray.length, 1, "told once for one line");
+  assert.match(astray[0], /at \[40, 40\] and at 2 more of its 5 points, up to \[20, 20\]/);
   told({ ...coast, aprons: [[[-40, 50], [40, 50], [40, 70], [-40, 70]]] }, /apron reaches into the sea at \[40, 70\]/);
   told({ sites: [{ keep: rectangle(130, 60, 60, 40), buildings: [house(148, 60)] }] }, /reaches beyond the town/);
   told({ rail: [[-150, 80], [150, 80]], sites: [{ keep: rectangle(60, 80, 40, 40), buildings: [house(60, 80)] }] }, /stands on the railway/);

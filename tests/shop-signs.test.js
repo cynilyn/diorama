@@ -190,7 +190,7 @@ test("the same signs come back, and phones get fewer", () => {
 
 test("a sign has its picture, and what stands on a board stays on it", () => {
   const all = new Set([...Object.values(street).flat(), ...upstairs, ...upright, ...specialty]);
-  for (const [word, icon] of Object.entries(iconOf)) assert(all.has(word) || western.words.includes(word), word), assert(icons[icon], icon);
+  for (const [word, icon] of Object.entries(iconOf)) assert(all.has(word) || western.words.includes(word) || Object.entries(western.italian).some(([german, italian]) => italian === word && western.words.includes(german)), word), assert(icons[icon], icon);
   assert([...all].filter((word) => iconOf[word]).length > all.size * 0.85, "nearly every trade has one");
   for (const [name, list] of Object.entries(icons)) for (const [kind, ...o] of list) {
     assert(["fill", "cut", "disc", "dent", "line", "score", "ring"].includes(kind), name);

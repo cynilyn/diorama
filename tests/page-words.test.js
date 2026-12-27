@@ -63,6 +63,7 @@ test("the plan may tell better names", () => {
   assert.deepEqual(named("솔여울", "solyeoul", ["오일장", "솔여울역"], { 솔여울: "Pine Rapids", 오일장: "Market day" }), { title: "Pine Rapids", places: ["Market day", "Pine Rapids Station"] });
   for (const english of ["Fellenbruck", ["a"], { 광장: "" }, { 광장: 3 }, { 광장: "광장" }, null]) assert.throws(() => complete(plain({ english })), /`english` gives names/);
   assert.throws(() => complete(plain({ english: { 장터: "Market" } })), /has "장터", but neither/);
+  complete(plain({ rail: [[-150, 80], [150, 80]], stations: [{ name: "치겔아우역", x: 0, z: 80 }], english: { 치겔아우역: "Ziegelau Station" } }));
   assert.equal(named("가", "a", [], { 가: " Pine " }).title, "Pine");
   const { config, region } = filesOf(complete(plain({ sites3d: [["시장", 0, 40, 1], ["빈터", 40, 0, 1]], english: { 시장: "Fish market" } })));
   assert.deepEqual(config.english, { title: "Plain", places: ["Fish market", "Plain"] });

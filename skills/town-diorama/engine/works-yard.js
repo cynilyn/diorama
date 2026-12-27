@@ -12,6 +12,7 @@ import { createKeepOff } from "./car-park-rules.js";
 import { fieldAngle } from "./land-detail.js";
 import { createParkedNearby } from "./mapped-parks.js";
 import { softOutlines } from "./soft-outline.js";
+import { european } from "./theme.js";
 
 export const worksKinds = new Set(["industrial", "school", "hospital"]);
 /**
@@ -30,6 +31,7 @@ export const worksTones = {
   lawn: "#568440",
   meadow: "#879d5d", // as the open country of region.js
 };
+const EARTH = { cinders: "#7d776c", worn: "#d9cba6" }; // of the works of an old European town
 /** One field of the site's grid, which holds a car park of two double rows or none. */
 export const FIELD = [64, 48];
 const SLAB = 16, // a slab of concrete with one tone, a quarter of a field
@@ -46,7 +48,7 @@ const SLAB = 16, // a slab of concrete with one tone, a quarter of a field
   LONGEST = 45, // from a road, or from the car park before it
   SERVES = 150; // on foot to a building, as nobody parks on an empty site
 /** Share of the groups of fields with car parks, and of the fields in such a group. */
-const GROUPS = 0.55,
+const GROUPS = european ? 0 : 0.55, // hands of old came on foot
   FULL = 0.8;
 /**
  * Metres around the buildings that are paved, by the kind of the site. Lorries need all of a yard,
@@ -380,7 +382,7 @@ export function paintWorks(ctx, sites, { rect: [x, z, w, d], unit, detailed, bar
       ctx.fillStyle = bare;
       ctx.fillRect(seen[0], seen[2], seen[1] - seen[0], seen[3] - seen[2]);
     }
-    for (const [i, j] of bare ? [] : fieldsIn(seen, grid.to, [slab, slab])) {
+    for (const [i, j] of bare || (european && kind === "industrial") ? [] : fieldsIn(seen, grid.to, [slab, slab])) {
       // Slabs go on below the round corners of the grass.
       if (open(i, j) && open(i - 1, j) && open(i + 1, j) && open(i, j - 1) && open(i, j + 1)) continue;
       const [u, v] = [i * slab, j * slab],
@@ -394,6 +396,19 @@ export function paintWorks(ctx, sites, { rect: [x, z, w, d], unit, detailed, bar
       ctx.fill();
       if (detailed) joints.push([corners[3], corners[0], corners[1]]);
     }
+    if (european && kind === "industrial" && !bare)
+      for (const [i, j] of fieldsIn(seen, grid.to, [slab, slab])) {
+        // Earth is no slab, but worn by wheels here and strewn with cinders there.
+        const [a, b] = [hash(i, j, 11), hash(i, j, 13)],
+          [u, v] = grid.from([(i + a) * slab, (j + b) * slab]);
+        ctx.fillStyle = a < 0.5 ? EARTH.cinders : EARTH.worn;
+        ctx.globalAlpha = 0.09;
+        for (const size of [1, 0.75, 0.5]) {
+          ctx.beginPath();
+          ctx.ellipse(u, v, ((5 + 6 * b) * size) / unit, ((3 + 4 * a) * size) / unit, grid.angle + 3 * b, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+      }
     ctx.globalAlpha = 1;
     if (joints.length) stroke(worksTones.joint, 0.7, joints, 0.4);
     // Nobody plants the empty land of a works, so planting does not get to see it.

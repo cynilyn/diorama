@@ -121,15 +121,20 @@ function aroundIsland({ size, island, sea = [], shore = [] }) {
 export function complete(plan) {
   if (completed.has(plan)) return plan;
   for (const key of ["id", "title", "size", "seed", "height", "zoneAt", "streets"]) if (plan[key] === undefined) throw new Error(`The plan has no \`${key}\`.`);
-  const known = new Set(["id", "title", "size", "seed", "height", "zoneAt", "streets", "metro", "cityStyle", "theme", "grid", "bends", "english", ...Object.keys(optional)]);
+  const known = new Set(["id", "title", "size", "seed", "height", "zoneAt", "streets", "metro", "cityStyle", "theme", "grid", "south", "bends", "english", ...Object.keys(optional)]);
   for (const key of Object.keys(plan)) if (!known.has(key)) throw new Error(`The plan has \`${key}\`, which means nothing. See docs/plan.md.`);
   if (plan.theme !== undefined && !KINDS.theme.includes(plan.theme)) throw new Error(`The \`theme\` of a town is ${KINDS.theme.map((name) => `"${name}"`).join(" or ")}, not ${short(plan.theme)}.`);
   if (plan.english !== undefined && !(plan.english?.constructor === Object && Object.values(plan.english).every((name) => typeof name === "string" && name.trim() && !/[가-힣]/.test(name))))
     throw new Error(`\`english\` gives names of the plan in English, as { "광장": "Market square" }, not ${short(plan.english)}.`);
   for (const name of Object.keys(plan.english ?? {}))
-    if (![plan.title, ...(plan.sites3d ?? []).map(([place]) => place), ...(plan.landmarks ?? []).map((o) => o.name ?? LANDMARKS[o.kind]?.name)].some((place) => String(place).includes(name)))
-      throw new Error(`\`english\` has "${name}", but neither the \`title\` nor a place of \`sites3d\` or \`landmarks\` is called so.`);
+    if (![plan.title, ...(plan.sites3d ?? []).map(([place]) => place), ...[...(plan.stations ?? []), ...(plan.subways ?? [])].map(({ name }) => name?.trim?.() || "역"), ...(plan.landmarks ?? []).map((o) => o.name ?? LANDMARKS[o.kind]?.name)].some((place) => String(place).includes(name)))
+      throw new Error(`\`english\` has "${name}", but neither the \`title\` nor a place of \`sites3d\`, \`stations\` or \`landmarks\` is called so.`);
   if (plan.grid !== undefined && typeof plan.grid !== "boolean") throw new Error(`\`grid\` is true or left out, not ${short(plan.grid)}.`);
+  if (plan.south !== undefined && (typeof plan.south !== "boolean" || (plan.south && plan.theme !== "european"))) throw new Error(`\`south\` is true for a town of the European south, which has \`theme: "european"\` as well, or left out, not ${short(plan.south)}.`);
+  if (plan.south) {
+    const half = plan.size / 2;
+    for (let x = 6 - half; x < half; x += 12) for (let z = 6 - half; z < half; z += 12) if (plan.zoneAt([x, z]) === "chalet") throw new Error(`zoneAt() tells "chalet" at [${Math.round(x)}, ${Math.round(z)}], but a town of the \`south\` has none. Take "cottage" there, or leave out \`south\`.`);
+  }
   if (!(plan.size >= 300 && plan.size <= 1500)) throw new Error("The `size` of a town is 300 to 1500 metres.");
   if (plan.cityStyle !== undefined && plan.cityStyle !== "hong-kong") throw new Error("Unknown cityStyle. See docs/plan.md.");
   if (plan.cityStyle && plan.theme) throw new Error("A town has a `cityStyle` or a `theme`, not both. See docs/plan.md.");
@@ -783,7 +788,7 @@ export function filesOf(given, town = layOut(given)) {
   };
   return {
     config: {
-      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(town.buildings.some(({ zone }) => zone === "chalet") && { alpine: true }),
+      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(town.buildings.some(({ zone }) => zone === "chalet") && { alpine: true }), ...(plan.south && { south: true }),
       ...(plan.landmarks.length && { landmarks: plan.landmarks.map(forEngine) }),
     },
     region,
