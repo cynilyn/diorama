@@ -1,5 +1,7 @@
 import * as T from "three";
 import config from "#town/config.json";
+import { european } from "./theme.js";
+import { quayLamps } from "./european-quays.js";
 import { levelLots, shopLots, stationPlaces, subways } from "#town/places.js";
 import data from "#town/region.json";
 import grounds from "#town/grounds.json";
@@ -48,7 +50,7 @@ import { disposeNear, makeRoom, nearLimit } from "./near-cache.js";
 import { addNeighborhood } from "./neighborhood.js";
 import { mendAreas } from "./area-cuts.js";
 import { paintPitches } from "./pitch-paint.js";
-import { deckLamps, paintNightStreets, trafficLights } from "./night-streets.js";
+import { deckLamps, LAMP_STEP, paintNightStreets, trafficLights } from "./night-streets.js";
 import { reserved } from "./street-lamps.js";
 import { isMobile } from "./quality.js";
 import {
@@ -70,7 +72,7 @@ import { paintParcels } from "./parcels.js";
 import { plausibleFloors, withFloors } from "./wall-floors.js";
 import { createRegionalModels, regionalSites, siteLamps } from "./regional-models.js";
 import { together } from "./model-life.js";
-import { crossingsOf, indexOf, streetSteps } from "./regional-streets.js";
+import { crossingsOf, indexOf, lampsOf, streetSteps } from "./regional-streets.js";
 import {
   CAR_DETAIL, carCover, carMaterial, carParks, CARS_SEEN, carShape, fleetMesh, placeParked, spotGrid,
   MOST_LEAN,
@@ -124,6 +126,9 @@ import { addPole, planPoles, poleLamps, polePosts, wireMaterial, wireMesh, wires
 import { addTall, planTall } from "./tall-things.js";
 import { addStand, createCableCars } from "./cable-cars.js";
 import { addRailFence, planRailFence } from "./rail-fence.js";
+import { closestOn } from "./closest-on.js";
+import { dense, meetsTram, planTram } from "./tram-line.js";
+import { createTrams } from "./trams.js";
 import { createTrains, heightOfTracks, joinTracks } from "./trains.js";
 import { addMast, catenaryWires, planCatenary } from "./catenary.js";
 import { bedTone, paintVerge, planVerge } from "./rail-verge.js";
@@ -132,7 +137,7 @@ import { CABIN, planRopes, SWATH } from "./cable-line.js";
 import { addGraves, paintGraves, planGraves } from "./graves.js";
 import { addOldYards, paintOldYards, planOldYards } from "./old-yards.js";
 import { addPiers, addSeaWalls, addTetrapods, paintBreakwaters, planBreakwaters } from "./harbour.js";
-import { addFishingBoat, addQuays, moor, paintQuays, planQuays } from "./quays.js";
+import { addFishingBoat, addQuays, moor, paintQuays, planQuays, quayGuests } from "./quays.js";
 import { addPierGear, moorAtPiers } from "./pier-gear.js";
 import { addRange, inRange, isRange, paintRanges, planRanges, rangeNets } from "./driving-range.js";
 import { cutYards, paintBeds, planBeds, YARD_DENSITY } from "./yard-beds.js";
@@ -148,7 +153,7 @@ import { SEATING, createTreeBeds } from "./tree-beds.js";
 import { addTerraces, planTerraces, terraceIndex } from "./house-terraces.js";
 import { addGreenhouse, addHoops, greenhouseYards, paintGreenhouseYards, tellGreenhouses } from "./greenhouses.js";
 import { onWorksGrass, paintWorks, planWorks, worksParks } from "./works-yard.js";
-import { addStock, planStock, stockCover } from "./yard-stock.js";
+import { addStock, planStock, standsThere, stockCover } from "./yard-stock.js";
 import { BARE, LAWN, NONE, PAVED, createKeptGround, createYardCover } from "./yard-cover.js";
 import { deckEdges, deckLevels, deckNormals, decksOf } from "./walk-path.js";
 
@@ -384,6 +389,12 @@ function load({ curves = true } = {}) {
   map.oldYards = planOldYards(map, { unit, vertical, ground, wet: map.wet, bound: bounded });
   map.tall = planTall(outdoors.tall, map.buildings, unit);
   map.breakwaters = planBreakwaters(map.tall.filter(({ kind }) => kind === "lighthouse"), roads.filter(({ kind }) => kind !== "rail"), map.wet, unit, bounded);
+  map.trams = outdoors.trams;
+  map.tramPosts = []; // those that carry its wires
+  if (map.trams.length) {
+    const lines = map.trams.map(({ p }) => dense(p));
+    for (const road of roads) if (road.kind !== "path") road.tram = meetsTram(road, lines);
+  }
   map.piers = outdoors.piers;
   // Boats lie at the quays of the plan, but not at the wall on the inner side of a breakwater.
   map.moles = planQuays(map.breakwaters.map(({ quay: [p, wide] }) => ({ p, wide })).filter(({ p }) => {
@@ -737,7 +748,7 @@ function shadeRelief(ctx) {
     );
   };
 }
-function paintLights(map, lamps) {
+function paintLights(map, lamps, posts) {
   const [wide, deep] = [W, D].map((n) => Math.round((1800 * n) / Math.max(W, D))),
     ctx = canvasContext(wide, deep);
   ctx.fillStyle = "#000";
@@ -751,6 +762,7 @@ function paintLights(map, lamps) {
     ],
     works: worksOf(map),
     lamps,
+    posts,
     compact: isMobile(),
     context: canvasContext,
   });
@@ -894,18 +906,18 @@ function buildingMaterial() {
         if(vFacade.z>=0.){${facadeShader}
         }else if(vFacade.z<-4.5){ // Road markings and kerbs, see road-paint.js
           diffuseColor.rgb=mix(diffuseColor.rgb,vSpan.rgb/65535.,smoothstep(.9,3.2,grain));${pavementShader}
-          windowLight=diffuseColor.rgb*vec3(1.,.72,.44)*.3*darkness;
+          windowLight=diffuseColor.rgb*vec3(1.,.72,.44)*${european ? ".14" : ".3"}*darkness;
         }else if(vFacade.z<-3.5){ // Awnings${awningShader}
           windowLight=diffuseColor.rgb*vec3(1.,.8,.55)*.5*darkness;
         }else if(vFacade.z<-2.5) // Accent windows of the regional models
           windowLight=mix(diffuseColor.rgb,vec3(1.,.76,.42),.45)*(.08+.87*darkness);
         else if(vFacade.z<-1.5){ // Decks, see deckLamps(), and the ramps of underpasses
-          float lamp=(fract(vFacade.x/32.+.5)-.5)*32.;
+          float lamp=(fract(vFacade.x/${LAMP_STEP.desktop}.+.5)-.5)*${LAMP_STEP.desktop}.;
           float pool=mix(exp(-lamp*lamp/60.),.43,smoothstep(5.,14.,grain));
           windowLight=vec3(1.,.55,.27)*(.03+.27*pool)*(1.-vFacade.y)*darkness;
         }
         else{${roofShader}
-        }`,
+        }${european ? "if(vFacade.z<-1.5&&vFacade.z>=-2.5)windowLight*=.45; // decks between low lanterns" : ""}`,
       )
       .replace(
         "#include <emissivemap_fragment>",
@@ -952,16 +964,17 @@ class Prisms {
     kind,
     {
       style = 0, shop = false, rise = 0, bare = () => 0, front = 0,
-      gridHeight = metres, height = metres, finish = 0,
+      gridHeight = metres, height = metres, finish = 0, faces = null,
     } = {},
   ) {
     const { pts, sides } = facades.sidesOf(p);
     const dm = (n) => Math.max(0, Math.min(65535, Math.round(n * 10)));
-    for (const { a, b, l, nx, nz, role } of sides) {
+    for (const side of sides) {
+      const { a, b, l, nx, nz, role } = side;
       const u = l * unit;
       // Without windows it is a mark of roof-finish.js, which no wall has.
       const flags = () =>
-        packWall({ role: role || front, shop, rise, bare: bare([a.x, a.y], [b.x, b.y]) });
+        packWall({ role: role || front, shop: shop && (!faces || faces(side)), rise, bare: bare([a.x, a.y], [b.x, b.y]) });
       const span = [dm(u), dm(gridHeight), style, kind === -1 ? finish : flags()];
       const n = this.push(a.x, foot, a.y, nx, 0, nz, wall, 0, 0, kind, span);
       this.push(a.x, top, a.y, nx, 0, nz, wall, 0, metres, kind, span);
@@ -1002,7 +1015,8 @@ class Prisms {
     return mesh;
   }
 }
-function addBuilding(batch, { p, h, type, style, shop, floors, tones, clad, stilts }) {
+function addBuilding(batch, building) {
+  const { p, h, type, style, shop, floors, tones, clad, stilts } = building;
   let cx = 0,
     cz = 0;
   for (const [x, z] of p) {
@@ -1022,7 +1036,7 @@ function addBuilding(batch, { p, h, type, style, shop, floors, tones, clad, stil
     wall,
     roof,
     clad === undefined ? withFloors(type + seed, plausibleFloors({ floors, h, type })) : -1,
-    clad === undefined ? { style, shop, rise, bare, height: h } : { style: clad, height: h, finish: FINISH.clad },
+    clad === undefined ? { style, shop, rise, bare, height: h, faces: european && shop ? (side) => facades.shopWall(building, side) : null } : { style: clad, height: h, finish: FINISH.clad },
   );
   if (h < 24) return;
   // A lift room, aligned with the longest wall, on roofs wide enough for it.
@@ -1120,7 +1134,36 @@ export function addRegion(scene, invalidate = () => {}) {
     masts = null, // of the railway, which come before them
     onBed = null, // whether a bed at the foot of a wall is within some metres of a place
     courtly = null; // what stands between the houses, which comes last
-  const occupied = (x, z, metres) => modelled(x, z, metres) || Boolean(courtly?.(x, z, metres)) || Boolean(onBed?.(x, z, metres)) || Boolean(masts?.covers(x, z, metres)) || Boolean(poles?.covers(x, z, metres)) || Boolean(raised.at(x, z, metres));
+  const tram = map.trams.length ? tramOf() : null;
+  if (tram) map.tramPosts = tram.posts.map(({ x, z }) => ({ x: x / unit, z: z / unit, y: ground(x / unit, z / unit), radius: tram.thick }));
+  const occupied = (x, z, metres) => modelled(x, z, metres) || Boolean(tram?.covers(x, z, metres)) || Boolean(courtly?.(x, z, metres)) || Boolean(onBed?.(x, z, metres)) || Boolean(masts?.covers(x, z, metres)) || Boolean(poles?.covers(x, z, metres)) || Boolean(raised.at(x, z, metres));
+  /** The trams of the map on their streets, see tram-line.js. */
+  function tramOf() {
+    const carried = map.roads.filter((road) => road.tram === "along"),
+      decks = carried.flatMap((road) => (deckLevels(road, ground) ? [{ road, levels: deckLevels(road, ground) }] : [])),
+      onDeck = heightOfTracks(decks, () => null, unit),
+      level = (x, z) => onDeck(x / unit, z / unit) ?? ground(x / unit, z / unit),
+      houses = indexBoxes(standing),
+      ways = indexBoxes(map.roads.filter(({ kind }) => kind !== "path").map((road) => bounded({ road }, road.p, 0.05))),
+      /** The street of the line at a place, or with `from`, a place of the line, whether another one passes there. */
+      road = (x, z, from = null) => {
+        const [u, v] = [x / unit, z / unit],
+          near = ways([u, u, v, v]).map(({ road: o }) => ({ o, d: distance(o.p, u, v) * unit }));
+        if (from) return { other: near.some(({ o, d }) => d < o.w / 2 + 0.3 && !(o.tram === "along" && distance(o.p, from[0] / unit, from[1] / unit) * unit < 1.6)) };
+        const on = near.find(({ o, d }) => o.tram === "along" && d < 1.6)?.o;
+        return on ? { w: on.w, middle: closestOn(on.p.map(([a, b]) => [a * unit, b * unit]), x, z) } : null;
+      };
+    const plan = planTram(map.trams, {
+      level, road,
+      wall: (x, z) => {
+        const [u, v] = [x / unit, z / unit],
+          house = houses([u, u, v, v]).find(({ p }) => inside([p], [u, v]));
+        return house ? (facades.seat(house).top - level(x, z)) / vertical : 0;
+      },
+      free: (x, z, metres) => !modelled(x / unit, z / unit, metres) && !map.wet(x / unit, z / unit),
+    });
+    return Object.assign(plan, { level, lift: (x, z) => (onDeck(x / unit, z / unit) !== null ? "deck" : models.cleared(x / unit, z / unit) ? "place" : "street") });
+  }
   dressKnown(map.buildings);
   const known = createKnown(map, { ground, unit, vertical, seat: facades.seat, sidesOf: facades.sidesOf, compact, names: knownPlaces.places.map(({ name }) => name) });
   /** Whether cars cross the pavement within some metres of a place. */
@@ -1211,7 +1254,8 @@ export function addRegion(scene, invalidate = () => {}) {
   const shared = (x, z, metres) => roomy(x, z, metres + 1.2) && !atFoot(x, z, metres / unit) && idle(x, z, metres) && !crossed(x, z, metres) && !onGreen(x, z, metres) && !kept(x, z, metres / unit) && !onWays(x, z, metres / unit) && !ownDrives(x, z, metres / unit) && !models.cleared(x, z) && !reserved(x, z) && !onVerge(x, z, metres / unit) &&
     !homePlots(map, unit).covers(x, z, metres / unit) && ![vergeless, working].some((index) => index([x, x, z, z]).some(({ rings }) => inside(rings, [x, z])));
   const { zoneAt } = blockGround(map, unit),
-    courtBeds = planCourtBeds(map.areas.filter(({ kind }) => kind === "residential" || kind === "commercial").map(({ box }) => box), {
+    // The yards of a European town are lawns, which need no beds to be green.
+    courtBeds = european ? [] : planCourtBeds(map.areas.filter(({ kind }) => kind === "residential" || kind === "commercial").map(({ box }) => box), {
       unit, vertical, ground, houses: map.buildings.map(({ p }) => p), ways: map.roads.map((road) => ({ p: road.p, half: road.w / 2 })),
       // Not into the edge of a lawn, a park, a works or the open yard of a house either.
       free: (x, z, metres) => shared(x, z, metres) && Boolean(zoneAt(x, z)) && !poles.covers(x, z, metres) &&
@@ -1237,7 +1281,10 @@ export function addRegion(scene, invalidate = () => {}) {
   courtly = stockCover([...courtBeds, ...courts], unit);
   const bedTrees = courtBeds.filter(({ tree: { at: [x, z], r } }) => !poles.wired(x, z, r * unit * 0.6)).map(({ x, z, level, tree: { at, r, pine } }) => ({ x, z, tree: [...at, r, noise(x, z), pine ? noise(z, x) + PINES : undefined, level] }));
   const laneWires = wireMaterial(darkness);
-  const lights = paintLights(map, [...poleLamps(poles, unit), ...pocketLamps(map, unit, noise), ...siteLamps(regionalSites, unit), ...known.lamps]);
+  const quarters = Array.from({ length: TX * TZ }, (_, i) => [X0 + (i % TX) * CW, Z0 + Math.floor(i / TX) * CD]).map(([x, z]) => ({ x, z, roads: map.roads.filter((road) => intersects(road.box, x, z)) }));
+  const lanterns = european ? lampsOf(map, quarters, ground, compact, occupied) : null;
+  group.userData.lanterns = lanterns;
+  const lights = paintLights(map, [...poleLamps(poles, unit), ...pocketLamps(map, unit, noise), ...siteLamps(regionalSites, unit), ...known.lamps, ...(tram?.lamps ?? []), ...(european ? quayLamps([...map.quays, ...map.moles], unit) : [])], lanterns);
   const plan = texture(overview.canvas);
   protectOverview(plan, overview.canvas, compact);
   plan.anisotropy = tiles.anisotropy;
@@ -1304,7 +1351,7 @@ export function addRegion(scene, invalidate = () => {}) {
     EDGE = (SEATING + 0.3) / unit,
     SHADY = 4, // metres of the crown of a tree that gets a seat around it
     RURAL = new Set(["golf", "farmland", "military", "sand"]); // without cherries along its streams
-  const greens = createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept });
+  const greens = createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept, meadows: european });
   const yardCover = createYardCover({
     context: canvasContext,
     lots(ctx, rect) {
@@ -1546,12 +1593,14 @@ export function addRegion(scene, invalidate = () => {}) {
       }),
       yards = indexBoxes(worksOf(map).filter(({ kind }) => kind === "industrial")),
       stalls = worksOf(map).flatMap(({ parks, drives }) => [...parks.map(({ outline }) => outline), ...drives]).map((ring) => bounded({ ring }, ring)),
+      // The herds and vines of a European field are large, and would take in what stands there.
+      stands = european ? standsThere(map, unit) : () => false,
       WAY = 16 / unit; // more than half of the widest street with its pavement
     return (x, z, metres, bed = 4.5) => { // metres that a railway takes beside it
       const r = metres / unit,
         near = (index, far) => index([x - far, x + far, z - far, z + far]);
       return x > X0 + r && x < X1 - r && z > Z0 + r && z < Z1 - r &&
-        !occupied(x, z, metres) && !passed(x, z, metres + 2) && !known.covers(x, z, metres) && !map.wet(x, z) &&
+        !stands(x, z, metres) && !occupied(x, z, metres) && !passed(x, z, metres + 2) && !known.covers(x, z, metres) && !map.wet(x, z) &&
         // A chimney, a silo or a water tower.
         map.tall.every((o) => Math.hypot(o.x - x, o.z - z) * unit > o.wide / 2 + metres + 1) &&
         !inRange(map.ranges, x, z, r + 2 / unit, unit) &&
@@ -1586,8 +1635,8 @@ export function addRegion(scene, invalidate = () => {}) {
   const paved = [...map.breakwaters, ...map.quays.map(({ apron, box }) => ({ ring: apron, box }))];
   const TOP = { near: 2.65, far: 1.4 }; // height of a tree in radii of its crown, see mini-tree.js and region-grove.js
   /** Whether something at a place, `top` high, would reach into a driving range, a quay, the foot of a pylon or the way of a cabin. */
-  const fenced = (x, z, r, top = 0) =>
-    inRange(map.ranges, x, z, r, unit) || refuels(x, z, r) || paved.some(({ ring, box: b }) =>
+  const fenced = (x, z, r, top = 0, onQuays = false) =>
+    inRange(map.ranges, x, z, r, unit) || refuels(x, z, r) || !onQuays && paved.some(({ ring, box: b }) =>
       x > b[0] && x < b[1] && z > b[2] && z < b[3] && inside([ring], [x, z])) || footings([x - r, x + r, z - r, z + r]).some(({ box: b, below }) =>
       x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r && !(ground(x, z) + top < below));
   const nets = rangeNets(map.ranges, { ground, vertical });
@@ -1851,8 +1900,16 @@ export function addRegion(scene, invalidate = () => {}) {
   group.add(createCutEdge({ core: { X0, X1, Z0, Z1, ground }, wet: map.wet }));
 
   const onCorner = smallGreens({ areas: map.areas.filter(isCorner), roads: map.roads }, unit); // whose shrubs nobody walks through
-  const lively = createMovingTown(map, { ground, occupied: (x, z, metres) => occupied(x, z, metres) || onCorner(x, z, metres), bounds: data.bounds, compact, night: darkness, person, finePerson, clothes });
-  map.moving = lively.net.roads; // the streets leave their vehicles to it
+  // Those who walk leave room for the posts of the lanterns, and not more, as a lane has a narrow pavement.
+  const kerbside = (x, z, metres) => occupied(x, z, metres) || onCorner(x, z, metres) || Boolean(lanterns?.some((o) => Math.hypot(o.x - x, o.z - z) * unit < 0.45));
+  const lively = createMovingTown(map, { ground, occupied: kerbside, bounds: data.bounds, compact, night: darkness, person, finePerson, clothes });
+  const trams = tram && createTrams(tram, {
+    level: tram.level, lift: tram.lift, bounds: data.bounds, newBatch: () => new Prisms(), material: masonry, darkness, person, finePerson, clothes, compact, part: noise,
+    seen: { people: seen, fine: seenFine, wires: compact ? 3 : 7 },
+  });
+  if (trams) group.add(trams.group);
+  // The streets leave their vehicles to it, and nobody drives where the trams do.
+  map.moving = new Set([...lively.net.roads, ...map.roads.filter((road) => road.tram)]);
   const crossings = lively.net.zebras.map(({ x, z, seg }) => ({ x: x / unit, z: z / unit, seg })); // of the whole town
   group.add(lively.group);
 
@@ -2004,11 +2061,12 @@ export function addRegion(scene, invalidate = () => {}) {
     const batch = new Prisms();
     for (const b of chunk.minor) if (!b.known) addBuilding(batch, b);
     for (const b of chunk.tunnels) addHoops(batch, b, film);
+    // The quays of an old town are places to sit, and few enough for phones as well.
+    if (!compact || european) addQuays(batch, [...map.quays, ...map.moles], { ground, unit, vertical }, (x, z) => chunkAt(x, z) === chunk, true);
     if (!compact) {
       for (const o of chunk.pylons) addPylon(batch, o, { ground, unit, vertical }, true);
       addTetrapods(batch, map.breakwaters, [chunk.x, chunk.z, CW, CD], { ground, unit });
       addSeaWalls(batch, map.breakwaters, [chunk.x, chunk.z, CW, CD], { ground, unit, vertical });
-      addQuays(batch, [...map.quays, ...map.moles], { ground, unit, vertical }, (x, z) => chunkAt(x, z) === chunk, true);
       addPierGear(batch, map.piers.filter(({ box: b }) => intersects(b, chunk.x, chunk.z)), { ground, unit, vertical }, map.wet, (x, z) => chunkAt(x, z) === chunk);
     }
     // All of it joins the chunk's own mesh, so it costs no draw call.
@@ -2025,7 +2083,8 @@ export function addRegion(scene, invalidate = () => {}) {
     streets.posts.push(...corners.posts, ...exitPosts(ways.filter(({ x, z }) => x >= chunk.x && x < chunk.x + CW && z >= chunk.z && z < chunk.z + CD), ground, unit), ...stationPosts(map.fuel.filter((o) => intersects(o.box, chunk.x, chunk.z)), ground, unit));
     const own = poles.inRect(rect);
     for (const pole of own) addPole(batch, pole, { unit, vertical, compact });
-    streets.posts.push(...polePosts(own));
+    streets.posts.push(...polePosts(own), ...map.tramPosts.filter(({ x, z }) => chunkAt(x, z) === chunk).map((o) => ({ ...o, ex: 1, ez: 0, along: 0, across: 0 })));
+    near.userData.lanterns = streets.lanterns;
     near.userData.posts = streets.posts; // for walks; goes with the close-up
     yield;
     addRetailDriveways(batch, chunk, [CW, CD], ground);
@@ -2050,7 +2109,7 @@ export function addRegion(scene, invalidate = () => {}) {
         !upright || pole || !poles.wired(a[0] + (s * ux + 0.7 * nx) / unit, a[1] + (s * uz + 0.7 * nz) / unit, 0.75))),
     );
     const entrances = facades.addDoors(batch, all.filter((b) => !known.ownRoof(b) || b.known.hall), entries, compact);
-    const gear = compact ? 0 : facades.addWallGear(batch, roofed, [...signs, ...entrances]);
+    const gear = compact || european ? 0 : facades.addWallGear(batch, roofed, [...signs, ...entrances]);
     const { standing: pavement, zebras } = streets.scene;
     // Beside the walls and off the way of those who walk by.
     const besideWall = (x, z, metres) =>
@@ -2066,7 +2125,9 @@ export function addRegion(scene, invalidate = () => {}) {
         unit, built: (x, z) => streets.scene.index.built(x, z, 0.05), free: (x, z, metres) => besideWall(x, z, metres) && !known.covers(x, z, metres) && !onGreen(x, z, metres) && !homePlots(map, unit).walled(x, z, metres / unit) &&
           !goods.some((o) => Math.hypot(o.x - x, o.z - z) * unit < o.radius + metres),
       };
-    if (!compact) goods.push(...addBorders(batch, planBorders(facades.backsOf(housesIn.filter((b) => !b.shop), [...signs, ...entrances], (wall) => bordered(wall, unit), true), atWall), footing, potted));
+    // The houses of an old town stand at the pavement, on which people walk side by side.
+    const offPeople = european ? { ...atWall, free: (x, z, metres) => atWall.free(x, z, metres) && !lively.strolled(x, z, metres + 0.4) } : atWall;
+    if (!compact) goods.push(...addBorders(batch, planBorders(facades.backsOf(housesIn.filter((b) => !b.shop), [...signs, ...entrances], (wall) => bordered(wall, unit), true), offPeople), footing, potted));
     yield;
     if (!compact) goods.push(...addBacks(batch, planBacks(facades.backsOf(housesIn, [...signs, ...entrances], (wall) => wanted(wall, unit)), atWall), footing));
     yield;
@@ -2089,7 +2150,7 @@ export function addRegion(scene, invalidate = () => {}) {
       below = halls.near(batch, all, compact);
     const writing = signsMesh([...signs, ...famous.names, ...exitNames(ways, { ground, unit, vertical, here: (x, z) => x >= chunk.x && x < chunk.x + CW && z >= chunk.z && z < chunk.z + CD })], lettering, { unit, vertical, compact });
     if (writing) near.add(writing);
-    Object.assign(near.userData, { writing, count: { gear, goods: goods.length } });
+    Object.assign(near.userData, { writing, goods, count: { gear, goods: goods.length } });
     const players = golfers(map.golf.list, [chunk.x, chunk.z, CW, CD], { unit, ground, wet: map.wet });
     addGraves(batch, map.graves, [chunk.x, chunk.z, CW, CD], { ground, unit, vertical, compact });
     addOldYards(batch, map.oldYards.filter(({ box: [x0, x1, z0, z1] }) => x0 < chunk.x + CW && x1 > chunk.x && z0 < chunk.z + CD && z1 > chunk.z), { ground, unit, vertical, compact }, (x, z) => chunkAt(x, z) === chunk);
@@ -2108,13 +2169,13 @@ export function addRegion(scene, invalidate = () => {}) {
     // Crowns stay clear of station entrances, invented plots, bus shelters and shops.
     // The largest ones start high enough to reach a little over all but the first.
     const onDriveway = drivewayCover([...[undefined, gates].flatMap((list) => planRetailDriveways(chunk.roads, ground, list)), ...(aprons.length ? planRetailDriveways(map.roads, ground, aprons) : [])]);
-    const blocked = (x, z, r, crown = r) => {
+    const blocked = (x, z, r, crown = r, onQuays = false) => {
       const margin = Math.min(r, 0.05);
       return (
         models.shaded(x, z, r) ||
         subway.covers(x, z, Math.min(r * unit, 4) / 2) ||
         greens.barren(x, z, r) ||
-        fenced(x, z, r, crown * TOP.near) ||
+        fenced(x, z, r, crown * TOP.near, onQuays) ||
         onDriveway(x, z, r) ||
         meetsDeck(x, z, r) ||
         plots.covers(x, z, margin) ||
@@ -2128,7 +2189,8 @@ export function addRegion(scene, invalidate = () => {}) {
     // Mapped trees come first, and none of a guess stands beside them.
     const onBeach = (x, z) => areasNear([x, x, z, z]).some((a) => a.kind === "sand" && inside(a.rings, [x, z]));
     const mapped = chunk.planted.map(([x, z, row, r]) => [x, z, r ?? 0.026 + 0.012 * noise(x, z), noise(z, x), noise(row, row) + (onBeach(x, z) ? PINES : 0)])
-        .filter(([x, z, r]) => toWall(x, z) && !blocked(x, z, r / 2, r)),
+        // The plan of a European town may set limes along a canal.
+        .filter(([x, z, r]) => toWall(x, z) && !blocked(x, z, r / 2, r, european)),
       beside = spotGrid(6);
     for (const [x, z] of mapped) beside.add({ x, z });
     const list = seedlings.filter(([x, z, r]) => !blocked(x, z, r) && !vergeEdge(x, z) && !beside.around(x, z).some((o) => Math.hypot(o.x - x, o.z - z) * unit < 6));
@@ -2240,6 +2302,7 @@ export function addRegion(scene, invalidate = () => {}) {
     trees.push(...life.trees, ...plots.trees.filter(([x, z]) => !poles.wired(x, z, 1))); // flowers do without below a wire
     shrubs.push(...map.wallGreens.shrubs.filter(([x, , z]) => chunkAt(x, z) === chunk), ...potted, ...clipped, ...plots.shrubs, ...upstairs, ...famous.shrubs, ...planters.shrubs, ...life.shrubs);
     people.push(...life.people, ...players.people, ...plots.seated);
+    people.push(...quayGuests([...map.quays, ...map.moles], { ground, unit, vertical }, (x, z) => chunkAt(x, z) === chunk));
     yield;
     const whole = batch.mesh(masonry),
       cells = whole ? cutIntoCells(whole, rect) : [];
@@ -2343,6 +2406,7 @@ export function addRegion(scene, invalidate = () => {}) {
     const flat = camera.isOrthographicCamera;
     cableCars?.update(elapsed);
     trains.update(elapsed);
+    trams?.update(elapsed, flat ? span(camera) : 0, flat ? null : camera.position);
     lively.update(elapsed, flat ? span(camera) : 0, { people: seen, fine: seenFine, detail: carDetail }, flat ? null : camera.position, camera);
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     // Unused grounds are let go while the camera stands still.

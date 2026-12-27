@@ -10,11 +10,12 @@ import { corners } from "./fuel-stations.js";
 import { homePlots } from "./home-plots.js";
 import { pavementOf } from "./road-metres.js";
 import { BANK } from "./riverbanks.js";
+import { european } from "./theme.js";
 import { planUrbanBlocks } from "./urban-blocks.js";
 
 /** Built land below the lots, cooler than the open country. */
 export const lotLand = {
-  residential: "#ccc4b7",
+  residential: european ? "#8b9f5e" : "#ccc4b7", // gardens lie behind the houses of old European towns
   industrial: "#b4b1aa",
   commercial: "#cec6b9",
 };

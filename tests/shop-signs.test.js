@@ -21,6 +21,8 @@ const { boardFaces } = await import("#engine/sign-board.js");
 const { iconOf, icons } = await import("#engine/sign-icons.js");
 const { boards, glassInks, glassOf, glassWords, round, specialty, street, underOf, upright, upstairs, usual } = await import("#engine/sign-words.js");
 
+const western = await import("#engine/european-words.js");
+
 const UNIT = 150,
   VERTICAL = 1.65 / UNIT,
   map = loadRegion(),
@@ -188,8 +190,8 @@ test("the same signs come back, and phones get fewer", () => {
 
 test("a sign has its picture, and what stands on a board stays on it", () => {
   const all = new Set([...Object.values(street).flat(), ...upstairs, ...upright, ...specialty]);
-  for (const [word, icon] of Object.entries(iconOf)) assert(all.has(word), word), assert(icons[icon], icon);
-  assert(Object.keys(iconOf).length > all.size * 0.85, "nearly every trade has one");
+  for (const [word, icon] of Object.entries(iconOf)) assert(all.has(word) || western.words.includes(word), word), assert(icons[icon], icon);
+  assert([...all].filter((word) => iconOf[word]).length > all.size * 0.85, "nearly every trade has one");
   for (const [name, list] of Object.entries(icons)) for (const [kind, ...o] of list) {
     assert(["fill", "cut", "disc", "dent", "line", "score", "ring"].includes(kind), name);
     const points = Array.isArray(o[0]) ? o[0] : [[o[0], o[1]]];

@@ -101,6 +101,9 @@ test("make says when hardly a place of a town has a name", async () => {
   assert.match(thinOf({ size: 400 }), /only 0 /);
   assert.equal(thinOf({ size: 600, island: [[-100, 0], [100, 0], [0, 90]], sites: named(2) }), null, "by the land of an island");
   assert.equal(thinOf({ size: 500, sites: named(5) }), null);
+  const old = (count) => thinOf({ size: 400, theme: "european", landmarks: Array.from({ length: count }, () => ({ kind: "church" })) });
+  assert.match(old(3), /only 3 `landmarks`.*a townhall/);
+  assert.equal(old(4), null, "a European town has landmarks instead");
   for (const name of ["noeulpo", "deulmaru", "solyeoul"]) assert.equal(thinOf((await import(pathToFileURL(join(example(name), "plan.mjs")).href)).plan), null, name);
 });
 

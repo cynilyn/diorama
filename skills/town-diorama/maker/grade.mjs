@@ -69,7 +69,7 @@ function hull(places, side) {
 
 /**
  * The plan with a `height()` that no street climbs more steeply than cars and people can. The ground of all
- * others stays as it was, and so do the shore, the railway and the stations.
+ * others stays as it was, and so do the shore, the railway, the stations and the landmarks.
  */
 export function graded(plan) {
   if (done.has(plan.height)) return plan;
@@ -90,6 +90,7 @@ function heightOf(plan) {
     half = plan.size / 2,
     rail = plan.rail.length ? curve(plan.rail) : null,
     beds = plan.streams.map(streamOf),
+    levels = plan.landmarks.flatMap(({ kind, ring }) => (ring && kind !== "vineyard" ? [ring] : [])), // so are these, up to a step of the grid beyond
     grounds = plan.stations.flatMap(({ ground }) => (ground ? [ground] : []));
   let lines = [
     ...plan.streets.map((street) => ({ p: street.straight ? street.p : curve(street.p), room: (street.w ?? ROAD_METRES[street.kind]) / 2 + pavementOf(street), steep: LIMIT.street })),
@@ -138,7 +139,7 @@ function heightOf(plan) {
       for (let b = Math.max(0, Math.floor(k - wide)); b <= Math.min(n - 1, k + wide + 1); b++) touched.add(b * n + a);
   }
   const still = (q) => {
-    const d = Math.min(sea.length ? (inside(sea, q) ? 0 : toLine(sea, q, true).d) : Infinity, rail ? toLine(rail, q).d - 6 : Infinity, ...grounds.map((ring) => (inside(ring, q) ? 0 : toLine(ring, q, true).d)));
+    const d = Math.min(sea.length ? (inside(sea, q) ? 0 : toLine(sea, q, true).d) : Infinity, rail ? toLine(rail, q).d - 6 : Infinity, ...grounds.map((ring) => (inside(ring, q) ? 0 : toLine(ring, q, true).d)), ...levels.map((ring) => (inside(ring, q) ? 0 : toLine(ring, q, true).d - 1.5 * STEP)));
     const bank = Math.min(Infinity, ...beds.map(({ p, reach }) => toLine(p, q).d - reach));
     return smooth(Math.max(0, Math.min(1, d / STILL))) * smooth(Math.max(0, Math.min(1, bank / BANK)));
   };

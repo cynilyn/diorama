@@ -1,5 +1,7 @@
 import * as T from "three";
+import * as western from "./european-clothes.js";
 import { castOf, castSoftly, sheet, withSheet } from "./soft-shade.js";
+import { european } from "./theme.js";
 
 // How the people of the town look. One shape holds everything that anybody may wear: each corner
 // knows what it is part of, and the shader folds away what somebody does not wear. So a crowd of
@@ -18,7 +20,7 @@ const SCALE = [LONG, TALL / 1.65, WIDE];
 
 /** What somebody may wear, as bits. */
 export const WEARS = {
-  hem: 1, // a coat, a dress or a skirt down to the knees
+  hem: 1, // a coat, a dress or a skirt down to the knees, in a European town to the calves
   whole: 2, // in the color of the top, so it is no skirt
   bare: 4, // legs below the knees
   short: 8, // sleeves
@@ -29,6 +31,7 @@ export const WEARS = {
   free: 4096, // the same arm if there is none
   light: 8192, // shoes
   sits: 16384, // on a bench
+  hat: 32768, scarf: 65536, // in a European town
 };
 const W = WEARS;
 
@@ -38,6 +41,7 @@ const COLORS = {
   charcoal: "#3c4550", black: "#2b2a2e", grey: "#7b7f86", plum: "#75566f", rose: "#c49c96", brown: "#4a3328",
   wine: "#6f3038", teal: "#3f6d72", cream: "#eee2c8",
   raven: "#1f1b1c", dark: "#2f231e", chestnut: "#4a3226", silver: "#8d8985",
+  ...(european ? western.colors : {}),
 };
 const NAMES = Object.keys(COLORS),
   TONES = NAMES.map((name) => new T.Color(COLORS[name]));
@@ -49,7 +53,7 @@ const FIXED = { [SKIN]: "#d6a585", [SHOE]: "#2a2624", [PALE]: "#e6e2d8", [SHADE]
 const SHIN = [LOW, SKIN, W.bare],
   SLEEVE = [TOP, SKIN, W.short],
   HEM = [LOW, TOP, W.whole], // also what is below it, where a knee pushes
-  CROWN = [HAIR, EXTRA, W.cap],
+  CROWN = [HAIR, EXTRA, W.cap | (european ? W.hat | W.scarf : 0)],
   SHOES = [SHOE, PALE, W.light];
 
 // Where a part is moved to when the limb is in front, behind, and on its way to the front, as [x, y] in metres.
@@ -77,7 +81,8 @@ const DOWN = 0.27,
   SEAT = {
     hip: [-0.02, 0.615, 90], knee: [0.39, 0.6, 45], ankle: [0.32, 0.06, 0], sole: [0.34, 0, 0],
     elbow: [-0.03, 0.87, 30], wrist: [0.26, 0.715, 65, 1, 0.65], fingers: [0.35, 0.7, 75, 1, 0.65],
-    hem: [0.36, 0.615, 90, 0.5], lap: [0.1, 0.63, 60, 0.65],
+    // A long one hangs over the knees.
+    hem: european ? [0.36, 0.3, 0, 0.7] : [0.36, 0.615, 90, 0.5], over: [0.37, 0.575, 45, 0.8], lap: [0.1, 0.63, 60, 0.65],
   };
 
 /** Collects the parts of a figure, in metres of a real person who faces +x with the feet on y = 0. */
@@ -173,6 +178,7 @@ class Figure {
   }
 }
 
+const HEMLINE = european ? 0.33 : 0.46; // metres above the ground
 /** The left and the right half of a hem go to the front and the back with their knee. */
 const flare = (far) => (c) => [Math.max(0, far * c), DIP, Math.min(0, far * c), DIP, Math.max(0, far * c), 0];
 
@@ -188,9 +194,10 @@ export function personShape(compact = false) {
       f.tube(3, [[0.03, 0.83, side * 0.2, 0.035, 0.035, SLEEVE, ARM.wrist, SEAT.wrist], [0, 1.43, side * 0.175, 0.06, 0.06, TOP, ARM.shoulder]], { side: -side });
   }
   // Who sits has a lap like that, which ends in an edge over the knees.
-  f.tube(4, [[0, 0.48, 0, 0.23, 0.25, HEM, flare(0.13), [0.47, 0.64, 90, 0.1]], [0, 0.95, 0, 0.17, 0.225, HEM, STILL, [0, 0.66, 45, 0.8]]], { needs: W.hem | W.sits });
+  f.tube(4, [[0, HEMLINE + 0.02, 0, 0.23, 0.25, HEM, flare(european ? 0.18 : 0.13), [0.47, 0.64, 90, 0.1]], [0, 0.95, 0, 0.17, 0.225, HEM, STILL, [0, 0.66, 45, 0.8]]], { needs: W.hem | W.sits });
   f.tube(4, [[0, 0.84, 0, 0.14, 0.2, TOP], [0, 1.4, 0, 0.14, 0.23, TOP], [0, 1.48, 0, 0, 0, TOP]]);
   f.tube(4, [[0, 1.45, 0, 0.055, 0.055, SKIN], [0.01, 1.6, 0, 0.115, 0.095, SKIN], [-0.01, 1.69, 0, 0.125, 0.11, CROWN], [-0.01, 1.76, 0, 0, 0, CROWN]]);
+  if (european) f.tube(5, [[0, 1.7, 0, 0.21, 0.19, EXTRA], [0, 1.74, 0, 0.12, 0.11, EXTRA], [0, 1.85, 0, 0, 0, EXTRA]], { needs: W.hat });
   if (!compact) {
     f.tube(3, [[-0.07, 1.37, 0, 0.07, 0.11, HAIR], [-0.05, 1.68, 0, 0.09, 0.12, HAIR]], { needs: W.bob | W.long });
     f.tube(4, [[-0.18, 0.98, 0, 0.1, 0.16, EXTRA], [-0.18, 1.3, 0, 0.11, 0.17, EXTRA], [-0.15, 1.42, 0, 0, 0, EXTRA]], { needs: W.pack });
@@ -232,7 +239,7 @@ export function finePersonShape() {
   for (let i = 0; i < 8; i++) f.index.push(from + i, from + ((i + 1) % 8), top);
 
   f.tube(7, [[0, 0.8, 0, 0.115, 0.15, HEM], [0, 0.93, 0, 0.115, 0.155, HEM]]);
-  f.tube(7, [[0, 0.46, 0, 0.165, 0.175, HEM, flare(0.13), SEAT.hem], [0, 0.8, 0, 0.148, 0.182, HEM, flare(0.05), SEAT.lap], [0, 1.04, 0, 0.114, 0.156, HEM]], { needs: W.hem });
+  f.tube(7, [[0, HEMLINE, 0, european ? 0.19 : 0.165, european ? 0.2 : 0.175, HEM, flare(european ? 0.18 : 0.13), SEAT.hem], ...(european ? [[0, 0.5, 0, 0.175, 0.193, HEM, flare(0.133), SEAT.over]] : []), [0, 0.8, 0, 0.148, 0.182, HEM, flare(0.05), SEAT.lap], [0, 1.04, 0, 0.114, 0.156, HEM]], { needs: W.hem });
   f.tube(7, [
     [0, 0.88, 0, 0.122, 0.162, TOP], [0, 1.08, 0, 0.106, 0.146, TOP], [0.006, 1.28, 0, 0.122, 0.175, TOP],
     [0, 1.4, 0, 0.098, 0.185, TOP], [0, 1.465, 0, 0.055, 0.075, TOP],
@@ -252,6 +259,12 @@ export function finePersonShape() {
   f.tube(6, [[-0.095, 1.29, 0, 0.026, 0.07, HAIR], [-0.055, 1.5, 0, 0.062, 0.088, HAIR]], { needs: W.long });
   f.tube(4, [[-0.135, 1.4, 0, 0.014, 0.016, HAIR], [-0.135, 1.58, 0, 0.034, 0.034, HAIR], [-0.1, 1.68, 0, 0, 0, HAIR]], { needs: W.tail });
   f.box([0.11, 1.68, 0], [0.055, 0.008, 0.058], EXTRA, [STILL, STILL], { needs: W.cap });
+  if (european) {
+    // A hat with a brim, the wide crown of a flat cap, and a scarf over the hair and the neck.
+    f.tube(9, [[0.005, 1.675, 0, 0.168, 0.15, EXTRA], [0.005, 1.69, 0, 0.168, 0.15, EXTRA], [0, 1.695, 0, 0.106, 0.094, EXTRA], [0, 1.795, 0, 0.088, 0.07, EXTRA], [0, 1.785, 0, 0, 0, EXTRA]], { needs: W.hat });
+    f.tube(7, [[0, 1.685, 0, 0.112, 0.098, EXTRA], [0.02, 1.725, 0, 0.13, 0.112, EXTRA], [-0.01, 1.77, 0, 0, 0, EXTRA]], { needs: W.cap });
+    f.tube(7, [[-0.05, 1.44, 0, 0.076, 0.094, EXTRA], [-0.035, 1.58, 0, 0.108, 0.106, EXTRA], [-0.018, 1.69, 0, 0.116, 0.108, EXTRA], [-0.012, 1.772, 0, 0, 0, EXTRA]], { needs: W.scarf });
+  }
 
   f.tube(6, [[-0.165, 0.97, 0, 0.075, 0.12, EXTRA], [-0.175, 1.24, 0, 0.085, 0.13, EXTRA], [-0.15, 1.4, 0, 0.05, 0.1, EXTRA], [-0.14, 1.43, 0, 0, 0, EXTRA]], { needs: W.pack });
   // It hangs from the hand, so that it is no wider than who carries it.
@@ -307,7 +320,8 @@ const part = (n) => n - Math.floor(n);
 const words = (text) => text.split(" ");
 const wardrobe = (rows) => rows.map(([share, wears, tops, lows]) => ({ share, wears, tops: words(tops), lows: words(lows) }));
 // [share, what it is, tops, lower halves]. No season decides, as in a town in spring or in autumn.
-const ADULTS = wardrobe([
+const OLD = western.wardrobeOf(W);
+const ADULTS = european ? OLD.adults : wardrobe([
   [20, W.hem | W.whole | W.open, "sand charcoal navy grey wine beige", "black navy charcoal denim"],
   [24, 0, "ivory white sky rose grey teal ivory", "navy beige black denim charcoal"],
   [16, W.open, "denim charcoal olive clay navy sand", "beige black navy grey"],
@@ -315,7 +329,7 @@ const ADULTS = wardrobe([
   [10, W.hem | W.whole | W.bare | W.short, "brick navy mustard sage plum teal", "black"],
   [15, W.hem | W.bare, "ivory white sky rose grey", "navy charcoal wine beige olive"],
 ]);
-const CHILDREN = wardrobe([
+const CHILDREN = european ? OLD.children : wardrobe([
   [55, W.short | W.light, "mustard brick sky sage ivory", "denim navy beige"],
   [25, W.short | W.light | W.bare, "ivory teal mustard brick", "navy beige denim"],
   [20, W.light, "rose sky ivory olive", "denim navy grey"],
@@ -341,8 +355,12 @@ function choose(person, turn) {
   const child = isChild(person),
     kinds = child ? CHILDREN : ADULTS;
   let left = pick(173.3) * 100;
-  const kind = kinds.find(({ share }) => (left -= share) < 0) ?? kinds.at(-1),
-    legs = Boolean(kind.wears & W.bare) && Boolean(kind.wears & W.hem),
+  const kind = kinds.find(({ share }) => (left -= share) < 0) ?? kinds.at(-1);
+  if (european) {
+    const shade = Boolean(sunny) && kind.who === "woman" && heightOf(person) > 0.93 && pick(727.1) < 0.08;
+    return { kind, top: from(kind.tops, 233.9), low: from(kind.lows, 307.1), ...western.finish(W, kind, { child, sits, shade }, pick, from) };
+  }
+  const legs = Boolean(kind.wears & W.bare) && Boolean(kind.wears & W.hem),
     bag = sits ? 0.5 : pick(631.7); // who sits has none
   let wears = kind.wears | W.free | (sits ? W.sits : 0),
     extra = from(BAGS, 557.9);

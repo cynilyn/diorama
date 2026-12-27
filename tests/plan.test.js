@@ -29,9 +29,11 @@ test("whatever a plan can name is drawn in one of the towns", async () => {
       area: [...all.flatMap(({ areas }) => areas.map(({ kind }) => kind)), ...plans.flatMap((plan) => layOut(plan).areas.map(({ kind, zone }) => kind ?? ZONES[zone].area))],
       look: all.flatMap(({ sites }) => sites.flatMap(({ known }) => (known?.[2] ? [known[2]] : []))),
       zone: plans.flatMap((plan) => layOut(plan).areas.map(({ zone }) => zone)),
+      landmark: all.flatMap(({ landmarks }) => landmarks.map(({ kind }) => kind)),
+      theme: plans.map(({ theme }) => theme ?? "korean"),
     },
     can = { ...KINDS, look: Object.values(KINDS.look).flat(), zone: Object.keys(ZONES) };
-  for (const [what, kinds] of Object.entries(can)) assert.deepEqual(kinds.filter((kind) => !used[what].includes(kind)), [], `${what} that no town has. Add it to tests/towns/moeum/plan.mjs.`);
+  for (const [what, kinds] of Object.entries(can)) assert.deepEqual(kinds.filter((kind) => !used[what].includes(kind)), [], `${what} that no town has. Add it to tests/towns/moeum/plan.mjs or tests/towns/markenau/plan.mjs.`);
   // And each part of a plan.
   all.push(complete((await import(pathToFileURL(`${example("islet")}plan.mjs`).href)).plan));
   const parts = Object.keys(all[0]);
@@ -268,6 +270,26 @@ test("no lane of the rules runs over a car park or a pitch of the plan", () => {
   }
 });
 
+test("a ring of streets that no other one leads to is told as an island, and only that", () => {
+  const ring = { kind: "minor", straight: true, p: [[40, 40], [100, 40], [100, 100], [40, 100], [40, 40]] },
+    sides = ring.p.slice(1).map((q, i) => ({ kind: "minor", straight: true, p: [ring.p[i], q] })),
+    lead = { kind: "minor", straight: true, p: [[70, 40], [70, 0]] },
+    { streets } = plain(),
+    told = (...more) => faults(plain({ streets: [...streets, ...more] })).filter((text) => /island/.test(text));
+  for (const [list, start] of [[[ring], /^The ring of a street around \[70, 70\] touches no other/], [sides, /^The 4 streets around \[70, 70\] touch no other/]]) {
+    const [text, ...rest] = told(...list);
+    assert.match(text, start);
+    assert.match(text, /nearest of which passes \[-?\d+, -?\d+\]/);
+    assert.deepEqual(rest, []);
+    assert.deepEqual(told(...list, lead), [], "a street leads to it");
+  }
+  assert.equal(told({ ...ring, blind: true }).length, 0, "it is meant to be alone");
+  assert.match(told({ ...sides[0], blind: true }, ...sides.slice(1)).join(), /^The 4 streets around/, "one that may end does not speak for the others");
+  // Those that lead nowhere around are blind streets.
+  assert.deepEqual(told(...sides.slice(0, 3)), []);
+  assert.deepEqual(told(sides[0]), []);
+});
+
 test("faults name what is wrong and where", () => {
   const told = (more, why) => {
     const list = faults(plain(more));
@@ -286,6 +308,7 @@ test("faults name what is wrong and where", () => {
   told({ height: () => 8, streams: [{ kind: "river", p: [[-150, 80], [150, 80]] }], paths: [[[-150, 92], [150, 92]]] }, /\(path\) runs along the bank of a stream for \d+ m, up to \[\d+, 9[23]\]\. Keep it 16 m/);
   // One zone in the midst of another cannot be divided by a line.
   told({ zoneAt: ([x, z]) => ((Math.floor(x / 18) + Math.floor(z / 18)) % 2 ? "wood" : "farm") }, /is all "farm", but zoneAt\(\) tells "wood" for \d+% of it/);
+  told({ theme: "european", height: () => 40 }, /lowest ground of the town is 40 m high.*Take 34 m off `height`/);
   const sea = [[-150, 60], [150, 60], [150, 150], [-150, 150]],
     shore = sea.slice(0, 2),
     coast = { sea, shore, streets: [streets[0], { kind: "minor", p: [[0, -150], [0, 60]] }] },

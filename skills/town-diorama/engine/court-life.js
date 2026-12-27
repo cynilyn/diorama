@@ -1,15 +1,16 @@
 import { Color } from "three";
 import { addBar, addTurned } from "./bars.js";
 import { inside } from "./block-paving.js";
+import { european } from "./theme.js";
 import { wallPen } from "./wall-pen.js";
 
 // What neighbours leave on the open ground between their houses, near a wall: a low platform of boards to sit on, jars
 // of sauce on a base of stone, tubs with vegetables, a rack with the washing, bicycles at a rail and a bench.
 // Lengths are in metres, points in map units.
 
-/** Half the length and the width that each takes, and its weights at a house and at a shop. */
+/** Half the length and the width that each takes, and its weights at a house and at a shop. Platforms and jars are Korean. */
 export const COURT = {
-  platform: [1.5, 1.05, { house: 26, shop: 8 }], jars: [1.3, 0.8, { house: 20 }], tubs: [1.7, 0.7, { house: 22, shop: 18 }],
+  ...(european ? {} : { platform: [1.5, 1.05, { house: 26, shop: 8 }], jars: [1.3, 0.8, { house: 20 }] }), tubs: [1.7, 0.7, { house: 22, shop: 18 }],
   washing: [1.3, 0.6, { house: 18 }], bicycles: [1.5, 0.95, { house: 14, shop: 40 }], bench: [1.6, 0.5, { house: 10, shop: 34 }],
 };
 const OUT = 2.3, // metres of the way left free along a wall

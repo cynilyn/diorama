@@ -39,6 +39,31 @@ test("the same place always gets the same things, green unless a bloom is named"
   assert.equal(together(lists).trees.length, 2);
 });
 
+test("who is seated has the back a little behind the middle of the seat", () => {
+  const all = settle();
+  all.seated(1, 0.2, 3, Math.PI / 2);
+  const [{ x, y, z, ux, uz, sits }] = all.list.people;
+  assert.ok(sits && y === 0.2 && Math.abs(ux - 1) < 1e-9 && Math.abs(uz) < 1e-9);
+  assert.ok(x < 1 && x > 1 - 0.1 / UNIT && Math.abs(z - 3) < 1e-9);
+});
+
+test("who sits on a chair is as high as the chair, also where nothing is paved", () => {
+  const site = { key: "chair", x: 0, z: 0, box: [-0.02, 0.02, -0.02, 0.02], draw(b) {
+    b.box(0, 0.42, 0, 0.42, 0.06, 0.42, 0x8c5a43, 0, true);
+    b.seated(0, 0, 0, 0);
+    b.person(1, 0, 0, 0);
+  } };
+  regionalSites.push(site);
+  try {
+    const { people } = createRegionalModels(() => 0.05, new T.MeshLambertMaterial()).life,
+      [seated, standing] = people.slice(-2);
+    assert.ok(seated.sits && Math.abs((seated.y - 0.05) / VERTICAL - 0.36) < 0.01, `${(seated.y - 0.05) / VERTICAL} m above the ground`);
+    assert.equal(standing.y, 0.05);
+  } finally {
+    regionalSites.pop();
+  }
+});
+
 test("every model of the example plants and peoples its own place", () => {
   const { life } = createRegionalModels(regionGround, new T.MeshLambertMaterial());
   for (const [key, least] of [["trees", 10], ["shrubs", 8], ["people", 20]])

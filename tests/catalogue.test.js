@@ -15,8 +15,8 @@ const text = readFileSync(join(skill, "docs/catalogue.md"), "utf8"),
 
 test("whatever a plan can name has a line in the catalogue", () => {
   const told = new Set([...text.matchAll(/`"?([a-z0-9]+)"?`/gi)].map(([, word]) => word));
-  const { known, look, tall, sport, water } = KINDS,
-    all = [...known, ...Object.values(look).flat(), ...tall, ...sport.filter(Boolean), ...water,
+  const { known, look, tall, sport, water, landmark } = KINDS,
+    all = [...known, ...Object.values(look).flat(), ...tall, ...landmark, ...sport.filter(Boolean), ...water,
       ...Object.keys(ZONES).filter((zone) => !["sea", "station", "school", "jetty", "seaside"].includes(zone))];
   assert.ok(all.length > 40);
   assert.deepEqual(all.filter((word) => !told.has(word)), [], "add a line to docs/catalogue.md");

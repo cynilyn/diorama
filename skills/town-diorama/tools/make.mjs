@@ -25,11 +25,12 @@ export const sameViews = (last, now) => {
 };
 
 /** What to say of a town in which hardly a place has a name, or null. Small models leave it at one hall. */
-export function thinOf({ size, sites = [], island = [] }) {
-  const named = sites.filter(({ known }) => known).length,
+export function thinOf({ size, theme, sites = [], island = [], landmarks = [] }) {
+  const old = theme === "european",
+    named = old ? landmarks.length : sites.filter(({ known }) => known).length,
     wide = island.length ? Math.max(...[0, 1].map((k) => Math.max(...island.map((q) => q[k])) - Math.min(...island.map((q) => q[k])))) : size,
     least = Math.round(wide / 100);
-  return named >= least ? null : `Advice, not a fault: only ${named} of the places have a name (\`known\`), and a town of ${Math.round(wide)} m looks alike everywhere with fewer than ${least}. Unless a lonely place was asked for, add some of different kinds near the middle, such as a market, a school, an office, a bathhouse, a church or an inn, see docs/catalogue.md.`;
+  return named >= least ? null : `Advice, not a fault: ${old ? `there are only ${named} \`landmarks\`` : `only ${named} of the places have a name (\`known\`)`}, and a town of ${Math.round(wide)} m looks alike everywhere with fewer than ${least}. Unless a lonely place was asked for, add some of different kinds near the middle, such as ${old ? "a square, a church, a townhall, a second chapel, or a windmill, a vineyard and a ruin around them" : "a market, a school, an office, a bathhouse, a church or an inn"}, see docs/catalogue.md.`;
 }
 
 /** Makes a town, see above. Returns whether it is sound, and tells about it with `say`. */

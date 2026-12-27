@@ -8,6 +8,7 @@ import { footprint } from "./building-types.js";
 import { beyond, indexBoxes } from "./box-index.js";
 import { corners } from "./fuel-stations.js";
 import { pavementOf } from "./road-metres.js";
+import { european } from "./theme.js"; // whose gardens lie open
 
 /** What counts as a house with a plot of its own: up to three storeys, of `least` to `most` m². */
 const HOME = { least: 24, most: 260, high: 16 };
@@ -103,7 +104,7 @@ function plan(map, unit) {
     heart = ([x0, x1, z0, z1]) => [(x0 + x1) / 2, (z0 + z1) / 2];
   const offices = new Set((map.fuel ?? []).map(({ office }) => office)); // of petrol stations
   const homes = solids.filter(({ b, box }) => {
-    if (b.type !== 0 || b.known || b.h >= HOME.high || offices.has(b.p)) return false;
+    if (european || b.type !== 0 || b.known || b.h >= HOME.high || offices.has(b.p)) return false;
     const area = footprint(b.p, unit),
       [x, z] = heart(box);
     return area >= HOME.least && area <= HOME.most &&

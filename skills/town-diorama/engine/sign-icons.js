@@ -54,7 +54,11 @@ export const iconOf = Object.fromEntries(Object.entries({
   mug: "호프", cake: "피자", scissors: "미용실 이발소", glasses: "안경", tooth: "치과", heart: "의원 내과", pill: "약국", eye: "안과", leaf: "한의원 채소 반찬 방앗간", book: "책방 독서실 만화방 영어학원",
   pencil: "학원 수학학원 문구", palette: "미술학원 공방", note: "피아노", mike: "노래방", key: "열쇠", house: "부동산 민박 자재", shirt: "세탁소 옷수선 한복", flower: "꽃집 네일", apple: "과일", bag: "슈퍼 편의점 잡화",
   wrench: "철물점 공구 카센터 목공소", bike: "자전거", tyre: "타이어", shoe: "신발", clock: "시계", camera: "사진관 스튜디오", weights: "헬스 태권도", ball: "당구장", bulb: "전파사", moon: "이불 여관", cone: "아이스크림",
-}).flatMap(([icon, list]) => list.split(" ").map((word) => [word, icon])));
+}).concat(Object.entries({
+  // Those of european-words.js.
+  cup: "Café Tee", bread: "Bäckerei", cake: "Konditorei", pill: "Apotheke", flower: "Blumen", book: "Bücher", mug: "Gasthaus Wein", clock: "Uhren", glasses: "Optik", scissors: "Friseur",
+  shoe: "Schuhe", shirt: "Schneiderei", fish: "Fisch", apple: "Obst", leaf: "Gemüse", wrench: "Schmiede Tischlerei Werkzeug", cone: "Eis",
+})).flatMap(([icon, list]) => list.split(" ").map((word) => [word, icon])));
 
 /** Draws one into the square of `size` pixels at x, y, in white and black. */
 export function drawIcon(ctx, name, x, y, size) {

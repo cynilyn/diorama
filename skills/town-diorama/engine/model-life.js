@@ -2,6 +2,7 @@
 // them to those of its own streets, so that a tree on a station plaza is the same kind of
 // tree as the one across the road, with the same levels of detail and no draw call more.
 import * as T from "three";
+import { BACK } from "./neighborhood-life.js";
 
 const METRES = 150; // per unit
 
@@ -45,6 +46,11 @@ export function settle() {
     person(x, y, z, turn, size = 1) {
       const look = chance(x, z, 3);
       list.people.push({ x, z, y, ux: Math.sin(turn), uz: Math.cos(turn), walking: false, look, size });
+    },
+    /** Somebody on a chair or bench whose seat is 0.45 m above y, with the middle of the seat at x, z. */
+    seated(x, y, z, turn) {
+      const [ux, uz] = [Math.sin(turn), Math.cos(turn)];
+      list.people.push({ x: x - (ux * BACK) / METRES, z: z - (uz * BACK) / METRES, y, ux, uz, look: chance(x, z, 3), sits: true });
     },
     car(x, y, z, turn, size = 1) {
       const look = chance(x, z, 5);

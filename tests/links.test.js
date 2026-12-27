@@ -29,7 +29,7 @@ for (const name of names)
       },
       stopped = loose.filter((end) => end.road.lane && !edge(end));
     // One or two may stop at a slope, or between the houses on a hill.
-    assert.ok(lanes.length > 5 && stopped.length <= 2, `${stopped.map(({ q }) => q.map(Math.round))}`);
+    assert.ok((lanes.length > 5 || town.theme === "european") && stopped.length <= 2, `${stopped.map(({ q }) => q.map(Math.round))}`);
     for (const { road, q } of loose.filter(({ road }) => road.kind === "path")) {
       // One that has crossed a street may end behind it.
       const crossed = (o) => o.p.some((b, i) => i && road.p.some((d, k) => k && meet(o.p[i - 1], b, road.p[k - 1], d))),

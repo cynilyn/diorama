@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { areaOf, inside } from "#maker/geometry.mjs";
-import { outlinesOf, steepParts } from "#maker/slopes.mjs";
+import { outlinesOf, steepParts, TILLED } from "#maker/slopes.mjs";
 
 const square = (r, x = 0, z = 0) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]];
 
@@ -29,6 +29,10 @@ test("fields on a hillside become a meadow, but for what else lies there", () =>
   assert.ok(meadow.flat().every((n) => Math.abs(n) <= 150));
   assert.deepEqual(steepParts(field, [], () => 3, 150), []);
   assert.deepEqual(steepParts([], [], hill, 150), []);
+  // Dry fields are ploughed where a paddy would run out, but not at any slope.
+  const gentle = ([x, z]) => hill([x, z]) / 4;
+  assert.ok(steepParts(field, [], gentle, 150, TILLED.korean).length === 1 && steepParts(field, [], gentle, 150, TILLED.european).length === 0);
+  assert.equal(steepParts(field, [], hill, 150, TILLED.european).length, 1);
   // A burial ground that covers the slope keeps it, and nothing grows beyond the edge of the field.
   assert.deepEqual(steepParts(field, [square(120)], hill, 150), []);
   const [kept] = steepParts(field, [square(12, 40)], hill, 150);

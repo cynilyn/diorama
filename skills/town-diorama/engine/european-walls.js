@@ -1,0 +1,114 @@
+// The walls of an old European town, in place of those of building-types.js: plaster in warm tones, and
+// frames of dark timber with plaster between them. Windows are tall and narrow, with a cross of white
+// bars, a pale casing, and shutters or a box of flowers here and there. What is where was learnt from
+// photographs in the public domain; no house is one of those.
+
+/** The numbers are those of FAMILY in building-types.js, which the shader knows. */
+const PLASTER = 1,
+  TIMBER = 2,
+  BARN = 6;
+
+export const familyWalls = [
+  null,
+  ["#ecdcb8", "#e6c98f", "#dfae7c", "#efe6d2", "#d9b8a0", "#c9cfb4", "#e2c4b0", "#cfd3cf", "#d99b7a"],
+  ["#efe8d8", "#f2ecdf", "#e9dcc0", "#ecd9ae", "#e4d8c8"],
+  null, null, null,
+  ["#8a6a4c", "#77604a", "#94785a"],
+  null,
+];
+export const familyFor = ({ type, n }) => (type === 3 ? BARN : type === 1 ? 0 : n < 0.46 ? TIMBER : PLASTER);
+
+/**
+ * As familyGrid of building-types.js. Walls are measured in steps of 10 cm, and the shader rounds their length by the
+ * `size` of a bay. None of these may fit two and a half times or the like: a wall of 7 m with storeys of 2.8 m
+ * would have two of them in one pixel and three in the next.
+ */
+export const familyGrid = `
+          float form=floor(style/1024.+.0005);
+          vec3 relief=vec3(1.,0.,0.);
+          bool masonry=form>.5&&form<2.5;
+          if(form>5.5){size=vec2(5.003,7.003);low=vec2(.3,.6);high=vec2(.7,.78);}
+          else if(form>1.5){
+            size=vec2(look<1.5?2.203:2.603,2.803);low=vec2(look<1.5?.27:.3,.34);high=vec2(look<1.5?.73:.7,.82);glass=vec3(.05,.08,.1);
+          }else if(form>.5){
+            size=vec2(look<1.5?2.603:3.103,3.003);low=vec2(look<1.5?.31:.34,.3);high=vec2(look<1.5?.69:.66,.8);glass=vec3(.05,.08,.1);
+          }
+`;
+
+/** As familyDetail there. Every line covers its share of a pixel, so all of it fades to an even tone. */
+export const familyDetail = `
+          if(masonry){
+            vec2 m=f*cell,a=low*cell,b=high*cell,w=bayWidth;
+            float above=step(lowest,bayMetres.y)*sharp,y=bayMetres.y-rise;
+            float across=facadeStrip(a.x,b.x,m.x,w.x),up=facadeStrip(a.y,b.y,m.y,w.y);
+            float own=fract(seed*17.3),kindOf=fract(seed*41.7);
+            // The frame of a timbered house begins above a ground floor of plaster, or right on its base.
+            bool framed=form>1.5&&(shop>.5||id.y>.5||own>.6);
+            if(framed){
+              vec3 beam=own<.45?vec3(.045,.028,.02):own<.75?vec3(.12,.04,.028):vec3(.1,.062,.035);
+              float t=.1,wood=0.;
+              // Posts between the bays and beside the windows, sills below them, and a beam at every floor.
+              wood=max(facadeStrip(0.,t,m.x,w.x),facadeStrip(cell.x-t,cell.x,m.x,w.x));
+              wood=max(wood,max(facadeStrip(a.x-t*1.7,a.x,m.x,w.x),facadeStrip(b.x,b.x+t*1.7,m.x,w.x)));
+              wood=max(wood,max(facadeStrip(0.,t*2.,m.y,w.y),facadeStrip(cell.y-t,cell.y,m.y,w.y)));
+              wood=max(wood,facadeStrip(a.y-t*1.7,a.y,m.y,w.y));
+              // Braces: a slanting post in the bays at both ends, and crosses below some windows.
+              float lean=cell.x,foot=a.y-t;
+              bool end=id.x<.5||id.x>count.x-1.5;
+              float thick=max(t*.9,.5*max(w.x,w.y));
+              if(end){
+                float slant=id.x<.5?m.x:cell.x-m.x;
+                float reach=a.x-t,d=abs(slant-reach*clamp(m.y/cell.y,0.,1.));
+                wood=max(wood,(1.-smoothstep(thick*.6,thick*1.1,d))*step(slant,reach+t));
+              }
+              if(m.y<foot&&fract(roll*9.7+own)<.5){
+                float k=m.y/foot*lean,d=min(abs(m.x-k),abs(m.x-(lean-k)))*foot/length(vec2(foot,lean));
+                wood=max(wood,1.-smoothstep(thick*.6,thick*1.1,d));
+              }
+              wood*=above*(1.-across*up);
+              paint=mix(paint,beam,mix(.32,1.,smoothstep(1.2,.3,max(w.x,w.y)))*wood*.94);
+            }else{
+              // A pale casing sets every window off from the plaster, and a band every floor.
+              float casing=facadeStrip(a.x-.17,b.x+.17,m.x,w.x)*facadeStrip(a.y-.1,b.y+.2,m.y,w.y);
+              vec3 trim=kindOf<.3?vec3(.36,.2,.14):min(diffuseColor.rgb*1.18+.08,vec3(.9));
+              paint=mix(paint,trim,max(casing-across*up,0.)*above*.85);
+              if(id.y>.5||shop>.5)paint=mix(paint,min(diffuseColor.rgb*1.15+.05,vec3(.88)),facadeStrip(0.,.16,m.y,w.y)*above*.8);
+              float edge=min(bayMetres.x,wide-bayMetres.x);
+              if(kindOf>.62)paint=mix(paint,min(diffuseColor.rgb*1.15+.05,vec3(.88)),facadeStrip(-9.,mix(.32,.5,step(.5,fract(y/.9))),edge,w.x)*above*.75);
+            }
+            // White bars: one upright and one across, above the middle.
+            float bars=max(facadeStrip(-.035,.035,m.x-mix(a.x,b.x,.5),w.x)*up,facadeStrip(-.035,.035,m.y-mix(a.y,b.y,.64),w.y)*across);
+            float rim=across*up-facadeStrip(a.x+.07,b.x-.07,m.x,w.x)*facadeStrip(a.y+.06,b.y-.06,m.y,w.y);
+            bars=max(bars,max(rim,0.));
+            pane*=1.-.85*bars*above;
+            paint=mix(paint,vec3(.8,.78,.72),bars*above*.9);
+            // Shutters stand open on both sides.
+            float leaf=min(.46,a.x-.2);
+            if(fract(seed*7.3)<.5&&leaf>.2){
+              vec3 coat=kindOf<.3?vec3(.045,.13,.075):kindOf<.55?vec3(.2,.045,.03):kindOf<.8?vec3(.075,.13,.18):vec3(.14,.085,.045);
+              float open=(facadeStrip(a.x-.04-leaf,a.x-.04,m.x,w.x)+facadeStrip(b.x+.04,b.x+.04+leaf,m.x,w.x))*up*above;
+              coat*=1.-.35*facadeStrip(0.,.05,fract(m.y/.14)*.14,w.y)*(1.-smoothstep(.04,.12,w.y));
+              paint=mix(paint,coat,open*.95);
+            }
+            // Flowers in a box on some of the sills.
+            if(fract(roll*13.1+seed*3.)<.34&&(id.y>.5||shop>.5)){
+              float box=facadeStrip(a.x-.06,b.x+.06,m.x,w.x)*above;
+              float bloom=fract(sin(dot(floor(bayMetres/.13),vec2(12.9898,78.233)))*43758.5453);
+              vec3 plant=bloom<.45?vec3(.09,.2,.045):kindOf<.5?vec3(.62,.06,.05):vec3(.66,.2,.3);
+              float leaves=facadeStrip(a.y-.2,a.y+.16,m.y,w.y)*box;
+              paint=mix(paint,vec3(.16,.075,.04),facadeStrip(a.y-.34,a.y-.16,m.y,w.y)*box);
+              paint=mix(paint,plant,leaves*.92);pane*=1.-leaves;
+            }
+            // A base of field stones, and damp above it.
+            float stone=1.-smoothstep(-.5,.5,(y-.6)/w.y);
+            if(shop<.5)paint=mix(paint,vec3(.33,.3,.26)*(.8+.4*fract(sin(dot(floor(vec2(bayMetres.x/.5+.5*step(.5,fract(y/.5)),y/.25)),vec2(39.3468,11.135)))*24634.63)),stone*.85);
+            paint*=mix(vec3(.8,.82,.86),vec3(1.),smoothstep(0.,2.,y));
+            // The eaves throw their shade on the top of the wall.
+            paint*=1.-.32*facadeStrip(tall-.75,tall+9.,bayMetres.y,w.y);
+          }else if(form>5.5){
+            // Barns: upright boards, and a wide gate in every other bay.
+            float board=fract(bayMetres.x/.28);
+            paint*=1.-.35*facadeStrip(0.,.12,board,bayWidth.x/.28)*(1.-smoothstep(.12,.3,bayWidth.x));
+            paint=mix(paint,vec3(.33,.3,.26),(1.-smoothstep(-.5,.5,(bayMetres.y-rise-.8)/bayWidth.y))*.85);
+          }
+`;

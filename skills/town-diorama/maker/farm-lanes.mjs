@@ -3,7 +3,7 @@
 import { ROAD_METRES } from "../engine/road-metres.js";
 import { gap, inside, lengthOf, toLine } from "./geometry.mjs";
 
-const RURAL = new Set(["farm", "wood"]),
+const RURAL = new Set(["farm", "wood", "meadow"]),
   STEP = 5, // metres between two places that are looked at
   BESIDE = 14, // metres to each side that have to be fields as well, a row of lots
   LEAST = 45, // metres of a track. Shorter ones would only look like a gap in the pavement

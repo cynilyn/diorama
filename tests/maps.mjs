@@ -1,6 +1,7 @@
 // Lays towns with the rules of one copy of the skill and prints a mark of each map, for verify.mjs:
 //   node tests/maps.mjs <folder of the skill> [part] [of how many parts]
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -47,6 +48,8 @@ for (const name of ["noeulpo", "deulmaru", "solyeoul"]) {
   const { plan } = await load(`examples/${name}/plan.mjs`);
   for (const seed of [plan.seed, 5, 6]) towns[`${name}, seed ${seed}`] = { ...plan, seed };
 }
+// The other styles. The rules of before may not have them yet.
+for (const name of ["fellenbruck", "wanhoi"]) if (existsSync(join(skill, `examples/${name}/plan.mjs`))) towns[name] = (await load(`examples/${name}/plan.mjs`)).plan;
 towns.moeum = (await import(new URL("./towns/moeum/plan.mjs", import.meta.url).href)).plan;
 for (let n = 1; n <= 16; n++) towns[`by chance ${n}`] = free(byChance(n));
 

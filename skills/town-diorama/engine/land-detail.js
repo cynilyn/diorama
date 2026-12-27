@@ -4,6 +4,8 @@
 // shader takes such pixels for water.
 
 import { inside } from "./block-paving.js";
+import { LOOKS, USES } from "./european-fields.js";
+import { european } from "./theme.js";
 
 export const UNIT = 150; // metres
 export const FIELD = 240; // metres, one tile of farmland
@@ -64,6 +66,8 @@ export const town = new Set([
  * Korean land consolidation. In early summer the rice stands close, and the plots that were
  * planted last still show their water. Only the few `dry` fields have ridges, which `across`
  * turns. A lower dike parts some paddies at the share `dike` of their length.
+ * Those of a European town tell their `use`, see european-fields.js, the strength of their `rows`, and may have a tone
+ * `far` away.
  */
 export function fieldPlots() {
   const widths = [
@@ -87,12 +91,19 @@ export function fieldPlots() {
         across: n === 9,
         dike: dry || (i + j) % 3 === 2 ? 0 : 0.35 + 0.1 * ((i * 2 + j) % 4),
       };
+      if (european) {
+        const use = USES[j][i],
+          { tones, rows, far } = LOOKS[use];
+        Object.assign(plot, { use, crop: use, dike: 0, tone: tones[i % tones.length], far, rows });
+      }
       x += w;
       return plot;
     });
   });
 }
 
+/** The tone of the rows on European plots. */
+const ROWS = { stubble: "#a88f47", green: "#5c8038", ploughed: "#7d6547" };
 /** What stands on the ridges of the dry plots, in turn: how far apart the ridges are, how wide each is, and the tone and the size of its plants. */
 const ROW = FIELD / 512; // metres between two rows of rice: four pixels, so that they melt into one even tone from afar
 const ridges = [
@@ -100,11 +111,30 @@ const ridges = [
   { every: 3 * ROW, wide: 0.85, film: true, plant: 0.4, dash: [0.02, 0.62], leaf: "#5c8a3c", light: "#86ad55" }, // peppers in black film
   { every: 2 * ROW, wide: 0.6, plant: 0.45, dash: [0.5, 0.22], leaf: "#5f8a3f", light: "#8bab58" }, // beans and potatoes
 ];
+/** One plot of a European town. From a `distant` place the vines are not drawn that stand on it, so that it has their tone. */
+function drawPlot(plot, { rect, lines, dab, rand, distant }) {
+  const { x, z, w, d, use, tone, far = tone, rows } = plot;
+  rect(distant ? far : tone, 1, x, z, w, d);
+  // Drills or furrows, and the two wheels of a cart every some metres.
+  if (rows) {
+    lines(plot, { every: 2 * ROW, wide: 0.36, from: 0.3, tone: ROWS[use], alpha: rows });
+    if (use !== "ploughed") for (const from of [4, 5.4]) lines(plot, { every: 11.25, wide: 0.3, from, tone: fieldTones.rut, alpha: 0.45 });
+  }
+  // The soil is not the same everywhere, and grass grows in tufts.
+  for (let i = 0; i < 26; i++) {
+    const r = 1 + 2.4 * rand();
+    dab(x + r + (w - 2 * r) * rand(), z + r + (d - 2 * r) * rand(), r, i % 2 ? fieldTones.straw : fieldTones.weed, 0.07);
+  }
+  if (use === "meadow") for (let i = 0; i < 260; i++) dab(x + 0.3 + (w - 0.6) * rand(), z + 0.3 + (d - 0.6) * rand(), 0.14 + 0.2 * rand(), i % 3 ? fieldTones.weed : fieldTones.straw, 0.4);
+  // Long grass at the edges.
+  rect(fieldTones.shade, 0.35, x, z, 0.4, d);
+  rect(fieldTones.shade, 0.35, x, z, w, 0.4);
+}
 /**
  * The plots with all that grows on them: rice in rows, the water between plants that were just set, ridges
  * of vegetables, banks with grass on them, the ruts of the track, and beside it the ditch that brings the water.
  */
-function drawField(ctx, pixels) {
+function drawField(ctx, pixels, distant = false) {
   const k = pixels / FIELD,
     rand = sequence(2203),
     dab = dabber(ctx, pixels, FIELD),
@@ -145,6 +175,10 @@ function drawField(ctx, pixels) {
   rect(fieldTones.ditch, 1, 0, TRACK - 0.2, FIELD, 0.5);
   let dry = 0;
   for (const plot of fieldPlots()) {
+    if (plot.use) {
+      drawPlot(plot, { rect, lines, dab, rand, distant });
+      continue;
+    }
     const { x, z, w, d, crop, tone, dike } = plot;
     rect(tone, 1, x, z, w, d);
     if (crop === "dry") {
@@ -371,11 +405,12 @@ export function landTextures(context, rand) {
     wood = (k) => Math.round((WOOD / UNIT) * k),
     meadow = (k) => Math.round((MEADOW / UNIT) * k),
     seed = 1 + Math.floor(rand() * 2 ** 31),
-    near = tile(field(density.near), drawField);
+    near = tile(field(density.near), (ctx, size) => drawField(ctx, size)),
+    distant = european ? tile(field(density.near), (ctx, size) => drawField(ctx, size, true)) : near;
   return {
     near,
     // The same picture, halved twice: each pixel then holds the average of a row.
-    far: [2, 4].reduce((image, by) => tile(field(density.near) / by, (ctx, size) => ctx.drawImage(image, 0, 0, size, size)), near),
+    far: [2, 4].reduce((image, by) => tile(field(density.near) / by, (ctx, size) => ctx.drawImage(image, 0, 0, size, size)), distant),
     wood: tile(wood(density.wood), (ctx, size) => drawBushes(ctx, size, sequence(seed))),
     woodFar: tile(wood(density.woodFar), (ctx, size) => drawBushes(ctx, size, sequence(seed))),
     meadow: tile(meadow(density.meadow), (ctx, size) => drawMeadow(ctx, size)),

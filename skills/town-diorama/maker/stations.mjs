@@ -1,6 +1,7 @@
 // Room for the small station of engine/small-station.js. A plan tells no more than its name and place. The
 // railway is made straight and level there, the side with more room gets the house and the forecourt,
 // and nothing else is built on their ground.
+import { groundsOf } from "./landmarks.mjs";
 import { along, between, curve, gap, grown, inside, lengthOf, meet, rectangle, toLine } from "./geometry.mjs";
 
 /** Metres that the station takes: half of its length, what lies behind its platforms, and how far the forecourt reaches. */
@@ -98,7 +99,7 @@ export function withStations(plan) {
     }
     const lines = streets.map((street) => (street.straight ? street.p : curve(street.p))),
       things = [...sites.filter(({ buildings }) => buildings.length).map(({ keep }) => keep), ...plan.parking, ...plan.ranges, ...plan.pitches.map(([px, pz, , wide, deep, turn]) => rectangle(px, pz, wide, deep, turn)),
-        ...plan.playgrounds.map((q) => rectangle(...q, 12, 12)), ...plan.fuel.map((q) => rectangle(...q, 24, 24)), ...(plan.sea.length ? [plan.sea] : []), ...taken],
+        ...plan.playgrounds.map((q) => rectangle(...q, 12, 12)), ...plan.fuel.map((q) => rectangle(...q, 24, 24)), ...(plan.sea.length ? [plan.sea] : []), ...groundsOf(plan.landmarks), ...taken],
       others = [...plan.streams, ...plan.underpasses, ...plan.flyovers].map(({ p }) => p),
       free = sites.filter(({ buildings, keep }) => !buildings.length && !taken.includes(keep)).map(({ keep }) => keep);
     // Ground that the plan keeps free on one side tells where the house belongs.

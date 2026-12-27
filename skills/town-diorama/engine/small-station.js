@@ -5,6 +5,8 @@
 // forecourt to the south of it. `turn` turns all of it, in radians counterclockwise. maker/stations.mjs chooses
 // it, and keeps the ground free: 138 m along the line, from 12 m behind it to 56 m before it.
 
+import { european } from "./theme.js";
+
 const WHITE = 0xf1ede2,
   CREAM = 0xe2d6bf,
   STONE = 0xcfcabb,
@@ -14,7 +16,8 @@ const WHITE = 0xf1ede2,
   GLASS = 0x86aeb8,
   GLASS_DARK = 0x4d6a76,
   ROOF = 0x9a5240,
-  CANOPY = 0x557f86,
+  CANOPY = european ? 0x55604f : 0x557f86,
+  TOWER = european ? 0xa5694c : 0x86aeb8, // of the footbridge: brick in an old town, glass elsewhere
   YELLOW = 0xe3bd52,
   WOOD = 0x9b7452,
   RIDGE = 0x7c3f31,
@@ -52,7 +55,7 @@ function bridge(b) {
   // Two towers of stairs and lifts, and a glazed way between them.
   for (const side of [-1, 1]) {
     const z = side * (PLATFORM + 0.4);
-    b.box(BRIDGE + 3.4, 4.6, z, 3.2, 7.4, 3.2, GLASS);
+    b.box(BRIDGE + 3.4, 4.6, z, 3.2, 7.4, 3.2, TOWER);
     b.box(BRIDGE + 3.4, 2.4, z + side * 1.64, 1.4, 2.2, 0.1, WHITE, 0, true, true);
     b.box(BRIDGE + 3.4, 8.5, z, 3.6, 0.4, 3.6, CANOPY);
     // The steps overlap, so that they read as one flight.
@@ -60,7 +63,7 @@ function bridge(b) {
     b.box(BRIDGE - 2.2, 3.4, z, 0.4, 4.6, 0.4, STEEL, 0, true);
   }
   b.box(BRIDGE, 5.8, 0, 3.4, 0.4, 2 * PLATFORM + 3.6, STONE);
-  b.box(BRIDGE, 7, 0, 3.2, 2, 2 * PLATFORM + 3.4, GLASS);
+  b.box(BRIDGE, 7, 0, 3.2, 2, 2 * PLATFORM + 3.4, TOWER);
   for (const x of [-1.64, 1.64]) for (const z of spread(5.6, 5)) b.box(BRIDGE + x, 7.1, z, 0.1, 0.9, 1.5, WHITE, 0, true, true);
   b.roof(BRIDGE, 8.4, 0, 3.8, 0.7, 2 * PLATFORM + 4, CANOPY, { top: [0.8, 2 * PLATFORM + 4] });
 }

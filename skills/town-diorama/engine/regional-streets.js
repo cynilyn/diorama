@@ -4,6 +4,7 @@ import { regulars } from "#town/places.js";
 import data from "#town/streets.json";
 import { PARAPET } from "./deck-parapets.js";
 import { districtThemes, themeAt } from "./district-themes.js";
+import { european } from "./theme.js";
 import { carOf, drawVehicle, greenLight, placeTraffic, VEHICLES } from "./lane-life.js";
 import { noise } from "./region-facades.js";
 import { finish, flatPieces, roadPaintSteps } from "./road-paint.js";
@@ -65,6 +66,8 @@ const ink = {
   skin: color("#d9a883"),
   hair: color("#3a2e28"),
 };
+/** Those of a stop in a European town. */
+const old = { iron: color("#2c4238"), board: color("#7d5a40"), plank: color("#94704f"), roof: color("#5f7f70"), eave: color("#4d6a5d"), sign: color("#f0c419"), mark: color("#1e6b43") };
 const coats = ["#c9574a", "#3f8086", "#5c6fa3", "#e0a13a", "#8a6a9c", "#f0ebdd"].map(color);
 const liveries = Object.fromEntries(
   Object.values(districtThemes).map(({ id, accent, trim }) => [
@@ -730,6 +733,20 @@ export function crossingsOf(index) {
   for (const [x, z] of data.stops) stops.push(placeStop(index, x, z, stops));
   return { zebras, stops, signals: data.signals.map(([x, z]) => ({ node: [x, z], arms: placeSignals(index, x, z) })) };
 }
+/** Every lamp that streetSteps() will draw in `chunks`, [{ x, z, roads }], for the light below them. */
+export function lampsOf(map, chunks, ground, compact, occupied) {
+  const index = indexOf(map, ground, occupied);
+  return chunks.flatMap((chunk) => {
+    const { stops, signals } = streetsIn(chunk),
+      placed = [],
+      lights = [];
+    for (const [x, z] of stops) placed.push(placeStop(index, x, z, placed));
+    for (const [x, z] of signals) for (const spot of placeSignals(index, x, z)) if (!sameLight(lights, spot)) lights.push(spot);
+    return placeLamps(index, chunk, [CHUNK_W, CHUNK_D], { stops: placed, lights, nodes: data, drives: map.drives }, compact);
+  });
+}
+/** Whether one of the `lights` already serves the lane of a spot. */
+const sameLight = (lights, { x, z, ax, az }) => lights.some((o) => Math.hypot(o.x - x, o.z - z) * METRES < 6 && o.ax * ax + o.az * az > 0.8);
 /** The level to stand on anywhere in the town. */
 export const footingOf = (index, ground, [x0, x1, z0, z1]) =>
   createFooting(index, ground, data.crossings, [x0 - WALK_REACH, x1 + WALK_REACH, z0 - WALK_REACH, z1 + WALK_REACH]);
@@ -754,7 +771,7 @@ export function zebraAt(index, [x, z], others) {
 
 // Vertices of one stop at each level of detail, and what all stops may use. A
 // crowded chunk gets plainer shelters, never fewer.
-const COST = [160, 210, 390];
+const COST = european ? [165, 300, 535] : [160, 210, 390];
 // Most vertices of a crossing, on desktop and on phones, and of a traffic light.
 const CROSSING_COST = [68, 48],
   LIGHT_COST = 76;
@@ -969,6 +986,7 @@ export function* streetSteps(batch, chunk, map, ground, compact = false, occupie
       { accent: roof, trim } = liveries[theme];
 
     block(x, z, ex, ez, along, across, low - 0.02, floor, ink.kerb, ink.paving);
+    if (european) return oldStop();
     pane(0, rear, fx, fz, half);
     pane(half, 0, ex, ez, depth / 2);
     if (level) {
@@ -1027,21 +1045,70 @@ export function* streetSteps(batch, chunk, map, ground, compact = false, occupie
     for (const way of [1, -1])
       sheet(...at(post + way * 0.12, kerb), ex * way, ez * way, 0.3, up(2.55), up(2.82), ink.paper, DIM);
 
-    /** Middle of a free bay, or null where a road or a building cuts into it. */
-    function bay(side) {
-      const s = side * ((half + 0.32 + along) / 2),
-        q = side > 0 ? 0 : 0.6 - across;
-      const free = [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].every(
-        ([i, j]) => !index.blocked(...at(s + i * 0.54, q + j * 0.5), Boolean(seg)),
-      );
-      return free ? { s, q } : null;
+    return told(half * 0.3, half * 0.52, -half + 0.62);
+
+    /** What figure() and finish() want to know: the middle of the bench, half its length and the middle of the timetable. */
+    function told(middle, seat, notice) {
+      /** Middle of a free bay, or null where a road or a building cuts into it. */
+      function bay(side) {
+        const s = side * ((half + 0.32 + along) / 2),
+          q = side > 0 ? 0 : 0.6 - across;
+        const free = [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].every(
+          ([i, j]) => !index.blocked(...at(s + i * 0.54, q + j * 0.5), Boolean(seg)),
+        );
+        return free ? { s, q } : null;
+      }
+      return {
+        theme, box, face, stop, node, at, up, floor,
+        bench: { s: middle, q: rear + 0.42, half: seat },
+        reader: { s: notice + 0.2, q: rear + 0.95 }, // in front of the timetable
+        bays: { 1: bay(1), "-1": bay(-1) },
+      };
     }
-    return {
-      theme, box, face, stop, node, at, up, floor,
-      bench: { s: middle, q: rear + 0.42, half: seat },
-      reader: { s: notice + 0.2, q: rear + 0.95 }, // in front of the timetable
-      bays: { 1: bay(1), "-1": bay(-1) },
-    };
+
+    /** A hut of planks and iron under a pitched roof, without anything electric. */
+    function oldStop() {
+      const spot = (s, q, h) => raised(at(s, q), up(h)),
+        [S, Q, eave, ridge] = [half + 0.28, front + 0.26, 2.3, 2.95],
+        [seat, middle, notice] = [half * 0.52, half * 0.3, -half + 0.62];
+      box(0, rear, half, 0.05, 0, 1.05, old.board, old.plank);
+      pane(0, rear, fx, fz, half);
+      if (level) {
+        for (const s of [-half, half]) for (const q of [rear, front - 0.1]) box(s, q, 0.06, 0.06, 0, eave, old.iron);
+        for (const s of [-half, half]) box(s, rear + 0.3, 0.04, 0.3, 0, 1.05, old.board, old.plank);
+      }
+      if (level > 1) {
+        // Planks, bars of the panes, and a board under the eaves.
+        for (let i = 1; i < 6; i++) box(-half + (2 * half * i) / 6, rear + 0.06, 0.015, 0.02, 0.05, 1.03, old.iron);
+        for (const s of [-half / 3, half / 3]) box(s, rear, 0.03, 0.04, 1.05, eave, old.iron);
+        for (const q of [front - 0.1, rear]) box(0, q, half, 0.04, eave - 0.2, eave, old.iron);
+      }
+      // The roof, its ends and its underside.
+      facet([spot(-S, 0, ridge), spot(-S, Q, eave), spot(S, Q, eave), spot(S, 0, ridge)], old.roof);
+      facet([spot(S, 0, ridge), spot(S, -Q, eave), spot(-S, -Q, eave), spot(-S, 0, ridge)], old.roof);
+      facet([spot(S, -Q, eave), spot(S, 0, ridge), spot(S, Q, eave)], old.eave);
+      facet([spot(-S, Q, eave), spot(-S, 0, ridge), spot(-S, -Q, eave)], old.eave);
+      plate(...raised(at(0, 0), up(eave)), ex, ez, S, Q, old.plank, -1);
+
+      box(middle, rear + 0.42, seat, 0.2, level > 1 ? 0.44 : 0, 0.52, ink.wood);
+      if (level > 1) for (const s of [-0.7, 0.7]) box(middle + s * seat, rear + 0.42, 0.05, 0.16, 0, 0.44, old.iron);
+      box(notice, rear + 0.06, 0.4, 0.03, 1.05, 2, old.board);
+      face(notice, rear + 0.11, 0.36, 1.12, 1.95, ink.paper, DIM);
+      if (level > 1) for (const y of [1.24, 1.42, 1.6]) face(notice, rear + 0.14, 0.26, y, y + 0.06, ink.row);
+
+      // A post with a round sign at the front of the bus, over a board with the hours.
+      const post = -half - 0.75,
+        kerb = poleOf(stop.size);
+      box(post, kerb, 0.04, 0.04, 0, 3.05, old.iron);
+      for (const way of [1, -1]) {
+        const disc = Array.from({ length: 10 }, (_, i) => (way * i * Math.PI) / 5).map((a) => spot(post + way * 0.045, kerb - 0.34 * Math.cos(a), 2.72 + 0.34 * Math.sin(a)));
+        facet(disc, old.sign);
+        for (const [q, wide, y0, y1] of [[-0.12, 0.035, 2.54, 2.9], [0.12, 0.035, 2.54, 2.9], [0, 0.12, 2.69, 2.75]])
+          sheet(...at(post + way * 0.065, kerb + q), ex * way, ez * way, wide, up(y0), up(y1), old.mark, SOLID);
+        sheet(...at(post + way * 0.06, kerb), ex * way, ez * way, 0.2, up(1.35), up(1.85), ink.paper, DIM);
+      }
+      return told(middle, seat, notice);
+    }
   }
 
   /** A flat piece of three or four corners, counterclockwise as seen from outside. */
@@ -1221,6 +1288,7 @@ export function* streetSteps(batch, chunk, map, ground, compact = false, occupie
    * before any stop gets its next. Returns the number of steps drawn.
    */
   function decorate(sites, room) {
+    if (european) return 0; // screens and food carts, which such a town has not
     let props = 0;
     for (let k = 0; k < (compact ? 2 : 4); k++)
       for (const { theme, box, face, bays } of sites) {
@@ -1321,12 +1389,7 @@ export function* streetSteps(batch, chunk, map, ground, compact = false, occupie
   const lights = [];
   function light(spot) {
     const { x, z, ax, az, rx, rz, w, seg, oneWay, lane } = spot;
-    if (
-      lights.some(
-        (o) => Math.hypot(o.x - x, o.z - z) * METRES < 6 && o.ax * ax + o.az * az > 0.8,
-      )
-    )
-      return;
+    if (sameLight(lights, spot)) return;
     lights.push(spot);
     const foot = seg.deck ? index.surface(seg, x, z) : standing(x, z);
     // The arm stays clear of a road that is higher than its verge.
@@ -1451,6 +1514,7 @@ export function* streetSteps(batch, chunk, map, ground, compact = false, occupie
     crossings: zebras.length,
     lights: lights.length,
     lamps: lamps.length,
+    lanterns: lamps,
     traffic, props, paint, lampVertices, finishVertices, waiting, level, covered,
     /** For street-people.js and car-fleet.js: the roads, the level of the pavement, crossings, stops and cars. */
     scene: { index, standing, zebras, sites: placed, cars },

@@ -1,26 +1,32 @@
 import * as T from "three";
 import { planted } from "#town/places.js";
 import { sites } from "./town-sites.js";
-import { isMajor, isStreet } from "./road-flow.js";
+import { hasLamps, LAMP_STEP as STEP, LANTERN_OUT } from "./lamp-rhythm.js";
+import { isStreet } from "./road-flow.js";
+import { european } from "./theme.js";
 
 // LED street lamps along the main roads of the regional close-up. They join the mesh
 // of a chunk and glow through the codes of its shader, so they add no light, draw
-// call or texture and nothing per frame. The map has no lamps; the rhythm is invented.
+// call or texture and nothing per frame. The map has no lamps; the rhythm is invented. A European
+// town has lanterns on iron posts instead.
 
 const METRES = 150, // per unit
   VERTICAL = 1.65 / METRES;
 const LIT = -3; // code of the `facade` attribute, see buildingMaterial() in region.js
 
 /** Vertices of one lamp, and the most lamps of a chunk. */
-export const LAMP_COST = { desktop: 88, compact: 48 };
+export const LAMP_COST = european ? { desktop: 100, compact: 40 } : { desktop: 88, compact: 48 };
 export const LAMP_LIMIT = { desktop: 110, compact: 36 };
-/** Metres along a road from one lamp to the next, which stands on the other side. */
-const STEP = { desktop: 32, compact: 64 };
-
-const KINDS = new Set(["tertiary", "secondary", "primary", "trunk"]);
-const VERGES = [0.8, 1.2], // metres from the carriageway to the post, in line with the trees
+const KINDS = new Set(["tertiary", "secondary", "primary", "trunk", ...(european ? ["minor"] : [])]);
+const VERGES = european ? [LANTERN_OUT] : [0.8, 1.2], // metres from the carriageway to the post, in line with the trees
   SHIFTS = [0, 4, -4, 8, -8]; // metres along the road, to step aside
-const BORDER = 0.055; // units; the crowns of the next chunk reach 0.05 over the border
+const MOUTH = 5.5; // metres from a wider street to the first lantern of a lane, behind those who walk along it
+// Units; the crowns of the next chunk reach 0.05 over the border. A European town has few trees along its streets, and
+// there a whole pavement beside a border would stay dark.
+const BORDER = european ? 0.012 : 0.055;
+// Units that a road may run beyond a chunk whose ground its lanterns stand on.
+const BESIDE = european ? 0.045 : 0;
+const ROOM = european ? 1.5 : 2.5; // metres around a post without a model or a tram that passes
 const FOREIGN = 30; // metres around a stop or signal node that another chunk places
 
 // Subway entrances only take the ground they stand on, and a lot has its own outline.
@@ -44,6 +50,7 @@ export const reserved = (x, z) =>
 const color = (hex) => new T.Color(hex);
 const METAL = color("#69757a"),
   HOOD = color("#3f4c52"),
+  IRON = color("#2b3134"),
   GLOW = color("#fff0cf");
 
 /** Metres from..to of a segment that lie in a rectangle, or null. */
@@ -88,10 +95,10 @@ export function placeLamps(index, chunk, [wide, deep], { stops, lights, nodes, d
   let total = 0;
   for (const road of roads) {
     // A ramp is 7 m wide, whatever its kind.
-    if (road.bridge || !isMajor(road) || road.flow?.bus || !KINDS.has(road.kind)) continue;
+    if (road.bridge || !hasLamps(road) || road.flow?.bus || !KINDS.has(road.kind)) continue;
     const line = index.segments(road);
     for (const seg of line) {
-      const span = clip(seg, x0, x1, z0, z1);
+      const span = clip(seg, x0 - BESIDE, x1 + BESIDE, z0 - BESIDE, z1 + BESIDE);
       if (!span) continue;
       total += span[1] - span[0];
       pieces.push({ seg, line, span });
@@ -120,7 +127,7 @@ export function placeLamps(index, chunk, [wide, deep], { stops, lights, nodes, d
       if (o.deck) return d < o.w / 2 + 3;
       if (o.kind === "rail") return d < Math.max(4.5, o.w / 2) + 2;
       const across = isStreet(o) && Math.abs(seg.ux * o.ux + seg.uz * o.uz) < 0.8;
-      return d < o.w / 2 + (across ? 3 : 0.7);
+      return d < o.w / 2 + (across ? (european && o.kind !== "minor" ? MOUTH : 3) : VERGES[0] - 0.1);
     });
   }
   function onPath(x, z) {
@@ -157,7 +164,7 @@ export function placeLamps(index, chunk, [wide, deep], { stops, lights, nodes, d
     // Room for the base, and none of the wall behind it.
     const reach = 1 / METRES;
     return (
-      index.occupied(x, z, 2.5) || drives(x, z, 0.5) ||
+      index.occupied(x, z, ROOM) || drives(x, z, 0.5) ||
       index.built(x, z) ||
       index.built(...head) ||
       [[-fx, -fz], [fz, -fx], [-fz, fx]].some(([u, v]) => index.built(x + u * reach, z + v * reach)) ||
@@ -165,7 +172,8 @@ export function placeLamps(index, chunk, [wide, deep], { stops, lights, nodes, d
     );
   }
   /** A lamp `at` metres along a road, on the side of `turn` unless that is a median. */
-  function lampAt(line, at, turn, verge) {
+  const beyond = (x, z, margin) => x < x0 - margin || x > x1 + margin || z < z0 - margin || z > z1 + margin;
+  function lampAt(line, at, turn, verge, margin = 0) {
     const seg = line.find((o) => at < o.from + o.l * METRES);
     if (!seg || at < 0) return null;
     const t = (at - seg.from) / METRES,
@@ -175,13 +183,13 @@ export function placeLamps(index, chunk, [wide, deep], { stops, lights, nodes, d
       out = (side * (seg.w / 2 + verge)) / METRES;
     const x = cx - seg.uz * out,
       z = cz + seg.ux * out;
-    if (x < x0 || x > x1 || z < z0 || z > z1) return null;
+    if (beyond(x, z, margin)) return null;
     const fx = side * seg.uz,
       fz = -side * seg.ux;
-    const reach = seg.w >= 12 ? 2.4 : 2;
+    const reach = european ? 0 : seg.w >= 12 ? 2.4 : 2;
     return {
       seg, x, z, fx, fz, reach,
-      tall: seg.w >= 12 ? 9.5 : 8,
+      tall: european ? 4 : seg.w >= 12 ? 9.5 : 8,
       head: [x + (fx * reach) / METRES, z + (fz * reach) / METRES],
     };
   }
@@ -196,6 +204,8 @@ export function placeLamps(index, chunk, [wide, deep], { stops, lights, nodes, d
       to = seg.from + span[1];
     for (let k = Math.max(0, Math.ceil((from - first) / step)); first + k * step < to; k++) {
       if (lamps.length >= most) return lamps;
+      // A road beside a chunk is looked at from both, and each lantern belongs to the one that it would stand in unmoved.
+      if (european && !lampAt(line, first + k * step, k % 2 ? -1 : 1, VERGES[0], BORDER)) continue;
       place: for (const shift of SHIFTS)
         for (const verge of VERGES) {
           const lamp = lampAt(line, first + k * step + shift, k % 2 ? -1 : 1, verge);
@@ -215,6 +225,7 @@ export function placeLamps(index, chunk, [wide, deep], { stops, lights, nodes, d
  * The rim of the head is a softly lit diffuser, so that a lamp seen from above is on.
  */
 export function drawLamp({ block, sheet, plate }, ground, { x, z, fx, fz, tall, reach }, compact = false) {
+  if (european) return drawLantern(block, ground, { x, z, fx, fz, tall }, compact);
   const floor = ground(x, z);
   const up = (metres) => floor + metres * VERTICAL;
   const at = (q) => [x + (fx * q) / METRES, z + (fz * q) / METRES];
@@ -233,6 +244,19 @@ export function drawLamp({ block, sheet, plate }, ground, { x, z, fx, fz, tall, 
   plate(hx, up(tall - 0.24), hz, fx, fz, half, compact ? 0.16 : 0.17, GLOW, -1, LIT);
   // The tip shines toward the road. Phones have no rim and get a taller one.
   sheet(...at(reach + half + 0.04), fx, fz, 0.16, up(tall - (compact ? 0.32 : 0.24)), up(tall - 0.06), GLOW, LIT);
+}
+
+/** A lantern on an iron post: a foot, the post, panes that glow to all sides, and a roof with a knob. */
+function drawLantern(block, ground, { x, z, fx, fz, tall }, compact) {
+  const floor = ground(x, z),
+    up = (metres) => floor + metres * VERTICAL,
+    part = (half, from, to, wall, roof = wall, kind) => block(x, z, fx, fz, half, half, from ? up(from) : floor - 0.015, up(to), wall, roof, kind);
+  if (!compact) part(0.17, 0, 0.55, IRON);
+  part(0.06, 0, tall - 0.6, IRON);
+  part(0.19, tall - 0.62, tall - 0.12, GLOW, IRON, LIT);
+  if (compact) return;
+  part(0.27, tall - 0.14, tall - 0.03, IRON);
+  part(0.12, tall - 0.04, tall + 0.14, IRON);
 }
 
 /** Whether a point lies within `margin` units of a post, its arm or its head. */

@@ -2,12 +2,16 @@
 // fork-lift and a lorry in the yards of works, small trucks, barrows and piles of goods beside the halls
 // of markets, and rolls of straw in white film, a shelter on posts, a
 // power tiller and a scarecrow at the edge of the fields. All of it is invented and keeps clear of what
-// the map has. It joins the mesh of a chunk. Lengths are in metres, points in map units.
+// the map has. The fields of a European town have things of their own, see european-fields.js. It joins the mesh of a chunk. Lengths are in metres, points in map units.
 
+import { european } from "./theme.js";
 import { Color } from "three";
 import { addBar } from "./bars.js";
 import { inside } from "./block-paving.js";
+import { AT_ROADS, drawField, onPlot } from "./european-fields.js";
+import { closestOn } from "./closest-on.js";
 import { CLAD } from "./known-places.js";
+import { FIELD, fieldPlots } from "./land-detail.js";
 import { pavementOf } from "./road-metres.js";
 import { FINISH } from "./roof-finish.js";
 
@@ -18,14 +22,14 @@ const SOLID = -1,
   EDGE = 1.5, // metres from the border of the ground
   STEEP = 0.5, // metres of fall below one of them
   STEP = 9, // metres along a road between two places at a field
-  FEW = 0.22, // share of them in use
+  FEW = european ? 0.12 : 0.22, // share of them in use
   PLOT = [38, 30], // metres of the grid in which the fields themselves are looked at
   SOME = 0.42; // share of it in use
 /** Half the length and the width that each takes, and its share among those of its list. */
 export const YARD = { containers: [6.6, 2.8, 22], pallets: [3, 2.2, 28], drums: [1.7, 1.5, 14], pipes: [3.4, 1.5, 14], forklift: [2.2, 1.2, 9], lorry: [4.3, 1.6, 13] };
-export const FARM = { bales: [4.6, 1, 12], shelter: [2.1, 2.1, 14], tiller: [2.4, 1.1, 22], scarecrow: [1, 0.8, 14] };
+export const FARM = european ? AT_ROADS : { bales: [4.6, 1, 12], shelter: [2.1, 2.1, 14], tiller: [2.4, 1.1, 22], scarecrow: [1, 0.8, 14] };
 /** And out on the fields, where white herons look for frogs. Rolls of straw lie there in autumn only, when the trees are no longer green. */
-export const PLOTS = { herons: [4.5, 3.5, 60], scarecrow: [1, 0.8, 18] };
+export const PLOTS = european ? {} : { herons: [4.5, 3.5, 60], scarecrow: [1, 0.8, 18] };
 /** Metres to the next one of the same kind. A village has a few of them, and not a row. */
 const APART = { bales: 40, shelter: 90, tiller: 80, scarecrow: 60 };
 /** Beside and behind a market, where the goods come in. */
@@ -56,6 +60,8 @@ const boxes = paint(["#8d4a3c", "#3f6880", "#5d7a62", "#b0703f", "#8f9698", "#c9
   nets = paint(["#dd8448", "#c25560", "#e0b257"]),
   [timber, steel, dark, tyre, film, film2, straw, orange, red, glass, tarp, roof] = paint([
     "#9b7a52", "#9aa1a1", "#454c4f", "#26292b", "#eceee8", "#dfe5da", "#c2a868", "#d0873a", "#a8483a", "#566c78", "#5b7f6a", "#5f7f92"]);
+const [roll, roll2] = european ? paint(["#e8cf83", "#dcbf6e"]) : [film, film2];
+const ROLL = european ? 0.85 : 0.62; // metres from the middle to the rim of one out on the field
 const hash = (x, z, salt) => {
   const n = Math.sin(x * 157.31 + z * 269.77 + salt * 41.13) * 43758.5453;
   return n - Math.floor(n);
@@ -79,13 +85,22 @@ export function planStock(areas, roads, { unit, vertical, ground, angleOf, free,
       const above = others.filter(({ box: b }) => b[0] < x1 && b[1] > x0 && b[2] < z1 && b[3] > z0).map((o) => o.rings);
       return (q) => inside(rings, q) && !above.some((o) => inside(o, q));
     };
-  function put(kind, [along, across], x, z, u, v, within) {
+  /** `planned` ones have a plot for themselves, which they fill, and follow the ground. */
+  function put(kind, [along, across], x, z, u, v, within, planned = false) {
     const at = (s, t) => [x + (u * s - v * t) / unit, z + (v * s + u * t) / unit],
-      spots = [-1, -0.33, 0.33, 1].flatMap((s) => [-1, 0, 1].map((t) => at(s * along, t * across)));
+      steps = (half, least) => {
+        const n = planned ? Math.max(least, Math.ceil(half / 1.6)) : least;
+        return Array.from({ length: n + 1 }, (_, i) => (2 * i) / n - 1);
+      },
+      spots = (planned ? steps(along, 3) : [-1, -0.33, 0.33, 1]).flatMap((s) => steps(across, 2).map((t) => at(s * along, t * across)));
     if (!within([...[-1, 1].flatMap((s) => [-1, 1].map((t) => at(s * (along + EDGE), t * (across + EDGE))))])) return false;
     if (!spots.every((q) => free(...q, 0.8))) return false;
     if (!within(spots)) return false;
     const levels = spots.map((q) => ground(...q));
+    if (planned) {
+      stock.push({ kind, x, z, u, v, half: [along, across], seed: hash(x, z, 9) });
+      return true;
+    }
     if (kind !== "herons" && Math.max(...levels) - Math.min(...levels) > STEEP * vertical) return false;
     if (APART[kind] && stock.some((o) => o.kind === kind && Math.hypot(o.x - x, o.z - z) * unit < APART[kind])) return false;
     // They were found one by one, so few are near.
@@ -144,6 +159,19 @@ export function planStock(areas, roads, { unit, vertical, ground, angleOf, free,
       wet = wetOf(rings),
       angle = angleOf(rings),
       [u, v] = [Math.cos(angle), Math.sin(angle)];
+    if (european) {
+      const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [(x * u + z * v) * unit, (z * u - x * v) * unit]),
+        [from, to] = [Math.min, Math.max].map((pick) => [0, 1].map((k) => Math.floor(pick(...corners.map((q) => q[k])) / FIELD)));
+      for (let i = from[0]; i <= to[0]; i++) for (let j = from[1]; j <= to[1]; j++) for (const { x, z, w, d, use } of fieldPlots()) {
+        const s = i * FIELD + x + w / 2,
+          middle = j * FIELD + z + d / 2;
+        for (const { kind, at, half } of onPlot(use, d, w, (k) => hash(s / 7, middle / 7, 40 + k))) {
+          const t = middle + at;
+          put(kind, half, (s * u - t * v) / unit, (s * v + t * u) / unit, -v, u, (list) => list.every(own), true);
+        }
+      }
+      continue;
+    }
     for (let i = Math.floor((x0 * unit) / PLOT[0]); i * PLOT[0] < x1 * unit; i++)
       for (let j = Math.floor((z0 * unit) / PLOT[1]); j * PLOT[1] < z1 * unit; j++) {
         if (hash(i, j, 11) > SOME) continue;
@@ -179,6 +207,24 @@ export function planStock(areas, roads, { unit, vertical, ground, angleOf, free,
       }
     }
   return stock;
+}
+
+/** Whether a tree of the plan or the foot of a silo, a pylon or the like is within some metres of a place. */
+export function standsThere({ planted, footings }, unit) {
+  const size = 8 / unit,
+    key = (x, z) => `${Math.floor(x / size)},${Math.floor(z / size)}`,
+    trunks = new Map(),
+    feet = footings.map(({ p }) => p);
+  for (const [x, z] of planted) trunks.set(key(x, z), [...(trunks.get(key(x, z)) ?? []), [x, z]]);
+  return (x, z, metres) => {
+    const r = metres / unit;
+    for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1])
+      if (trunks.get(key(x + i * size, z + j * size))?.some(([a, b]) => Math.hypot(a - x, b - z) < r + 0.8 / unit)) return true;
+    return feet.some((p) => inside([p], [x, z]) || p.some((a, i) => {
+      const q = closestOn([a, p[(i + 1) % p.length]], x, z);
+      return Math.hypot(q[0] - x, q[1] - z) < r;
+    }));
+  };
 }
 
 /** Whether one of them is within some metres of a place. */
@@ -222,7 +268,9 @@ export function addStock(batch, stock, { unit, vertical, ground, compact, here }
         addBar(batch, p, q, wide / unit, color, { sides: compact ? 5 : 8, caps: true, ...look });
       };
     const flat = 1 / (vertical * unit), // metres of height that look like one metre of width
-      wheel = (s, t, r, wide) => bar([s, t - wide / 2, r * flat], [s, t + wide / 2, r * flat], 2 * r, tyre);
+      wheel = (s, t, r, wide, color = tyre) => bar([s, t - wide / 2, r * flat], [s, t + wide / 2, r * flat], 2 * r, color),
+      low = (s, t) => (ground(...at(s, t)) - base) / vertical;
+    if (european && drawField(o, { batch, unit, at, flat, low, up, block, bar, wheel, own, compact })) continue;
     ({
       containers() {
         const rows = own(0) < 0.5 ? 2 : 1;
@@ -376,12 +424,24 @@ export function addStock(batch, stock, { unit, vertical, ground, compact, here }
           r = 0.62;
         for (let k = 0; k < n; k++) {
           const s = (k - (n - 1) / 2) * 1.34;
-          bar([s, -0.6, r * flat], [s, 0.6, r * flat], 2 * r, k % 3 ? film : film2, { sides: compact ? 6 : 10 });
+          bar([s, -0.6, r * flat], [s, 0.6, r * flat], 2 * r, k % 3 ? roll : roll2, { sides: compact ? 6 : 10 });
         }
         // A second row lies in the hollows of the first.
         if (own(1) < 0.45) for (let k = 0; k < n - 1; k++) {
           const s = (k - (n - 2) / 2) * 1.34;
-          bar([s, -0.6, (r + 1.06) * flat], [s, 0.6, (r + 1.06) * flat], 2 * r, k % 2 ? film2 : film, { sides: compact ? 6 : 10 });
+          bar([s, -0.6, (r + 1.06) * flat], [s, 0.6, (r + 1.06) * flat], 2 * r, k % 2 ? roll2 : roll, { sides: compact ? 6 : 10 });
+        }
+      },
+      scattered() {
+        const r = ROLL;
+        for (let k = 0; k < 6; k++) {
+          if (k > 2 && own(k) < 0.3) continue;
+          const [s, t] = [((k % 3) - 1) * 6 + 2.4 * (own(k + 10) - 0.5), (k > 2 ? 3 : -3) + 2.4 * (own(k + 20) - 0.5)],
+            turn = (own(k + 30) - 0.5) * 0.9,
+            [c, d] = [Math.cos(turn) * 0.6, Math.sin(turn) * 0.6],
+            // Each lies on its own bit of ground.
+            y = (ground(...at(s, t)) - base) / vertical + r * flat;
+          bar([s - d, t - c, y], [s + d, t + c, y], 2 * r, k % 2 ? roll : roll2, { sides: compact ? 6 : 10 });
         }
       },
       herons() {

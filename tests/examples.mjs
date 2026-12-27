@@ -1,13 +1,13 @@
-// The towns that come with the skill, one that has all they leave out, and one that is made up for a test.
+// The towns that come with the skill, two that have all they leave out, and one that is made up for a test.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const names = ["noeulpo", "deulmaru", "solyeoul", "moeum"];
+export const names = ["noeulpo", "deulmaru", "solyeoul", "fellenbruck", "moeum", "markenau"];
 /** Small towns that a single test asks for. */
 export const helpers = ["bridges", "islet"];
-export const example = (name) => fileURLToPath(new URL(["moeum", ...helpers].includes(name) ? `./towns/${name}/` : `../skills/town-diorama/examples/${name}/`, import.meta.url));
+export const example = (name) => fileURLToPath(new URL(["moeum", "markenau", ...helpers].includes(name) ? `./towns/${name}/` : `../skills/town-diorama/examples/${name}/`, import.meta.url));
 /** A small town on level ground with two streets that cross. */
 export const plain = (more = {}) => ({
   id: "plain", title: "빈터", size: 300, seed: 1, height: () => 2, zoneAt: () => "villa",

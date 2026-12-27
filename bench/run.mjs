@@ -67,7 +67,7 @@ for (let time = 1; time <= Number(values.times); time++)
         log = createWriteStream(join(folder, "events.jsonl")),
         child = other ? spawn("codex", argsOf(other.model), { cwd: desk, env, shell: true, stdio: ["pipe", "pipe", "pipe"] }) : spawn("claude", ["-p", "--model", models[model], "--output-format", "stream-json", "--verbose", "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "acceptEdits",
           "--permission-prompts", "none", "--max-budget-usd", values.budget, "--allowedTools", `"${allowed.join(",")}"`], { cwd: desk, env, shell: true, stdio: ["pipe", "pipe", "pipe"] });
-      child.stdin.end(`${other ? "$" : "/"}diorama ${orders[order].text}`);
+      child.stdin.end(`${other ? "$" : "/"}town-diorama ${orders[order].text}`);
       let output = "", rest = "", errors = "", late = false;
       const limit = setTimeout(() => {
         late = true;

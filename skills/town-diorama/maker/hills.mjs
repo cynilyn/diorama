@@ -2,6 +2,7 @@
 // gentle swell, or none, and from above that is a flat patch of trees with straight sides. In this country
 // a wood behind a town climbs from its first tree, so the ground below it is raised to that, and no more:
 // a hill that the plan has shaped itself stays as it is, with its terraces and the paths laid around it.
+// An old European town lies in open country, and its woods stay on the ground that the plan tells.
 import { along, curve, inside, lengthOf, randomizer, toLine } from "./geometry.mjs";
 import { barriersOf } from "./settle.mjs";
 
@@ -51,7 +52,7 @@ export const hilled = (plan) => (plan[HILLED] ? plan : { ...plan, [HILLED]: true
 export function withHills(plan) {
   const { height, size, zoneAt } = plan,
     half = size / 2;
-  if (plan[HILLED]) return plan;
+  if (plan[HILLED] || plan.theme === "european") return plan;
   const n = Math.ceil(size / STEP) + 1,
     at = (i, k) => [Math.min(half, i * STEP - half), Math.min(half, k * STEP - half)],
     wood = new Uint8Array(n * n),

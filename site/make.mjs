@@ -4,24 +4,27 @@
 // Nothing of it belongs into main, which holds no pictures.
 //   --publish   also puts it on the branch gh-pages of `origin` as its only commit, so that old pictures do not pile up
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { complete, openBrowser, start } from "../skills/town-diorama/tools/browser.mjs";
 import { builtPage, isStarted, skill } from "../skills/town-diorama/tools/town-files.mjs";
-import { indexPage, WIDTHS } from "./page.mjs";
+import { indexPage, STREET, WIDTHS } from "./page.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url)),
   folder = join(root, ".site");
 /** Where the site is, and the repository that it belongs to. */
 export const REPOSITORY = "cynilyn/diorama",
   ADDRESS = `https://${REPOSITORY.replace("/", ".github.io/")}/`;
-/** The towns on it, the first one largest, with the words that would ask for such a town. */
+/** What somebody may ask for, as an example. */
+export const ASK = "뒤에 산이 있고 앞에 항구가 있는 도시";
+/** The towns on it, the first one largest. */
 export const TOWNS = [
-  { id: "noeulpo", name: "노을포", about: "600m, 산과 철길과 항구", ask: "뒤에 산이 있고 앞에 항구가 있는 도시" },
-  { id: "solyeoul", name: "솔여울", about: "600m, 강이 휘감은 산골", ask: "강이 휘감아 도는 산골 읍내" },
-  { id: "deulmaru", name: "들마루", about: "400m, 들 가운데의 장터", ask: "논 한가운데 장터 마을" },
-  { id: "wanhoi", name: "灣海 · 완호이", about: "480m, 산과 부두 사이의 홍콩풍 도심", ask: "야시장과 부두가 있는 홍콩풍 도심" },
+  { id: "noeulpo", name: "노을포", about: "600m, 산과 철길과 항구" },
+  { id: "solyeoul", name: "솔여울", about: "600m, 강이 휘감은 산골" },
+  { id: "deulmaru", name: "들마루", about: "400m, 들 가운데의 장터" },
+  { id: "fellenbruck", name: "펠렌브루크", about: "600m, 광장과 운하가 있는 유럽풍 마을" },
+  { id: "wanhoi", name: "灣海 · 완호이", about: "480m, 산과 부두 사이의 홍콩풍 도심" },
 ];
 
 /** Runs a program and returns what it tells. Throws with its own words if it fails, was stopped or is not there. */
@@ -165,7 +168,10 @@ async function pictures(browser, id, address) {
 /** Writes what somebody sees who walks in a town. */
 async function street(browser, address) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 733 }, deviceScaleFactor: 1.5, reducedMotion: "reduce" });
-  await byDayAndNight(page, `${address}?walk`, HIDDEN, async (time) => writeFileSync(join(folder, `street-${time}.webp`), await page.evaluate(webpOf, { source: dataOf(await page.screenshot()), wide: 2400 }), "base64"));
+  await byDayAndNight(page, `${address}?walk`, HIDDEN, async (time) => {
+    const source = dataOf(await page.screenshot());
+    for (const wide of STREET) writeFileSync(join(folder, `street-${time}-${wide}.webp`), await page.evaluate(webpOf, { source, wide }), "base64");
+  });
   await page.close();
 }
 
@@ -193,7 +199,9 @@ async function main() {
   } finally {
     await browser.close();
   }
-  const page = indexPage(TOWNS, sizes, { repository: REPOSITORY, address: ADDRESS }),
+  const bytes = TOWNS.map(({ id }) => statSync(join(folder, `${id}.html`)).size),
+    megabytes = (bytes.reduce((sum, n) => sum + n, 0) / bytes.length / 1e6).toFixed(1),
+    page = indexPage(TOWNS, sizes, { repository: REPOSITORY, address: ADDRESS, ask: ASK, megabytes }),
     lost = filesOf(page).filter((file) => !existsSync(join(folder, file)));
   if (lost.length) throw new Error(`The first page leads to ${lost.join(", ")}, which nobody has made.`);
   writeFileSync(join(folder, "index.html"), page);

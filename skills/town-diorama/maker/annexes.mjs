@@ -33,9 +33,9 @@ function freeIn(plan, streets) {
   };
 }
 
-/** The plan with a hall for each station of its `subways` that has none, if there is room at one of its streets. */
+/** The plan with a hall for each station of its `subways` that has none, if there is room at one of its streets. An old European town only gets the stairs, as the hall is a Korean building. */
 export function withHalls(plan) {
-  if (!plan.subways.length) return plan;
+  if (!plan.subways.length || plan.theme === "european") return plan;
   const streets = streetsOf(plan),
     sites = [...plan.sites];
   for (const station of plan.subways) {

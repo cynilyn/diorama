@@ -2,7 +2,9 @@ import { inside } from "./block-paving.js";
 import { noise, seedOf } from "./region-facades.js";
 import { hongKong } from "./city-style.js";
 import { reflectedNeon } from "./hong-kong/night.js";
+import { hasLamps, LAMP_STEP } from "./lamp-rhythm.js";
 import { isMajor } from "./road-flow.js";
+import { european } from "./theme.js";
 import { deckLevels } from "./walk-path.js";
 
 // The light that falls on the ground of the regional map after dark, painted once into
@@ -14,14 +16,14 @@ import { deckLevels } from "./walk-path.js";
 // while placeLamps() in street-lamps.js, which serves the close-up chunk by chunk, shifts
 // or drops lamps at crossings, stops, buildings and landmarks, moves them off medians and
 // widens the gaps of a crowded chunk. Only a free road has exactly one pool per lamp;
-// elsewhere a pool may lie some metres off its lamp or have none.
+// elsewhere a pool may lie some metres off its lamp or have none. A European town is small, and its lanterns are
+// seen with their light, so there all of them are placed first and handed over as `posts`.
 
 const METRES = 150; // per unit
 const BLOCK = 3; // units that share one tone of lamps
 const SHOP_CELL = 0.4; // units; service lanes in or next to a cell with shops are lit
 
-/** Metres from lamp to lamp on main roads: the STEP of street-lamps.js. */
-export const LAMP_STEP = { desktop: 32, compact: 64 };
+export { LAMP_STEP };
 
 const TRAFFIC = { motorway: 0.3, trunk: 0.34, primary: 0.4, secondary: 0.6 }; // units between two cars
 /**
@@ -97,6 +99,12 @@ export const glow = {
   station: [102, 114, 120],
   works: [118, 118, 110],
 };
+// Lanterns stand over a pale pavement and not over asphalt. Their light is that of a flame, and weaker, or it would burn
+// the paving and white cars out.
+if (european) {
+  glow.streets = [[158, 119, 58], [154, 119, 64], [150, 119, 70]];
+  glow.shops = [[146, 112, 60], [142, 112, 66], [136, 112, 74]];
+}
 // Side streets keep the warmer lamps, wide roads have the whiter ones. The classes
 // between them have either, by district.
 const warmer = glow.streets.slice(0, 2),
@@ -114,6 +122,8 @@ const streets = {
   minor: { base: 0.2, pool: 0.46, step: 56, radius: 14 },
   service: { base: 0, pool: 0.5, step: 36, radius: 11 },
 };
+// Low lanterns light less of the street, and that better.
+if (european) Object.assign(streets, { tertiary: { base: 0.3, pool: 0.86, radius: 13 }, minor: { base: 0.2, pool: 0.78, radius: 11 } });
 
 const ink = (tone, k = 1) => `rgb(${tone.map((n) => Math.round(n * k)).join(",")})`;
 const pick = (list, x, z) =>
@@ -162,11 +172,11 @@ function shopStreets(shops) {
 /**
  * Paint the night of `map` on a black canvas whose transform is in map units.
  * Buildings know their `shop` from classify(). `lots` are outlines of forecourts,
- * `stations` points [x, z], `lamps` those below the lamps on poles, `works` the sites of
- * works-yard.js, and `context(w, h)` makes a small canvas for the pools.
+ * `stations` points [x, z], `lamps` those below the lamps on poles with the metres that they light, `works` the sites of
+ * works-yard.js, `posts` all lamps of the streets as placeLamps() returns them, and `context(w, h)` makes a small canvas for the pools.
  */
 export function paintNightStreets(
-  ctx, map, { lots = [], stations = [], works = [], lamps = [], compact = false, context },
+  ctx, map, { lots = [], stations = [], works = [], lamps = [], posts = null, compact = false, context },
 ) {
   const sprites = new Map();
   // Black corners change nothing under "lighten", so a pool needs no transparency.
@@ -230,8 +240,9 @@ export function paintNightStreets(
       street = streets[kind];
     // The deck of a bridge has a light of its own, so the ground below gets no pools.
     if (!street || (bridge && (w >= 6 || isMajor(road)))) continue;
-    const lamps = isMajor(road) && kind !== "motorway", // those of street-lamps.js
-      step = lamps ? LAMP_STEP[compact ? "compact" : "desktop"] : street.step ?? 48,
+    const lamps = hasLamps(road); // those of street-lamps.js
+    if (lamps && posts) continue;
+    const step = lamps ? LAMP_STEP[compact ? "compact" : "desktop"] : street.step ?? 48,
       radius = street.radius * (lamps && compact ? 1.25 : 1),
       tone = toneOf(road),
       out = lamps ? (w / 2 - 1.2) / METRES : 0; // below the head of the lamp
@@ -240,10 +251,15 @@ export function paintNightStreets(
       const side = k % 2 ? -out : out;
       // No two lamps are quite alike.
       const strength = street.pool * (0.84 + 0.16 * noise(x, z));
-      pool(x - uz * side, z + ux * side, radius, tone, strength);
+      const [u, v] = [x - uz * side, z + ux * side];
+      pool(u, v, radius, tone, strength);
     });
   }
-  for (const [x, z] of lamps) pool(x, z, 11, warmer[0], 0.85);
+  for (const { head: [x, z], seg: { road } } of posts ?? []) {
+    const { pool: strength, radius } = streets[road.kind];
+    pool(x, z, radius * (compact ? 1.25 : 1), toneOf(road), strength * (0.84 + 0.16 * noise(x, z)));
+  }
+  for (const [x, z, reach = 11] of lamps) pool(x, z, reach, warmer[0], 0.85);
   // A mast over each half of a car park.
   for (const { parks } of works)
     for (const { outline: [a, b, c, d] } of parks)

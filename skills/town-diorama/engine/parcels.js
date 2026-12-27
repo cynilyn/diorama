@@ -4,6 +4,7 @@
 // What a parcel is paved with follows from its use. Lengths are in metres, points in map units.
 import { boxOf, createIndex, inside, signedArea } from "./block-paving.js";
 import { blockGround, CEMENT, lotLand } from "./block-ground.js";
+import { european } from "./theme.js";
 
 const REACH = 11, // metres that a parcel goes on from its building where nothing else ends it
   LEAST = 30, // square metres of a parcel that is painted
@@ -82,9 +83,11 @@ const useOf = ({ known, type, h }) => (known ? "known" : type === 3 ? "works" : 
 
 /**
  * The parcels of a map as { p, box, tone, use }, each a convex outline. `gardens` are those of planGardens(),
- * which have a parcel as well, and `sites` the boxes of places with ground of their own.
+ * which have a parcel as well, and `sites` the boxes of places with ground of their own. An old European town has
+ * none: gardens lie behind its houses, see `lotLand`.
  */
 export function planParcels(map, { unit, gardens = [], sites = [] }) {
+  if (european) return [];
   const { areas, roads, streams = [], buildings, estates = [], oldYards = [] } = map,
     blocks = blockGround(map, unit),
     things = createIndex(), // with a parcel each

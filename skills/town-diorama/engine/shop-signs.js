@@ -1,9 +1,13 @@
 import { hongKong } from "./city-style.js";
 import { hkWords, hongKongSigns, neonLighting } from "./hong-kong/shops.js";
 import * as T from "three";
-import { barbers, boards, glassInks, glassOf, glassWords, letters, pole, round, serif, specialty, street, underOf, upright, uprightWords, upstairs, usual, words } from "./sign-words.js";
+import * as western from "./european-words.js";
+import * as korean from "./sign-words.js";
+import { european } from "./theme.js";
 import { boardFaces, lampsOver } from "./sign-board.js";
 import { drawIcon, iconOf, icons } from "./sign-icons.js";
+
+const { barbers, boards, glassInks, glassOf, glassWords, letters, pole, round, serif, specialty, street, underOf, upright, uprightWords, upstairs, usual, words } = european ? western : korean;
 
 // The signs of shops: a board above every shop front, one beside some windows upstairs, and upright
 // ones that stick out from the wall. Only walls that face a street have any. All words are on one
@@ -118,7 +122,7 @@ export function planSigns(house, trade, used = new Map(), compact = false) {
       aside = barbers.has(word) ? 0.2 : 0;
     return list.map((own, k) => ({ off: ((list.length - 1) / 2 - k) * gap + aside, y: GLASS.y, wide: gap * 0.86, tall: GLASS.tall, word: own, look: { board: ink, ink, shine: [0, 0.2] }, glass: true })).filter((_, k) => !twin || 2 * k + 1 !== list.length);
   }
-  const bands = compact ? [] : bandsOf(house);
+  const bands = compact || !upstairs.length ? [] : bandsOf(house);
   sides.forEach((side, n) => {
     if (!side.faces) return;
     const { length, units, slots = [] } = side,
@@ -137,7 +141,7 @@ export function planSigns(house, trade, used = new Map(), compact = false) {
         if (barbers.has(word) && !compact) signs.push({ side: n, s: (i + 0.06) * run, y: 1.9, wide: 0.3, tall: 1.5, word: POLE, look: pole, upright: true, pole: true });
       }
     // Offices keep to the lowest floors, and the word upstairs hangs above its windows.
-    if (compact) return;
+    if (compact || !upstairs.length) return;
     const most = Math.min(floors, metres > 24 ? 2 : 4);
     for (let i = 1; i <= most; i++) {
       const seed = x * 3 + n * 17 + i * 29;
@@ -164,7 +168,7 @@ export function planSigns(house, trade, used = new Map(), compact = false) {
   }
   // One wall of a building has upright boards, at one of its ends.
   const main = sides.reduce((best, side, i) => (side.faces && (best < 0 || side.length > sides[best].length) ? i : best), -1);
-  if (main >= 0 && metres > ground + 3.4 && noise(z * 1.3, x * 2.1) < 0.72) {
+  if (upright.length && main >= 0 && metres > ground + 3.4 && noise(z * 1.3, x * 2.1) < 0.72) {
     const { length } = sides[main],
       free = [0.45, length - 0.45].filter((s) => !bands.some((o) => o.side === main && s > o.from - 0.3 && s < o.to + 0.3)),
       s = noise(x, z * 3) < 0.5 ? free[0] : free.at(-1);

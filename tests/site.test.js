@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { ADDRESS, allow, filesOf, linked, REPOSITORY, TOWNS } from "../site/make.mjs";
-import { indexPage, TITLE, WIDTHS } from "../site/page.mjs";
+import { ADDRESS, allow, ASK, filesOf, linked, REPOSITORY, TOWNS } from "../site/make.mjs";
+import { indexPage, STREET, TITLE, WIDTHS } from "../site/page.mjs";
 
 test("the site shows every example once, by its name and its size", async () => {
   assert.deepEqual(TOWNS.map(({ id }) => id).sort(), readdirSync(new URL("../skills/town-diorama/examples/", import.meta.url)).sort());
@@ -15,8 +15,7 @@ test("the site shows every example once, by its name and its size", async () => 
 });
 
 const sizes = Object.fromEntries(TOWNS.map(({ id }, i) => [id, [1800, 1200 + i]])),
-  pageOf = (towns) => indexPage(towns, sizes, { repository: REPOSITORY, address: ADDRESS }),
-  page = pageOf(TOWNS);
+  page = indexPage(TOWNS, sizes, { repository: REPOSITORY, address: ADDRESS, ask: ASK, megabytes: "1.8" });
 test("its first page has a link and pictures for each of them, and the readme tells the same name and command", () => {
   for (const [i, { id }] of TOWNS.entries()) {
     assert.ok(page.includes(`href="${id}.html"`) && page.includes(`<img class="day" src="${id}-day-${WIDTHS.at(-1)}.webp"`), id);
@@ -26,7 +25,7 @@ test("its first page has a link and pictures for each of them, and the readme te
   }
   // All that make.mjs has to write, and nothing else.
   const [{ id: first }] = TOWNS;
-  assert.deepEqual(filesOf(page).sort(), [`${first}.jpg`, "street-day.webp", "street-night.webp", ...TOWNS.flatMap(({ id }) => [`${id}.html`, ...["day", "night"].flatMap((time) => WIDTHS.map((wide) => `${id}-${time}-${wide}.webp`))])].sort());
+  assert.deepEqual(filesOf(page).sort(), [`${first}.jpg`, ...["day", "night"].flatMap((time) => STREET.map((wide) => `street-${time}-${wide}.webp`)), ...TOWNS.flatMap(({ id }) => [`${id}.html`, ...["day", "night"].flatMap((time) => WIDTHS.map((wide) => `${id}-${time}-${wide}.webp`))])].sort());
   assert.ok(page.includes(`href="${first}.html?walk"`), "one of them leads into a street");
   // Whoever does not see a picture is told what it is, and only once.
   for (const [, more] of page.matchAll(/<img class="day"([^>]*)>/g)) assert.match(more, / alt="[^"]{5,}"/);
@@ -41,13 +40,10 @@ test("its first page has a link and pictures for each of them, and the readme te
   assert.ok(readFileSync(new URL("../README.md", import.meta.url), "utf8").startsWith(`# ${TITLE}\n`));
   const command = `npx skills add ${REPOSITORY}`,
     readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  assert.ok(page.includes(command) && readme.includes(command));
+  for (const one of [command, `/town-diorama ${ASK}`]) assert.ok(page.includes(`">${one}</code>`) && readme.includes(one), one);
+  // What it needs and what it costs, too.
+  for (const one of ["Node 22.20 이상", "1.8MB쯤", "4~5분", "0.6", "20초 넘게"]) assert.ok(page.includes(one) && readme.includes(one), one);
   assert.ok(readme.includes(`](${ADDRESS})`) && readme.includes(`](${ADDRESS}${TOWNS[0].id}.jpg)`));
-});
-
-test("a last town without a neighbour is told to be larger, as it is drawn so", () => {
-  const large = (count) => pageOf(TOWNS.slice(0, count)).split("min(1088px, 80vw)").length - 1;
-  assert.deepEqual([2, 3, 4].map(large), [2, 0, 2]); // by day and by night
 });
 
 test("the button turns the page to the night and back, and loads the pictures of the night once", async () => {
@@ -55,7 +51,7 @@ test("the button turns the page to the night and back, and loads the pictures of
     run = (dark, clipboard) => {
       const state = { night: false, selected: null },
         time = { hidden: true },
-        code = () => ({ textContent: "npx", firstChild: {}, append(button) { this.button = button; } }),
+        code = () => ({ textContent: "npx", dataset: { what: "설치 명령" }, firstChild: {}, append(button) { this.button = button; } }),
         pictures = [1, 2].map((n) => ({
           dataset: { srcset: `${n}.webp` }, loaded: [], shown: [], classList: { add: (name) => pictures[n - 1].shown.push(name) },
           get srcset() { return this.loaded.at(-1) ?? ""; }, set srcset(files) { this.loaded.push(files); },
@@ -79,13 +75,13 @@ test("the button turns the page to the night and back, and loads the pictures of
   time.onclick();
   assert.deepEqual(pictures.map(({ loaded }) => loaded), [["1.webp"], ["2.webp"]], "once");
   // The names are those that the style knows.
-  assert.match(page, /\.night \.dark\.there \{ opacity: 1; \}/);
+  assert.match(page, /\.night \.dark\.there \{ visibility: visible; \}/);
   assert.ok(run(true).state.night, "it begins with the night where the computer is dark");
   // A command is copied, or selected where the browser does not allow that.
   let copied;
   const { code } = run(false, { writeText: async (text) => (copied = text) });
   await code.button.onclick();
-  assert.deepEqual([copied, code.button.textContent], ["npx", "복사됨"]);
+  assert.deepEqual([copied, code.button.textContent, code.button.ariaLabel], ["npx", "복사됨", "설치 명령 복사됨"]);
   const refused = run(false, { writeText: async () => { throw new Error(); } });
   await refused.code.button.onclick();
   assert.ok(refused.state.selected[3] === 3 && refused.code.button.textContent === "선택됨");

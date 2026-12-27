@@ -1,8 +1,9 @@
 // Where the fields of a plan are too steep to be ploughed, let alone flooded. Lengths are in metres.
 import { areaOf, boxOf, inside, ringOf } from "./geometry.mjs";
 
+/** The slope up to which a field is tilled: a paddy has to hold water, while the corn of a European town drinks the rain. */
+export const TILLED = { korean: 0.09, european: 0.2 };
 const GRID = 5, // metres between two places that are looked at
-  FLAT = 0.09, // the slope up to which a field is tilled
   LEAST = 700, // square metres of a slope that are worth a meadow
   HOLE = 60, // and of what is left out within one
   FIELD = 0.3; // how far a steep place counts at most, so that the outline keeps close to the edge of the field
@@ -54,8 +55,8 @@ export function outlinesOf(value, n) {
   return sorted;
 }
 
-/** The steep parts of `fields` without what lies in `others`, as { ring, holes }. Both are lists of outlines, and `half` is half the size of the town. */
-export function steepParts(fields, others, height, half) {
+/** The steep parts of `fields` without what lies in `others`, as { ring, holes }. Both are lists of outlines, `half` is half the size of the town, and `flat` the slope up to which a field is tilled. */
+export function steepParts(fields, others, height, half, flat = TILLED.korean) {
   if (!fields.length) return [];
   const boxed = (list) => list.map((ring) => ({ ring, box: boxOf(ring) })),
     [tilled, taken] = [boxed(fields), boxed(others)],
@@ -69,7 +70,7 @@ export function steepParts(fields, others, height, half) {
     for (let i = 0; i < n; i++) {
       const [x, z] = [within(place(i)), within(place(j))],
         steep = Math.hypot(height([x + 4, z]) - height([x - 4, z]), height([x, z + 4]) - height([x, z - 4])) / 8;
-      values[j * n + i] = steep > FLAT && (!on(tilled, [x, z]) || on(taken, [x, z])) ? -1 : Math.min(FIELD, steep / FLAT - 1);
+      values[j * n + i] = steep > flat && (!on(tilled, [x, z]) || on(taken, [x, z])) ? -1 : Math.min(FIELD, steep / flat - 1);
     }
   const metres = (ring) => ringOf(ring.map((q) => q.map((k) => Math.max(-half, Math.min(half, place(k)))))),
     wide = (ring, least) => ring.length > 2 && Math.abs(areaOf(ring)) >= least;

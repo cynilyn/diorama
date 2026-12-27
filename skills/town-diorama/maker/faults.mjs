@@ -8,6 +8,10 @@ import { JOIN } from "./streets.mjs";
 import { createTaken, exitsOf, fairwayOf, PYLON, STAIRS, streetThing, thingsOf, WIDE } from "./taken.mjs";
 import { besideWater, streamOf } from "./water.mjs";
 import { wayFaults } from "./ways-in.mjs";
+import { bareSquares, foreignFaults, landmarkFaults, levelledFor } from "./landmarks.mjs";
+import { ROAD_METRES } from "../engine/road-metres.js";
+import { tramLine } from "./tram-line.mjs";
+import { closestOn } from "../engine/closest-on.js";
 import { planRopes, SWATH, tooLow } from "../engine/cable-line.js";
 
 const UPHILL = 2.5; // metres that the ground along a stream may rise, as beds are cut through a low swell
@@ -24,6 +28,10 @@ const overlap = (p, q) =>
 const water = { sea: 0, stream: 0 },
   EDGE = -0.3, // two that share an edge do not lie on each other
   placed = { flyover: 0, hole: EDGE, range: EDGE, exit: 0, pitch: EDGE, parking: EDGE, playground: EDGE, fuel: EDGE };
+/** Metres from the middle of its line that a tram takes, how many places 2 m apart it may be off its street at a corner,
+ * how far from the middle of the street it still runs along it, see tram-line.js, how many places it may be further off as it
+ * turns within the carriageway, and how wide the street is, also at a stop. */
+const TRAM = { half: 2.6, corner: 6, middle: 1.1, turn: 15, street: 6, call: 7.7 };
 /** Metres that a lane without a pavement stays below, see docs/plan.md. */
 const NARROW = 6;
 /** Metres that a flyover needs from its end until a street fits below it, as the engine lets it climb. */
@@ -84,6 +92,8 @@ function meetingsOf(things) {
   return found;
 }
 
+/** Metres above the sea of the lowest ground, from which a town looks like a tower. */
+const LOFTY = 25;
 /** Rise in metres per metre from which a street counts as too steep, over a length of 6 m. */
 export const STEEP = { street: 0.22, path: 0.42 }; // a path on a hill may be as steep as stairs
 
@@ -152,6 +162,34 @@ export function lawnsOf(plan, areas) {
     return [{ ring, place, metres, more: Math.max(1, Math.round(metres / LAWN.block)) }];
   });
 }
+/** Zones with houses and those of open country, and how much of the ground told for the first may become the second. */
+const HOMES = new Set(["old", "village", "centre", "villa", "hill", "waterfront", "yard", "burgher", "row", "cottage"]),
+  COUNTRY = new Set(["farm", "wood", "meadow"]),
+  LOST = { step: 10, share: 0.25, least: 3000, cell: 60 };
+/** The ground told for houses that became open country as a whole, although each block has only a little of it, or null. */
+function lostHomes(plan, areas) {
+  const { step, share, least, cell } = LOST,
+    half = plan.size / 2,
+    blocks = areas.filter(({ zone }) => zone).map(({ ring, zone }) => ({ ring, zone, box: boxOf(ring) })),
+    cells = new Map();
+  let [wanted, lost] = [0, 0];
+  for (let x = step / 2 - half; x < half; x += step)
+    for (let z = step / 2 - half; z < half; z += step) {
+      if (!HOMES.has(plan.zoneAt([x, z]))) continue;
+      const block = blocks.find(({ ring, box }) => x >= box[0] && x <= box[1] && z >= box[2] && z <= box[3] && inside(ring, [x, z]));
+      if (!block) continue;
+      wanted += step * step;
+      if (!COUNTRY.has(block.zone)) continue;
+      lost += step * step;
+      const key = [x, z].map((n) => Math.floor(n / cell)).join();
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push([x, z]);
+    }
+  if (lost < least || lost < share * wanted) return null;
+  const most = [...cells.values()].sort((a, b) => b.length - a.length)[0];
+  return { wanted, lost, place: [0, 1].map((k) => most.reduce((sum, q) => sum + q[k], 0) / most.length) };
+}
+
 /** The faults of a `plan` whose town layOut() has laid out, as sentences. */
 export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways = [] }) {
   const faults = [],
@@ -197,6 +235,35 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
   settleStops(plan, streets, lightsOf(plan).signals).forEach((q, i) => {
     if (!q) faults.push(`The bus stop at ${at(plan.stops[i])} finds no place on its side of the street, ${AFTER} m behind a junction with lights or ${BEFORE} m before one, and clear of side streets, streams and other stops. Move it to a longer stretch, or leave it out.`);
   });
+  for (const { p, stops = [] } of plan.trams ?? []) {
+    const line = tramLine(p),
+      from = `The tram from ${at(p[0])}`,
+      roads = streets.filter(({ kind, over }) => kind !== "path" && !over).map(({ p, kind, lanes, w }) => ({ p, w: (lanes || kind === "service" ? w : null) ?? ROAD_METRES[kind] })), // as they are drawn
+      placed = (q) => plan.sites.some(({ keep }) => inside(keep, q)),
+      off = [],
+      turned = [];
+    let [run, turn] = [[], []];
+    for (let s = 0; s <= lengthOf(line); s += 2) {
+      const q = along(line, s);
+      const [aside, out] = [() => TRAM.middle, (road) => road.w / 2 + 1].map((most) => !placed(q) && !roads.some((road) => road.w >= TRAM.street && toLine(road.p, q).d < most(road)));
+      run = out ? [...run, q] : [];
+      turn = aside ? [...turn, q] : [];
+      if (run.length > off.length) off.splice(0, off.length, ...run);
+      if (turn.length > turned.length) turned.splice(0, turned.length, ...turn);
+    }
+    // It may cut a corner, where two streets meet or one comes to a square.
+    const lost = off.length > TRAM.corner ? off : turned.length > TRAM.turn ? turned : null;
+    if (lost) faults.push(`${from} leaves the street at ${at(lost[lost.length >> 1])}. It takes the middle of a street that is ${TRAM.street} m wide or more, or the \`keep\` of a square. Around a corner a radius of 15 to 18 m fits.`);
+    for (const told of stops) {
+      const q = closestOn(line, ...told); // where the engine puts it
+
+      const on = roads.map(({ p: way, w }) => ({ w, d: toLine(way, q).d })).filter(({ w, d }) => d < w / 2).sort((a, b) => b.w - 2 * b.d - (a.w - 2 * a.d))[0];
+      if (!placed(q) && on && on.w - 2 * on.d < TRAM.call) faults.push(`The tram stop at ${at(q)} finds no room for its platforms ${on.d.toFixed(1)} m from the middle of a street that is ${on.w} m wide. It takes the middle of one of 8 m or more, as a \`tertiary\` street is, or a square.`);
+    }
+    const [x0, x1, z0, z1] = boxOf(line);
+    for (const { p: house } of buildings) if (house.some(([x]) => x > x0 - 4) && house.some(([x]) => x < x1 + 4) && house.some(([, z]) => z > z0 - 4) && house.some(([, z]) => z < z1 + 4) && between(line, house) < TRAM.half + 0.5) faults.push(`${from} runs into the building at ${at(house[0])}.`);
+  }
+  faults.push(...landmarkFaults(plan), ...foreignFaults(plan, areas), ...bareSquares(plan, buildings));
   faults.push(...wayFaults(plan, { streets, areas, ways }));
   for (const { keep, buildings: own, known } of plan.sites)
     for (const { p } of own)
@@ -248,20 +315,50 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
       if ((Math.max(...h) - Math.min(...h)) / 12 > BARE.rise && plan.zoneAt([x, z]) === "wood") cliffs.push([x, z]);
     }
   if (cliffs.length >= BARE.least) faults.push(`The wood around ${at(cliffs[cliffs.length >> 1])} is steeper than ${Math.round((Math.atan(BARE.rise) * 180) / Math.PI)} degrees on ${Math.round((cliffs.length * BARE.step ** 2) / 100) * 100} m², where no tree holds on. Make \`height\` rise over a longer way there.`);
-  const bending = plan.bends ? 0 : bendingOf(plan, areas);
+  // The sea is at 0, and the town is cut out of the ground down to there.
+  let lowest = Infinity;
+  for (let x = -half; x <= half; x += 6) for (let z = -half; z <= half; z += 6) lowest = Math.min(lowest, plan.height([x, z]));
+  if (plan.theme === "european" && lowest > LOFTY) faults.push(`The lowest ground of the town is ${Math.round(lowest)} m high, so it would stand on a block of earth as thick as that. Take ${Math.round(lowest) - 6} m off \`height\` everywhere: the lowest place is at 0 to 10 m.`);
+  const drawn = plan.streets.map((street) => (street.straight ? street.p : curve(street.p)));
+  const walls = [...(rail ? [rail] : []), ...(sea ? [[...sea, sea[0]]] : []), ...plan.fences, ...plan.underpasses.map(({ p }) => p), ...thingsOf(plan, streets).filter(({ kind }) => kind === "flyover").map(({ p }) => p)];
+  // Nobody gets to a ring or a square of streets that no other street leads to.
+  const group = drawn.map((_, i) => i),
+    of = (i) => (group[i] === i ? i : of(group[i])),
+    touch = (a, b) => crossing(a, b) || [[a, b], [b, a]].some(([o, line]) => [o[0], o.at(-1)].some((q) => toLine(line, q).d < JOIN));
+  drawn.forEach((a, i) => drawn.slice(0, i).forEach((b, k) => {
+    if (of(i) !== of(k) && touch(a, b)) group[of(i)] = of(k);
+  }));
+  const groups = Map.groupBy(plan.streets.keys(), of),
+    led = (i) => drawn[i].some((q) => q.some((n) => Math.abs(n) > half - JOIN)) || walls.some((line) => touch(drawn[i], line)) || streams.some((o) => [drawn[i][0], drawn[i].at(-1)].some((q) => toLine(o.p, q).d < o.reach + JOIN) || crossing(drawn[i], o.p)),
+    round = (i) => Math.hypot(drawn[i][0][0] - drawn[i].at(-1)[0], drawn[i][0][1] - drawn[i].at(-1)[1]) < JOIN, // it meets itself
+    contacts = (list) => list.reduce((sum, i, n) => sum + list.slice(0, n).filter((k) => touch(drawn[i], drawn[k])).length, 0),
+    closes = (list) => list.some(round) || contacts(list) >= list.length, // as many as streets, and they lead around
+    islands = [...groups.values()].filter((list) => list.length < plan.streets.length && closes(list) && !list.every((i) => plan.streets[i].blind && !plan.streets[i].open) && !list.some(led));
+  for (const list of islands) {
+    const [x0, x1, z0, z1] = boxOf(list.flatMap((i) => drawn[i])),
+      middle = [(x0 + x1) / 2, (z0 + z1) / 2],
+      far = (q) => Math.hypot(q[0] - middle[0], q[1] - middle[1]),
+      near = drawn.flatMap((line, i) => (list.includes(i) ? [] : line)).reduce((a, b) => (far(b) < far(a) ? b : a));
+    faults.push(`${list.length > 1 ? `The ${list.length} streets` : "The ring of a street"} around ${at(middle)} touch${list.length > 1 ? "" : "es"} no other street, like an island, so nobody can get there. Lead a street from it to the others, the nearest of which passes ${at(near)}. Begin and end that street on their lines.`);
+  }
+  // An old European town lies in rings around its church, and its houses stand wall to wall along them.
+  const bending = plan.bends || plan.theme === "european" ? 0 : bendingOf(plan, areas);
   if (bending > BEND.most) faults.push(`The streets bend along ${Math.round(bending * 100)}% of their way between the houses, as rings and arcs do. Houses then stand askew and leave wedges of bare ground. Streets of small towns are mostly straight and meet nearly at right angles: draw the quarter as a somewhat uneven grid without a ring around it, give its streets \`straight: true\`, and let only the main street bend once or twice. Only if the user wants a round town, set \`bends: true\`.`);
   for (const { ring, place, metres, more } of lawnsOf(plan, areas)) faults.push(`The estate around ${at(middleOf(ring))} is mostly lawn: ${metres} m² of it lie more than ${LAWN.reach} m from its homes, around ${at(place)}. Put some ${more} more blocks of flats there, in rows 45 m apart along its lane, or give a part of the ground to another zone.`);
   for (const { place } of bare) faults.push(`The block around ${at(place)} stays bare, as zoneAt() tells no zone there. Only the sea and rivers need none.`);
   // A block has one use. If zoneAt() has another one for much of it, a line is missing.
-  for (const { ring, zone, others = [] } of areas) {
-    const all = Math.abs(areaOf(ring));
+  for (const { ring, zone, place: here, others = [] } of areas) {
+    const all = Math.abs(areaOf(ring)),
+      [x0, x1, z0, z1] = boxOf(ring);
     const mixed = others.reduce((sum, [, share]) => sum + share, 0);
     if (others.length > 1 && mixed > 0.4 && mixed * all > 3000 && others.every(([, share]) => share <= 0.25))
       faults.push(`The block around ${at(others[0][2])} is all "${zone}", but zoneAt() tells ${others.length + 1} zones there, as no street divides it. Lead one or two streets through it, or up to the next street, the shore or the edge of the town.`);
     for (const [name, share, place] of others)
       if (share > 0.25 && share * all > 1200 && !(ASHORE.has(zone) && ASHORE.has(name)))
-        faults.push(`The block around ${at(place)} is all "${zone}", but zoneAt() tells ${name ? `"${name}"` : "no zone"} for ${Math.round(100 * share)}% of it. Lead a street or a fence between them.`);
+        faults.push(`The block around ${at(here)}, which reaches from ${at([x0, z0])} to ${at([x1, z1])}, is all "${zone}", but zoneAt() tells ${name ? `"${name}"` : "no zone"} for ${Math.round(100 * share)}% of it, as at ${at(place)}. If both shall be there, lead a street or a fence between them. If not, let zoneAt() tell "${zone}" up to the streets around it.`);
   }
+  const none = lostHomes(plan, areas);
+  if (none) faults.push(`zoneAt() tells houses for ${none.wanted} m² of ground, but ${none.lost} m² of it became fields, meadows or woods, most of all around ${at(none.place)}: no street divides it from them. Lead streets around that ground, so that it is a block of its own. Houses stand along streets only.`);
   for (const { kind, w, p } of plan.streets) if (kind === "service" && w >= NARROW) faults.push(`The street (service) at ${at(p[0])} is ${w} m wide. A \`service\` street is narrower than ${NARROW} m. Give it a smaller \`w\`, or make it a \`minor\` one.`);
   for (const street of streets) {
     const { kind, p, lane } = street;
@@ -276,7 +373,11 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
     }
     if (street.over) continue; // see below
     const { steep, place } = steepest(p, plan.height, kind === "path" ? undefined : wet); // it may be on a bridge
-    if (steep >= (kind === "path" ? STEEP.path : STEEP.street)) faults.push(`${called(street)} climbs by ${Math.round(steep * 100)}% at ${at(place)}.`);
+    const most = kind === "path" ? STEEP.path : STEEP.street;
+    if (steep >= most) {
+      const why = levelledFor(plan, place, (height) => steepest(p, height, kind === "path" ? undefined : wet).steep >= most);
+      faults.push(`${called(street)} climbs by ${Math.round(steep * 100)}% at ${at(place)}.${why ? ` ${why}` : ""}`);
+    }
   }
   for (const { p, w } of streets.filter(({ over }) => over)) {
     const long = lengthOf(p),

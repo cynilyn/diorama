@@ -1,6 +1,7 @@
 import { Color } from "three";
 import { addTurned } from "./bars.js";
 import { drawScooter } from "./shop-goods.js";
+import { european } from "./theme.js";
 import { wallPen } from "./wall-pen.js";
 
 // What stands at the walls that no customer sees, behind shops and in the gaps between houses: gas cylinders on a
@@ -12,14 +13,16 @@ export const BACKS_CAP = 9000;
 const COST = { gas: 290, bottles: 160, kegs: 320, foam: 192, bins: 144, barrow: 180, scooter: 160 }; // vertices of each, about
 /**
  * Metres along the wall and out of it that each kind takes, and its weights: at a blind wall of a shop, below the
- * windows of a shop that look into a yard, and at a house.
+ * windows of a shop that look into a yard, and at a house. A European town is too old for gas, foam and plastic.
  */
-export const BACKS = {
+export const BACKS = european ? {
+  bottles: [1.7, 0.6, { shop: 30 }], kegs: [1.4, 0.7, { shop: 30 }], barrow: [1.9, 0.9, { shop: 14, window: 1, house: 1 }],
+} : {
   gas: [1.7, 0.5, { shop: 24, house: 8 }], bottles: [1.7, 0.6, { shop: 22 }], kegs: [1.4, 0.7, { shop: 10 }], foam: [1.5, 0.7, { shop: 14 }],
   bins: [2.7, 0.75, { shop: 14, house: 58 }], barrow: [1.9, 0.9, { shop: 8, window: 1, house: 12 }], scooter: [2, 1.4, { shop: 8, window: 3, house: 22 }],
 };
 const EVERY = 7, // metres of wall for each
-  USED = { shop: 0.85, window: 0.3, house: 0.4 }, // share of the places
+  USED = european ? { shop: 0.7, window: 0.15, house: 0.1 } : { shop: 0.85, window: 0.3, house: 0.4 }, // share of the places
   PASS = 0.9, // metres to the next house, for whoever goes by
   CORNER = 0.9; // metres that a corner stays clear, where pipes come down
 const list = (...hexes) => hexes.map((hex) => new Color(hex));

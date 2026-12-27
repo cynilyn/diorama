@@ -1,6 +1,7 @@
 import { hongKong } from "./city-style.js";
 import * as T from "three";
 import { D_ASPHALT } from "./d-street.js";
+import { european } from "./theme.js";
 import { deckLevels, METRES } from "./walk-path.js";
 import { edges, GRID, ORIGIN } from "./terrain-grid.js";
 import { pavementOf } from "./road-metres.js";
@@ -223,8 +224,8 @@ export function layMarkings(segments, x, z, crossings, mark) {
         const s0 = start * step,
           s1 = i * step;
         if (style === "dashed") dashes(s0, s1, 0);
-        else {
-          mark(seg, s0, s1, 0, hongKong ? WHITE : YELLOW);
+        else if (!european || lanesEachWay(seg) > 1) {
+          mark(seg, s0, s1, 0, hongKong || european ? WHITE : YELLOW);
           const each = lanesEachWay(seg);
           for (let k = 1; k < each; k++) for (const side of [-1, 1]) dashes(s0, s1, (side * seg.w * k) / 2 / each);
         }
@@ -273,6 +274,17 @@ float streetNoise(vec2 p){
 // Share of a pixel inside a border, and on a line of some half width.
 float streetIn(float d,float px){return clamp(.5-d/px,0.,1.);}
 float streetLine(float d,float w,float px){return streetIn(abs(d)-w,px)*min(1.,2.*w/px);}`;
+// Old European streets have setts of 14 cm in rows across the street, each with a round back.
+const setts = european ? `
+  float across0=cos(turn),across1=sin(turn);
+  vec2 sett=vec2(across0*plan.x+across1*plan.y,across0*plan.y-across1*plan.x)/vec2(.14,.18);
+  sett.y+=.5*mod(floor(sett.x),2.)+.2*streetHash(vec2(floor(sett.x),7.));
+  vec2 back=abs(fract(sett)-.5);
+  float chip=streetHash(floor(sett)+13.),near=1.-smoothstep(.035,.11,foot);
+  surface=asphaltTone*(.94+.12*broad)*(1.+grit*.12);
+  surface*=1.+((chip-.5)*.34+.1-.5*smoothstep(.3,.5,max(back.x,back.y)))*near;
+  surface*=mix(vec3(1.),vec3(1.05,.97,.9),step(.7,fract(chip*7.))*near);
+` : "";
 // Every detail fades out before it gets smaller than a pixel, so that nothing crawls.
 // Hashes and lookups are the cost of this on a phone: one noise serves all surfaces.
 const pavingBody = `
@@ -312,6 +324,7 @@ const pavingBody = `
   vec3 surface=asphaltTone*(.93+.14*broad);
   surface*=1.+grit*(.42-.14*track)+clump*.16+(.075*track-.07*oil)*(.4+broad)*medium;
 
+${setts}
   // Iron lids between the wheel tracks. The field at the middle of a lid decides for
   // all of it, so that none is cut by a kerb or lies on a marking.
   vec2 block=floor(plan/9.);
@@ -435,7 +448,7 @@ function createMaterials(field, shift, night, frame) {
       gutterTone: tone("#a3a39c"),
       kerbTone: tone("#cbc9c0"),
       paverTone: tone("#b7b2a7"),
-      edgeTone: tone("#d9ab4c"),
+      edgeTone: tone(european ? "#8c857a" : "#d9ab4c"),
       ironTone: tone("#4a4c4e"), // below the asphalt, or lids would vanish in it
       vergeTone: tone("#8f8874"),
     });

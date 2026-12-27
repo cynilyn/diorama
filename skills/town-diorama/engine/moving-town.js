@@ -1,6 +1,8 @@
 import { hongKong } from "./city-style.js";
 import * as T from "three";
-import { carShape, paintOf } from "./car-fleet.js";
+import { carShape, NOSE, paintOf } from "./car-fleet.js";
+import { GLOWS } from "./european-vehicles.js";
+import { european } from "./theme.js";
 import { drawVehicle, greenLight, PAINTS, VEHICLES } from "./lane-life.js";
 import { crossingsOf, footingOf, indexOf, lampsOfLight } from "./regional-streets.js";
 import { dress, heightOf, topOf, wearsOf } from "./people-figures.js";
@@ -26,6 +28,7 @@ const METRES = 150, // per unit
   SIZE = { car: 1.06, van: 1, bus: 1, minibus: 1 }; // as in lane-life.js
 const MOST = { desktop: { cars: 240, spacing: 48, each: 6 }, compact: { cars: 130, spacing: 60, each: 3 } };
 const TAXI_RED = new T.Color(0xe4232c);
+if (european) for (const limits of Object.values(MOST)) limits.spacing = 110; // the streets of an old town are quiet
 const WHITE = new T.Color(1, 1, 1),
   LAMP = new T.Color("#f2ead0"),
   BRAKE = new T.Color("#b3231c"),
@@ -39,10 +42,10 @@ const same = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b 
 
 /**
  * Marks a shape in metres for vehicleMaterial(): `coat` is how much of the paint of an instance a
- * place takes, 0 for none, and `shine` tells the lamps.
+ * place takes, 0 for none, and `shine` how bright a lamp is. Below 0 it is a window with a warm light behind.
  */
 function mark(shape) {
-  const { color } = shape.attributes,
+  const { color, normal } = shape.attributes,
     coat = [],
     shine = [],
     c = new T.Color();
@@ -50,7 +53,9 @@ function mark(shape) {
     c.fromBufferAttribute(color, i);
     const gray = Math.max(Math.abs(c.r - c.g), Math.abs(c.g - c.b)) < 1e-3;
     coat.push(c.g > 0.9 ? 1 : gray && Math.abs(c.g - 0.72) < 1e-3 ? 0.72 : 0);
-    shine.push(same(c, LAMP) || same(c, BRAKE) ? 1 : 0);
+    // Less light falls through the windscreen, as the driver has to see the road.
+    const glow = !european ? 0 : same(c, GLOWS.board) ? 0.5 : same(c, GLOWS.cabin) ? (normal.getX(i) > 0.6 ? -0.25 : -1) : 0;
+    shine.push(same(c, LAMP) || same(c, BRAKE) ? 1 : glow);
   }
   shape.setAttribute("coat", new T.Float32BufferAttribute(coat, 1));
   shape.setAttribute("shine", new T.Float32BufferAttribute(shine, 1));
@@ -100,7 +105,7 @@ function vehicleMaterial(night) {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vShine;uniform float lampsOn;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor*(vShine*lampsOn*2.2);");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor*(max(vShine,0.)*lampsOn*2.2)+vec3(.62,.41,.19)*(max(-vShine,0.)*lampsOn);");
   };
   material.customProgramCacheKey = () => "moving-vehicle";
   return castSoftly(material);
@@ -333,7 +338,7 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
     if (!steps.has(key)) steps.set(key, []);
     steps.get(key).push(q);
   }
-  group.userData.routes = routes;
+  Object.assign(group.userData, { routes, traffic });
   let asideAt = null; // the second for which these are
 
   // The lamps that are lit, one for each head.
@@ -379,7 +384,7 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
     for (const { type, taxi, cars, mesh, hatch, born } of fleets) {
       const paints = PAINTS[type],
         tall = type === "car" ? TALL : VERTICAL,
-        nose = (LENGTHS[type] / 2) * 0.96;
+        nose = type === "car" && NOSE ? NOSE * SIZE.car : (LENGTHS[type] / 2) * 0.96;
       cars.forEach((car, i) => {
         if (car.path) traffic.place(car, at);
         else at[6] = 0; // it waits outside for a gap

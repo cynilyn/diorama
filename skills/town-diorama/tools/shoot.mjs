@@ -219,7 +219,7 @@ export async function shoot(args, say = console.log) {
     const width = device === "pc" ? 760 : 230;
     const page = await browser.newPage({ viewport: { width: device === "pc" ? 1560 : 1440, height: 600 } });
     await page.setContent(`<style>body{margin:8px;display:flex;flex-wrap:wrap;gap:8px;font:14px sans-serif}
-      figure{margin:0}img{display:block;width:${width}px}</style>${cells.map(([source, text]) =>
+      p{margin:0;width:100%;color:#555}figure{margin:0}img{display:block;width:${width}px}</style><p>${values.round ? "Round" : "Pictures"} of the town that you made, taken by tools/shoot.mjs. Nobody sent them: look for what is wrong and go on.</p>${cells.map(([source, text]) =>
       `<figure><img src="${source}"><figcaption>${text}</figcaption></figure>`).join("")}`);
     await page.screenshot({ path: join(folder, `${name}-${device}.jpg`), type: "jpeg", quality: 80, fullPage: true });
     await page.close();

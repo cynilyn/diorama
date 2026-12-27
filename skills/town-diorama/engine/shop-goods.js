@@ -1,6 +1,11 @@
 import * as T from "three";
-import { goodsOf } from "./sign-words.js";
+import { BIKE, drawBike } from "./european-bikes.js";
+import * as western from "./european-words.js";
+import * as korean from "./sign-words.js";
+import { european } from "./theme.js";
 import { wallPen } from "./wall-pen.js";
+
+const { goodsOf } = european ? western : korean;
 
 // What shops put out on the pavement, by the word on their sign: boxes of fruit, buckets of
 // flowers, a table below a parasol, a cart with snacks, the scooter that brings the chicken, or a board with the menu.
@@ -26,7 +31,7 @@ const noise = (x, z) => {
 };
 
 /** Metres along the wall and before it that each kind needs on the ground. */
-export const ROOM = { fruit: [2, 1], greens: [2, 1], fish: [2, 1], dry: [1.8, 0.9], flowers: [2, 1], table: [2.2, 2.1], cart: [2.3, 1], scooter: [2, 0.95], tools: [1.6, 0.8], menu: [0.7, 0.8] };
+export const ROOM = { fruit: [2, 1], greens: [2, 1], fish: [2, 1], dry: [1.8, 0.9], flowers: [2, 1], table: [2.2, 2.1], cart: [2.3, 1], scooter: [2, 0.95], tools: [1.6, 0.8], menu: [0.7, 0.8], ...(european ? { bike: BIKE } : {}) };
 const UNDER = 3.5; // the lowest board, in metres, under whose awning the umbrella of a cart fits
 const FROM = 0.45; // metres before the wall where all of it begins, beyond the piers of the front
 
@@ -173,7 +178,9 @@ export function addGoods(batch, goods, { unit, vertical, level }) {
       [long, deep] = ROOM[kind],
       foot = footOf(item, { unit, vertical, level });
     if (foot === null) continue;
-    draw[kind](wallPen(batch, { ...sign, foot }, { unit, vertical }), s, n, undefined, sign);
+    const wall = { ...sign, foot };
+    if (kind === "bike") drawBike(batch, wall, s, FROM + 0.36, n, { unit, vertical });
+    else draw[kind](wallPen(batch, wall, { unit, vertical }), s, n, undefined, sign);
     const [x, z] = spotOf(item, unit)(0, FROM + deep / 2);
     drawn.push({ kind, x, z, radius: Math.hypot(long, deep) / 2 });
   }

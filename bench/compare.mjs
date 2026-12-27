@@ -11,7 +11,7 @@ import { ask, picturesOf, VIEWS } from "./ask.mjs";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { judges: { type: "string", default: "fable,opus" }, only: { type: "string", default: "" }, out: { type: "string" } } }),
   [before, after] = positionals.map((folder) => resolve(folder)),
-  ASPECTS = { whole: "전체로 보아 어느 쪽이 더 잘 만든 디오라마인가", layout: "땅의 짜임(산, 물, 길, 중심)", real: "한국의 작은 도시로 믿기는 정도", rich: "볼거리와 변화", clean: "흠이 적은 정도" },
+  ASPECTS = { whole: "전체로 보아 어느 쪽이 더 잘 만든 디오라마인가", layout: "땅의 짜임(산, 물, 길, 중심)", real: "어딘가에 있을 법한 작은 도시로 믿기는 정도", rich: "볼거리와 변화", clean: "흠이 적은 정도" },
   CHECKS = {
     grey: "집들 사이의 쓰임 없는 회색 포장이나 맨바닥", alleys: "골목이나 길이 이어지지 않고 뚝 끊긴 끝", woods: "숲의 가장자리가 자로 자른 듯 곧은 것", hills: "산이 산으로 보이지 않고 낮고 평평한 것",
     station: "부탁한 지하철역을 찾기 어려운 것", copies: "똑같은 건물이 줄지어 되풀이되는 것", wires: "허공에서 끊긴 전선", water: "강이나 물 위의 부자연스러운 얼룩과 경계",
@@ -22,7 +22,7 @@ const enumOf = { type: "string", enum: ["a", "same", "b"] },
   grade = { type: "integer", minimum: 0, maximum: 3 },
   shapeOf = (keys, type) => ({ type: "object", required: Object.keys(keys), properties: Object.fromEntries(Object.keys(keys).map((key) => [key, type])) }),
   schema = { type: "object", required: ["better", "a", "b", "why"], properties: { better: shapeOf(ASPECTS, enumOf), a: shapeOf(CHECKS, grade), b: shapeOf(CHECKS, grade), why: { type: "string" } } },
-  prompt = `이 폴더의 a1.png부터 a${VIEWS}.png, b1.png부터 b${VIEWS}.png까지 열여섯 장을 모두 Read로 열어 본다. 같은 설계도로 지은 가상의 한국 소도시 디오라마의 두 판이다. 번호가 같으면 같은 자리에서 찍은 것이다. 1은 전경, 2~5는 네 구역, 6~8은 가까이다.
+  prompt = `이 폴더의 a1.png부터 a${VIEWS}.png, b1.png부터 b${VIEWS}.png까지 열여섯 장을 모두 Read로 열어 본다. 같은 설계도로 지은 가상의 소도시 디오라마의 두 판이다. 번호가 같으면 같은 자리에서 찍은 것이다. 1은 전경, 2~5는 네 구역, 6~8은 가까이다.
 better에는 항목마다 나은 쪽을 a, b로 적고, 견주어 보아도 차이가 없으면 same이라고 적는다.
 ${Object.entries(ASPECTS).map(([key, what]) => `- ${key}: ${what}`).join("\n")}
 a와 b에는 판마다 아래의 흠이 얼마나 있는지를 따로 센다. 0은 없다, 1은 한 곳, 2는 두세 곳, 3은 여러 곳이다.

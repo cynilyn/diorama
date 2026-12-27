@@ -44,6 +44,12 @@ const GREEN = 0.3,
   EDGE = 1.8; // metres that a shrub keeps from the edge of a lawn
 /** Shares of the places at the edge of a wood that hold a young tree and bushes, which close it like a hedge. */
 const FRINGE = { trees: 0.25, shrubs: 0.65, tries: 5 };
+/**
+ * Open grass, by its green in the planting mask, where animals or a scythe keep the bushes down: the share of the
+ * usual trees, how often a tuft with flowers stands there, and how often one is a bush, alone, in a thicket and on the
+ * lawn behind a house.
+ */
+const MEADOW = { from: 0.5, to: 0.7, trees: 0.16, tufts: 0.34, bush: 0.02, thicket: 0.22, garden: 0.09 };
 /** Metres kept clear beyond the edge of a carriageway, and around a junction. */
 export const CLEAR = { tree: 4, low: 7, path: 1.5, water: 2, treeNode: 14, lowNode: 12 };
 
@@ -269,9 +275,10 @@ function flowers(batch, x, y, z, r, color, rand, compact) {
  * `cover(x, z)` is the planting mask of region.js: [woodland, lawn, wild land]. Chunks are
  * { x, z, seed, roads }, `size` their [width, depth]. `blocked(x, z, r)` adds what only
  * region.js knows: decks, models, plots, stops and forecourts. `kept(x, z, r)` is ground with a
- * use of its own, see yard-cover.js, which belts and thickets leave alone.
+ * use of its own, see yard-cover.js, which belts and thickets leave alone. With `meadows` the
+ * open grass is kept short, as around an old European town, instead of growing over.
  */
-export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept = () => false }) {
+export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept = () => false, meadows = false }) {
   const free = createGuard(map, unit),
     budget = greenBudget(compact);
   const slope = (x, z, r) => {
@@ -407,6 +414,8 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
     }
     return list.sort((a, b) => a[4] - b[4]);
   }
+  /** Whether the grass is kept short there. */
+  const grazed = (w, g) => meadows && w < 0.1 && g > MEADOW.from && g < MEADOW.to;
   /** From 0 to 1, how overgrown wild land is: thickets of some 60 m, apart by meadows. */
   const thicket = (x, z) => smoothstep(drift(x * 1.7 + 5, z * 1.6 - 3), 0.62, 0.82);
 
@@ -482,7 +491,7 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
         if (far) others--;
       } else if (w < 0.1 && g > 0.1 && others > 0) {
         // Parks most, then lawns, then the greens between houses, always in loose groups.
-        const rate = (0.22 + 0.55 * g) * (0.15 + 1.6 * smoothstep(drift(x, z), 0.32, 0.68));
+        const rate = (0.22 + 0.55 * g) * (0.15 + 1.6 * smoothstep(drift(x, z), 0.32, 0.68)) * (grazed(w, g) ? MEADOW.trees : 1);
         if (chance < rate && plant(x, z, far ? 0.055 + size * 0.045 : 0.027 + size * 0.028, 0.8)) others--;
       }
     }
@@ -601,7 +610,10 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
         [w, g, o] = cover(x, z), chance = rand(), lawn = yard?.(x, z) === LAWN ? 0.4 : 0,
         wild = o > 0.9 && !(yard && yard(x, z) !== NONE) && !kept(x, z, TRUNK / unit) ? FRINGE.shrubs + 0.3 * thicket(x, z) : 0;
       // Between houses only where a lawn shows: shrubs out of bare ground look lost.
-      if (w > 0.6 ? chance > 0.15 : chance > Math.max(lawn, wild, g > GREEN ? 0.3 + 0.6 * g : 0)) continue;
+      const mown = meadows && lawn > 0 && w < 0.1,
+        short = !mown && grazed(w, g),
+        bushy = mown ? chance < MEADOW.garden : !short || chance < MEADOW.bush + MEADOW.thicket * thicket(x, z);
+      if (w > 0.6 ? chance > 0.15 : chance > (short || mown ? MEADOW.tufts : Math.max(lawn, wild, g > GREEN ? 0.3 + 0.6 * g : 0))) continue;
       if (!free(x, z, 0.012, true) || blocked(x, z, 0.012)) continue;
       // One kind leads, a second one mixes in, and flowers keep to a single color.
       // The leading shrub and the grass hold over a whole grove.
@@ -617,8 +629,8 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
         }),
         first = (inBed ? 0.0075 : 0.011) + rand() * (inBed ? 0.003 : 0.006), shrubs = compact ? 2 : 2 + Math.floor(rand() * 3), turn = rand() * TAU;
       if (!within(x, z)) continue;
-      plant(SHRUB, x, z, first, lead);
-      for (let i = 1; i < shrubs; i++) {
+      if (bushy) plant(SHRUB, x, z, first, lead);
+      for (let i = 1; bushy && i < shrubs; i++) {
         const r = first * lerp(0.55, 0.85, rand()), a = turn + i * 2.4, d = (first + r) * 0.86;
         const [u, v] = [x + Math.cos(a) * d, z + Math.sin(a) * d];
         if (within(u, v)) plant(SHRUB, u, v, r, i % 2 ? other : lead);

@@ -3,6 +3,7 @@ import { beyond, indexBoxes } from "./box-index.js";
 import { opposed, RIM, sideOf } from "./deck-parapets.js";
 import { deckLevels, deckNormals, decksOf, METRES } from "./walk-path.js";
 import { walked } from "./deck-ends.js";
+import { european } from "./theme.js";
 
 // Architecture of the bridges over water: girders, piers,
 // abutments, barriers and railings. The decks themselves are drawn by addBridges() in
@@ -18,14 +19,15 @@ const LEDGE = 0.35,
   NOSE = 0.8; // metres that the head of a pier does
 
 const color = (hex) => new T.Color(hex);
-const CONCRETE = color("#d0cec1"),
-  LEDGES = color("#e2e0d4"),
-  STEEL = color("#7f928f"),
+const CONCRETE = color(european ? "#b8ab94" : "#d0cec1"),
+  LEDGES = color(european ? "#cdc2ac" : "#e2e0d4"),
+  STEEL = color(european ? "#9c8f7b" : "#7f928f"),
   SHADE = color("#8b8e87"),
   PIER = color("#b9b7ab"),
-  RAIL = color("#667a77"),
+  RAIL = color(european ? "#2b3134" : "#667a77"),
   OPENING = color("#46534f"),
   AMBER = color("#e0a04a");
+const MASONRY = 5; // metres from the water up to the deck of the highest bridge of stone
 const HEADROOM = 0.007; // units below the girders, from which on whole piers show
 
 /* ---------- Plan ---------- */
@@ -164,7 +166,7 @@ class Pieces {
 }
 
 /** Positions along a deck, in metres, on the same straight edges as its parapets. */
-function survey(road, levels) {
+export function survey(road, levels) {
   const { p } = road;
   const at = [0];
   for (let i = 1; i < p.length; i++)
@@ -263,8 +265,87 @@ function runsOf(line, side, pitch, blocked) {
   return runs.filter((r) => r.at(-1) - r[0] >= Math.min(12, line.length * 0.9));
 }
 
+/** An abutment closes the gap between the end of the deck and the ground. */
+function abutments(out, line, site, ground) {
+  for (const [f, way] of [[line.frame(0), -1], [line.frame(line.length), 1]]) {
+    if (site.continues([f.x, f.z])) continue;
+    const [right, left] = [f.edge(1)[0], -f.edge(-1)[0]],
+      corners = [f.to(right), f.to(left)],
+      low = Math.min(ground(f.x, f.z), ...corners.map((q) => ground(...q))) - 0.012,
+      [[ax, az], [bx, bz]] = corners;
+    out.quad(
+      [[ax, low, az], [ax, f.y + f.bank * right, az], [bx, f.y + f.bank * left, bz], [bx, low, bz]],
+      [f.nz * way, 0, -f.nx * way],
+      PIER,
+    );
+  }
+}
+/**
+ * Where the arches of an old bridge of stone are, as { from, to } in metres along it, and how deep the water lies
+ * below its deck, in units. A brook has one arch, and a canal three. `side` is that of the wall, 1 for the right: where
+ * a street crosses at a slant, the water lies further along on one side than on the other.
+ */
+export function archesOf(line, ground, side = 0) {
+  const n = Math.max(8, Math.ceil(line.length)),
+    room = Array.from({ length: n + 1 }, (_, i) => {
+      const f = line.frame((line.length * i) / n);
+      return f.y - ground(...f.to(side && side * f.edge(side)[0]));
+    }),
+    deep = Math.max(...room),
+    over = room.flatMap((d, i) => (d > deep * 0.72 ? [(line.length * i) / n] : []));
+  const [a, b] = [over[0], over.at(-1)],
+    count = b - a > 11 ? 3 : 1,
+    pier = 1.1,
+    wide = (b - a - pier * (count - 1)) / count;
+  // Something flat, such as a street over the end of a bank, has no room for one.
+  if (deep < (1.3 * 1.65) / METRES || wide < 2) return { deep, arches: [] };
+  return { deep, arches: Array.from({ length: count }, (_, i) => ({ from: a + i * (wide + pier), to: a + i * (wide + pier) + wide })) };
+}
+/** The walls of such a bridge with the rings of its arches. What is below an arch is dark. */
+function masonry({ line, site, runs, compact }, ground) {
+  const out = new Pieces(),
+    crown = (0.62 * 1.65) / METRES, // from the deck down to the top of an arch
+    steps = compact ? 6 : 12;
+  for (const { side, stations } of runs) {
+    if (stations.median) continue;
+    const { deep, arches } = archesOf(line, ground, side),
+      foot = deep + (0.4 * 1.65) / METRES;
+    const [s0, s1] = [stations[0], stations.at(-1)],
+      at = (s, on, down) => {
+        const f = line.frame(s),
+          off = side * (f.edge(side)[0] + on),
+          [x, z] = f.to(off);
+        return [x, f.y + f.bank * off - down, z];
+      },
+      normal = (s) => {
+        const f = line.frame(s);
+        return [f.nx * side, 0, f.nz * side];
+      },
+      face = (list, tone) => out.strip(list.map(([s, on, a, b]) => [at(s, on, a), at(s, on, b)]), list.map(([s]) => normal(s)), tone);
+    const all = [s0, ...line.at.filter((s) => s > s0 + 0.01 && s < s1 - 0.01), s1];
+    face(all.map((s) => [s, PLATE, foot, 0.002]), STEEL);
+    face(all.map((s) => [s, LEDGE, 0.004, -0.001]), LEDGES);
+    out.strip(all.map((s) => [at(s, 0, -0.001), at(s, LEDGE, -0.001)]), all.map(() => [0, 1, 0]), LEDGES);
+    for (const { from, to } of arches) {
+      if (from < s0 || to > s1) continue;
+      // Half an ellipse whose ends stand in the water.
+      const curve = (wider) => Array.from({ length: steps + 1 }, (_, i) => {
+        const a = Math.PI * (1 - i / steps),
+          half = (to - from) / 2 + wider;
+        return [(from + to) / 2 + Math.cos(a) * half, deep - Math.sin(a) * (deep - crown + (wider * 1.65) / METRES)];
+      });
+      face(curve(0.34).map(([s, down]) => [s, PLATE + 0.04, foot, down]), LEDGES);
+      face(curve(0).map(([s, down]) => [s, PLATE + 0.08, foot, down]), OPENING);
+    }
+  }
+  abutments(out, line, site, ground);
+  return out;
+}
+
 /** Girders, underside, barriers, abutments and piers. */
 function structure({ road, line, site, runs, compact }, ground) {
+  // Where a street passes below there is no place for walls.
+  if (european && walked(road) && archesOf(line, ground).deep < (MASONRY * 1.65) / METRES) return masonry({ line, site, runs, compact }, ground);
   const out = new Pieces();
   /** Metres to the right of the middle of a deck: `on` beyond the edge of one side. */
   const edge = (f, side, on = 0) => side * (f.edge(side)[0] + on);
@@ -312,19 +393,7 @@ function structure({ road, line, site, runs, compact }, ground) {
       end(0, -0.011, LEDGE, -0.002, LEDGES);
     }
   }
-  // An abutment closes the gap between the end of the deck and the ground.
-  for (const [f, way] of [[whole[0], -1], [whole.at(-1), 1]]) {
-    if (site.continues([f.x, f.z])) continue;
-    const [right, left] = [edge(f, 1), edge(f, -1)],
-      corners = [f.to(right), f.to(left)];
-    const low = Math.min(ground(f.x, f.z), ...corners.map((q) => ground(...q))) - 0.012;
-    const [[ax, az], [bx, bz]] = corners;
-    out.quad(
-      [[ax, low, az], at(f, right, 0), at(f, left, 0), [bx, low, bz]],
-      [f.nz * way, 0, -f.nx * way],
-      PIER,
-    );
-  }
+  abutments(out, line, site, ground);
   // Piers divide longer bridges into spans. Each may move a little to leave room for
   // what passes below, and is left out where nothing helps.
   const spans = Math.ceil(line.length / (compact ? 45 : 30));

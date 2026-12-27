@@ -5,6 +5,8 @@
 
 import * as T from "three";
 import { addBar } from "./bars.js";
+import { addBoat, furnish, guestsOf, longOf, stone, wideOf } from "./european-quays.js";
+import { european } from "./theme.js";
 
 const DEEP = 8, // metres of the slab at most, two steps of a fine terrain, which slopes down to the water
   RISE = 0.12, // metres of the slab above the highest ground below it
@@ -12,9 +14,9 @@ const DEEP = 8, // metres of the slab at most, two steps of a fine terrain, whic
   FOOT = 1.2, // metres that the wall reaches below the water
   CLEAR = 2.4; // metres between a boat and a pier
 const tone = (hex) => new T.Color(hex);
-const wall = tone("#a7a89f"),
-  slab = tone("#cfcbbd"),
-  kerb = tone("#d9b957"),
+const wall = european ? stone.wall : tone("#a7a89f"),
+  slab = european ? stone.slab : tone("#cfcbbd"),
+  kerb = european ? stone.kerb : tone("#d9b957"),
   rubber = tone("#3a3d3d"),
   iron = tone("#4b5456"),
   white = tone("#eeeee6"),
@@ -76,7 +78,7 @@ export function planQuays(lines, wet, unit, bound) {
 
 /** Paints their concrete in a rectangle, over the banks of the water. */
 export function paintQuays(ctx, quays, [x, z, w, d]) {
-  ctx.fillStyle = "#c9c5b7";
+  ctx.fillStyle = european ? stone.paint : "#c9c5b7";
   for (const { apron, box: b } of quays) {
     if (b[0] > x + w || b[1] < x || b[2] > z + d || b[3] < z) continue;
     ctx.beginPath();
@@ -99,26 +101,44 @@ const topOf = (piece, { ground, vertical }) => {
 const block = (x, z, [u, v], long, wide, unit) =>
   [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [x + (u * s * long - v * t * wide) / 2 / unit, z + (v * s * long + u * t * wide) / 2 / unit]);
 
+/** The directions of a piece: `at(s, t)` is `s` metres along the edge and `t` from it to the land. */
+function frameOf([a, b, , d], unit) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+    way = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  return {
+    way,
+    metres: l * unit,
+    deepest: Math.hypot(d[0] - a[0], d[1] - a[1]) * unit,
+    at: (s, t) => [a[0] + (way[0] * s - way[1] * t) / unit, a[1] + (way[1] * s + way[0] * t) / unit],
+  };
+}
+
+/** Who sits on the slabs whose middle is `own(x, z)`. The quays of a Korean town are for work. */
+export const quayGuests = (quays, kit, own) => (european ? quays : []).flatMap(({ pieces }) => pieces.flatMap((piece) => {
+  const [a, , c] = piece;
+  return own((a[0] + c[0]) / 2, (a[1] + c[1]) / 2) ? guestsOf({ ...frameOf(piece, kit.unit), top: topOf(piece, kit), pick }) : [];
+}));
+
 /** The slabs whose middle is `own(x, z)`, and with `detailed` what stands on them. */
 export function addQuays(batch, quays, kit, own, detailed = false) {
   const { unit, vertical, ground } = kit;
   for (const { pieces } of quays)
     for (const piece of pieces) {
-      const [a, b, c, d] = piece;
+      const [a, b, c] = piece;
       if (!own((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)) continue;
       const top = topOf(piece, kit),
         water = Math.min(ground(...a), ground(...b)),
-        l = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        way = [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
-        metres = l * unit,
+        { way, metres, deepest, at } = frameOf(piece, unit),
         up = (m) => top + m * vertical,
-        /** `s` metres along the edge and `t` from it to the land. */
-        at = (s, t) => [a[0] + (way[0] * s - way[1] * t) / unit, a[1] + (way[1] * s + way[0] * t) / unit],
-        box = (s, t, long, wide, low, high, side, over = side) =>
-          batch.add(block(...at(s, t), way, long, wide, unit), up(low), up(high), high - low, side, over, -1);
+        box = (s, t, long, wide, low, high, side, over = side, kind = -1) =>
+          batch.add(block(...at(s, t), way, long, wide, unit), up(low), up(high), high - low, side, over, kind);
       if (!detailed) {
         batch.add(piece, water - FOOT * vertical, top, (top - water) / vertical + FOOT, wall, slab, -1);
         box(metres / 2, 0.25, metres, 0.5, -0.1, 0.16, kerb);
+        continue;
+      }
+      if (european) {
+        furnish({ batch, at, way, box, up, top, unit, vertical, metres, deepest, pick });
         continue;
       }
       const deep = (top - water) / vertical;
@@ -135,7 +155,6 @@ export function addQuays(batch, quays, kit, own, detailed = false) {
         for (const t of [1.5, 3.3]) batch.add(block(...at(metres / 2, t), way, 0.42, 0.42, unit), up(5), up(5.4), 0.4, bulb, iron, -3);
       }
       // Fish crates and nets, away from the edge.
-      const deepest = Math.hypot(d[0] - a[0], d[1] - a[1]) * unit;
       if (deepest < DEEP * 0.9) continue;
       for (let s = 3; s < metres - 3; s += 5.5) {
         const [x, z] = at(s, 0),
@@ -155,6 +174,7 @@ export function addQuays(batch, quays, kit, own, detailed = false) {
 
 /** A fishing boat of `long` metres around x, z on the water at `y`, with its bow towards u, v. */
 export function addFishingBoat(batch, x, y, z, [u, v], long, { unit, vertical }) {
+  if (european) return addBoat(batch, x, y, z, [u, v], long, { unit, vertical }, pick);
   const wide = Math.min(4.6, long * 0.29),
     boot = boots[Math.floor(pick(x, z, 41) * boots.length)],
     at = (s, t) => [x + (u * s * long - v * t * wide) / unit, z + (v * s * long + u * t * wide) / unit],
@@ -209,9 +229,10 @@ export function moor(quays, piers, wet, unit) {
         [u, v] = [(b[0] - a[0]) * (unit / l), (b[1] - a[1]) * (unit / l)];
       for (let s = 3; s < l; ) {
         const luck = pick(a[0] + s, a[1], 51),
-          long = 9 + 6.5 * pick(a[0] + s, a[1], 52);
+          share = pick(a[0] + s, a[1], 52),
+          long = european ? longOf(luck, share) : 9 + 6.5 * share;
         if (s + long > l - 2) break;
-        const off = long * 0.145 + 0.9,
+        const off = (european ? wideOf(long) / 2 : long * 0.145) + (european ? 0.4 : 0.9),
           out = ([m, n]) => [a[0] + (u * m + v * n) / unit, a[1] + (v * m - u * n) / unit], // n metres out on the water
           middle = out([s + long / 2, off]),
           free = [0, 0.5, 1].every((k) => [0.4, 1.9].every((n) => {

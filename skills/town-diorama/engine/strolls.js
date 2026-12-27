@@ -4,6 +4,8 @@ import { odd } from "./plan-geometry.js";
 import { pavementOf } from "./road-metres.js";
 import { isMajor, isRamp } from "./road-flow.js";
 import { STANDS } from "./park-gates.js";
+import { LANTERN_OUT } from "./lamp-rhythm.js";
+import { european } from "./theme.js";
 import { beside as parallel, lengthsOf, placeOn } from "./traffic-net.js";
 import { finish } from "./road-paint.js";
 
@@ -17,9 +19,10 @@ const CLOSED = new Set(["rail", "runway", "motorway", "trunk"]),
 /**
  * Metres from the kerb to the middle of a way, the first that is free. Trees, hedges and lamps stand before
  * it. A street begins with the second, where two can walk side by side, if that leads as far. All are nearer to
- * the kerb where the pavement is narrow. The lanes between houses have none, so that people walk in their middle.
+ * the kerb where the pavement is narrow. The lanes between houses have none, so that people walk in their middle,
+ * but for those of a European town, whose lanterns stand at the kerb.
  */
-const OUT = { street: [2.1, 2.7, 3.4, 4.4], lane: [0.6, 1, 1.6], path: [0, 0.8, -0.8] };
+const OUT = { street: [2.1, 2.7, 3.4, 4.4], lane: european ? [1.3, 1.45, 1.6] : [0.6, 1, 1.6], path: [0, 0.8, -0.8] };
 /** The middle and eight places around it. With four the corner of a house could reach in between them. */
 const ring = (r) => [[0, 0], ...Array.from({ length: 8 }, (_, i) => [r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)])].map((q) => q.map((n) => n / METRES));
 const AROUND = ring(0.6), // what a way keeps off a house, on all sides
@@ -27,6 +30,7 @@ const AROUND = ring(0.6), // what a way keeps off a house, on all sides
 const NARROW = 0.3, // metres to the right of the middle, so that people pass each other
   FRIEND = 0.62, // metres between two who walk together
   ROW = 1.75, // metres from the kerb of a street to somebody beside its trees
+  EDGE = european ? LANTERN_OUT + 0.4 : 0.25, // and from that of a lane, whose lanterns two of them would walk into
   BEHIND = 1.1, // metres that a friend falls back where there is no room for two
   COMPANY = 0.3, // part of those who are not alone
   EASE = 3, // metres over which somebody steps aside for what is in the way
@@ -301,7 +305,7 @@ export function* waySteps(map, { index, stops, moving, occupied = () => false, b
             l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
             beyond = (NARROW + FRIEND) / l,
             [rx, rz] = [(a[1] - b[1]) * beyond, (b[0] - a[0]) * beyond],
-            room = (s) => Number(bridge ? pairs : !barred(x + rx * s, z + rz * s, road, ELBOW, row ? ROW : 0.25, 0.35));
+            room = (s) => Number(bridge ? pairs : !barred(x + rx * s, z + rz * s, road, ELBOW, row ? ROW : beside ? EDGE : 0.25, 0.35));
           return [x, z, room(1), room(-1)];
         }));
       }
@@ -331,6 +335,8 @@ export function planStrolls(ways, standing, compact = false) {
     }),
     total = paths.reduce((sum, { length }) => sum + length, 0),
     gap = Math.max(each, (total * (1 + COMPANY)) / most),
+    // Footpaths come last. In a town full of people luck may have used up the number before, and nobody would walk there.
+    last = european ? most * 1.1 : most,
     strolls = [];
   let left = gap / 2;
   for (const path of paths) {
@@ -344,9 +350,9 @@ export function planStrolls(ways, standing, compact = false) {
           start: !back ? left : closed ? length - left : 2 * length + TURN - left,
           pace: PACE * (0.82 + 0.36 * part((length + (closed && back ? 0.5 : 0)) * 13.7)),
         };
-      if (strolls.length >= most) return strolls;
+      if (strolls.length >= last) return strolls;
       strolls.push(o);
-      if (part(look * 31) < COMPANY && strolls.length < most) strolls.push({ ...o, look: part(look * 41), friend: true });
+      if (part(look * 31) < COMPANY && strolls.length < last) strolls.push({ ...o, look: part(look * 41), friend: true });
     }
     left -= length;
   }

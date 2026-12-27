@@ -85,6 +85,7 @@ export function readOutdoors(facts, bound) {
     piers: facts.piers.map(([wide, line]) => shape({ wide }, line)),
     quays: (facts.quays ?? []).map(([wide, line]) => shape({ wide }, line)),
     aprons: (facts.aprons ?? []).map((line) => shape({}, line)), // concrete beside them, without an edge
+    trams: facts.trams ?? [], // { p, stops } in units
     trees: facts.trees,
     exits: facts.exits,
     fuel: facts.fuel,

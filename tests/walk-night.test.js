@@ -180,7 +180,8 @@ test("the town hands out the very light of its terrain", async () => {
   globalThis.Image = class {};
   globalThis.window = { matchMedia: () => ({ matches: false }), navigator: { userAgent: "" } };
   const { addRegion } = await import("#engine/region.js"),
-    { PARTS } = await import("#engine/chunk-size.js");
+    { PARTS } = await import("#engine/chunk-size.js"),
+    { LAMP_STEP } = await import("#engine/lamp-rhythm.js");
   const region = addRegion(new T.Scene());
   const { night, roads, buildings } = region.walkMap;
   assert.ok(roads.length && buildings.length);
@@ -251,6 +252,7 @@ test("the town hands out the very light of its terrain", async () => {
   // The shader makes pools of it, which far away turn into their average. This runs the very
   // branch that a deck takes, with brightness for colour.
   const source = readFileSync(new URL("../skills/town-diorama/engine/region.js", import.meta.url), "utf8")
+    .replaceAll("${LAMP_STEP.desktop}", LAMP_STEP.desktop)
     .replace(/(?<![\d.])\.(?=\d)/g, "0.").replace(/(\d)\.(?!\d)/g, "$1");
   const taken = [...source.matchAll(/if\(vFacade\.z(<|>=)(-?[\d.]+)\)/g)]
     .find(([, sign, z]) => (sign === "<" ? -2 < z : -2 >= z));

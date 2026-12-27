@@ -9,6 +9,7 @@ import { shopViews } from "#town/places.js";
 import { PIT_EDGE } from "./terrain-cuts.js";
 import { edges as creases } from "./terrain-grid.js";
 import { pavementOf } from "./road-metres.js";
+import { european } from "./theme.js";
 import { alike, isMajor, isRamp, isStreet, lanesEachWay, lanesOfOneWay, travelOf } from "./road-flow.js";
 
 // Lane markings, kerbs and pavements of the regional close-up, as pieces in the mesh of
@@ -307,12 +308,12 @@ export function layRoad(index, seg, crossings, compact, draw) {
       for (let i = 1; i < lanes; i++)
         strip(1, WHITE, base, middle.map((t, k) => left * (t - ((t + edges[k]) * i) / lanes)), 0.11, inner, dash);
       strip(2, bus ? BLUE : WHITE, base, edges.map((edge) => -left * edge), bus ? 0.12 : 0.1, outer);
-    } else {
+    } else if (!european || lanesEachWay(seg) > 1) { // the setts of old European streets have no lines
       // Four lanes and more have a double line between the directions. Both lines end at
       // the same place, also where a street joins at an angle.
       const each = lanesEachWay(seg);
       if (!fast && each > 1 && !compact)
-        for (const t of [-0.24, 0.24]) strip(0, CENTRE_LINE, base, [t, t], 0.1, () => inner([-0.34, 0.34]));
+        for (const t of [-0.24, 0.24]) strip(0, european ? WHITE : CENTRE_LINE, base, [t, t], 0.1, () => inner([-0.34, 0.34]));
       else if (!fast) strip(0, CENTRE_LINE, base, [0, 0], 0.13, inner);
       const lanes = kind === "motorway" && !ramp ? [-w / 6, w / 6] : [-1, 1].flatMap((side) => Array.from({ length: each - 1 }, (_, i) => (side * w * (i + 1)) / 2 / each));
       for (const t of lanes) strip(1, WHITE, base, [t, t], 0.11, inner, dash);

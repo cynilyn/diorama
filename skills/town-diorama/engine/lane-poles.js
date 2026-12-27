@@ -438,30 +438,25 @@ export function wireMaterial(darkness) {
       }`,
   });
 }
-/** The wires between poles and to houses in `rect`, and `more` of them, as one mesh, or null. Phones get fewer. */
-export function wireMesh(plan, rect, material, { unit, vertical, compact = false, more = [] }) {
+/** Wires as one mesh, or null if there are none: { pts, wide } each, its points [x, y, z] in units and how thick it is in metres. */
+export function ribbonMesh(wires, material, unit) {
   const position = [],
     along = [],
     edge = [],
     index = [];
-  const hang = (wire, pieces) => {
-    const pts = Array.from({ length: pieces + 1 }, (_, i) => onWire(wire, i / pieces, vertical)),
-      first = position.length / 3;
+  for (const { pts, wide } of wires) {
+    const first = position.length / 3;
     pts.forEach((q, i) => {
-      const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(pieces, i + 1)]],
+      const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]],
         way = [0, 1, 2].map((k) => (b[k] - a[k]) * 0.1);
       for (const side of [-1, 1]) {
         position.push(...q);
         along.push(...way);
-        edge.push(side, wire[3] / unit);
+        edge.push(side, wide / unit);
       }
       if (i) index.push(first + 2 * i - 2, first + 2 * i - 1, first + 2 * i, first + 2 * i - 1, first + 2 * i + 1, first + 2 * i);
     });
-  };
-  for (const { a, b, around } of plan.spansIn(rect))
-    for (const wire of wiresOf(a, b, { unit, vertical }, compact ? (around ? [4] : FEWER) : around ? AROUND : undefined)) hang(wire, PIECES);
-  if (!compact) for (const { drops } of plan.inRect(rect)) for (const wire of drops) hang(wire, 3);
-  for (const { wire, pieces } of more) hang(wire, pieces);
+  }
   if (!index.length) return null;
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
@@ -469,7 +464,6 @@ export function wireMesh(plan, rect, material, { unit, vertical, compact = false
   g.setAttribute("edge", new T.Float32BufferAttribute(edge, 2));
   g.setIndex(index);
   const mesh = new T.Mesh(g, material);
-  mesh.name = "lane wires";
   mesh.onBeforeRender = (renderer) => {
     const { size } = material.uniforms,
       target = renderer.getRenderTarget?.();
@@ -477,6 +471,18 @@ export function wireMesh(plan, rect, material, { unit, vertical, compact = false
     else renderer.getDrawingBufferSize(size.value);
     material.uniformsNeedUpdate = true;
   };
+  return mesh;
+}
+/** The wires between poles and to houses in `rect`, and `more` of them, as one mesh, or null. Phones get fewer. */
+export function wireMesh(plan, rect, material, { unit, vertical, compact = false, more = [] }) {
+  const wires = [],
+    hang = (wire, pieces) => wires.push({ pts: Array.from({ length: pieces + 1 }, (_, i) => onWire(wire, i / pieces, vertical)), wide: wire[3] });
+  for (const { a, b, around } of plan.spansIn(rect))
+    for (const wire of wiresOf(a, b, { unit, vertical }, compact ? (around ? [4] : FEWER) : around ? AROUND : undefined)) hang(wire, PIECES);
+  if (!compact) for (const { drops } of plan.inRect(rect)) for (const wire of drops) hang(wire, 3);
+  for (const { wire, pieces } of more) hang(wire, pieces);
+  const mesh = ribbonMesh(wires, material, unit);
+  if (mesh) mesh.name = "lane wires";
   return mesh;
 }
 /** Whether it is worth drawing them. */

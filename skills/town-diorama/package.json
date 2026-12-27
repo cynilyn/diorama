@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Draws small Korean towns that do not exist as a 3D diorama in one HTML file",
+  "description": "Draws small towns that do not exist, Korean, European or like Hong Kong, as a 3D diorama in one HTML file",
   "type": "module",
   "engines": { "node": ">=22.15" },
   "scripts": {

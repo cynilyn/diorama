@@ -30,8 +30,8 @@ import { sites as regionalSites, standsFor } from "./town-sites.js";
  *
  * b.paving(x, y, z, width, height, depth, yaw) is a box whose top has the pavers of the footways, to go on from one.
  *
- * b.tree(x, y, z, r), b.shrub(x, y, z, r, tall), b.person(x, y, z, turn, size) and
- * b.car(x, y, z, turn, size) put plants, people and cars on `y`. They are those of the
+ * b.tree(x, y, z, r), b.shrub(x, y, z, r, tall), b.person(x, y, z, turn, size),
+ * b.seated(x, y, z, turn) and b.car(x, y, z, turn, size) put plants, people and cars on `y`. They are those of the
  * region's own streets, see model-life.js, and come back in `life`.
  */
 export { regionalSites };
@@ -163,7 +163,7 @@ function record(site) {
       signs.push({ place, x, y, z, width, height, text: String(text), yaw });
     },
     ...Object.fromEntries(
-      ["tree", "shrub", "person", "car"].map((kind) => [
+      ["tree", "shrub", "person", "seated", "car"].map((kind) => [
         kind,
         (x, y, z, ...look) => life.push({ kind, place, x, y, z, look }),
       ]),
@@ -548,11 +548,11 @@ function createModel(site, ground, material) {
       },
     ];
   }
-  // On paving and on decks things stand at the level of the model, elsewhere on the ground.
+  // On paving, on decks and on chairs things are at the level of the model, elsewhere on the ground.
   const settled = settle();
   for (const { kind, place, x, y, z, look } of life) {
     const [u, v] = [place.x + x / METRES, place.z + z / METRES];
-    const level = y > 3 || footings.some((f) => f.place === place && covers(f, x, z));
+    const level = kind === "seated" || y > 3 || footings.some((f) => f.place === place && covers(f, x, z));
     settled[kind](u, level ? place.base + y * VERTICAL : ground(u, v), v, ...look, ...(kind === "tree" ? [standOf(place)] : []));
   }
   function merge(list, castShadow, most) {

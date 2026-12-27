@@ -62,6 +62,11 @@ test("a hill that the plan has shaped, a grove and a wood below a cable car stay
   same({ zoneAt: north, height: ([, z]) => 2 + 0.2 * Math.max(0, -z - 40), cableCars: [{ p: [[100, -20], [100, -140]] }] });
 });
 
+test("the woods of an old European town stay on the ground that the plan tells", () => {
+  const { height } = complete(plain({ theme: "european", streets, zoneAt: ([, z]) => (z < -40 ? "wood" : "cottage") }));
+  for (const q of [[0, -140], [60, -90], [-90, -60]]) assert.ok(Math.abs(height(q) - 2) < 0.05, `${height(q)} m at ${q}`);
+});
+
 test("a plan that is completed twice gets its hills, halls and car parks once", () => {
   const once = complete(plain({ streets, zoneAt: north, subways: [{ name: "빈터", x: 60, z: 4 }], ranges: [rectangle(-80, 80, 40, 70)] })),
     twice = complete(once);
@@ -106,6 +111,13 @@ test("a subway station gets a hall with its name beside its street, unless the p
   const told = { known: ["빈터역", "metro"], keep: rectangle(60, 24, 24, 20), buildings: [{ p: rectangle(60, 26, 18, 11), h: 5, type: 2 }] };
   assert.equal(complete(plain({ streets, zoneAt: () => "centre", subways, sites: [told] })).sites.length, 1);
   assert.equal(complete(plain({ streets, zoneAt: () => "park", subways })).sites.length, 0, "no house stands in a park");
+});
+
+test("an old European town gets the stairs of a station only, as the hall would be a Korean building", () => {
+  const plan = plain({ theme: "european", streets, zoneAt: ([x]) => (x > 20 ? "station" : "cottage"), subways: [{ name: "빈터", x: 60, z: 4 }] });
+  assert.deepEqual(complete(plan).sites, []);
+  assert.deepEqual(faults(plan).filter((fault) => /known|빈터/.test(fault)), []);
+  assert.equal(complete({ ...plan, theme: undefined, zoneAt: () => "station" }).sites.length, 1, "there is room for one");
 });
 
 test("a driving range gets a car park, with a lane if it lies far from the street", () => {

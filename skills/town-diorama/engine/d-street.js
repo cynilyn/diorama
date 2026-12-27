@@ -2,8 +2,13 @@
 // regional maps: cool grey asphalt, pale stone pavers of four firings and pale granite.
 // Only tones and shader text, so it adds no draw call, texture, vertex or work per frame.
 
+import { european } from "./theme.js";
+
 /** Carriageways by kind. Wider roads are darker, which keeps the map readable. */
-export const D_ASPHALT = {
+export const D_ASPHALT = european ? {
+  // Setts of warm grey stone.
+  service: "#a29a8b", minor: "#978f82", tertiary: "#8c857a", secondary: "#767776", primary: "#6d7071", trunk: "#66696b", motorway: "#5b6368",
+} : {
   service: "#868b8b",
   minor: "#798082",
   tertiary: "#697175",

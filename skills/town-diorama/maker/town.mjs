@@ -10,6 +10,7 @@ import { along, areaOf, between as roomBetween, boxAround, coastOf, crossesOf, c
 import { STEEP, steepest } from "./faults.mjs";
 import * as korea from "./themes/korea.mjs";
 import * as hongKong from "./themes/hong-kong.mjs";
+import * as european from "./themes/european.mjs";
 import { cabinsOver } from "./cables.mjs";
 import { farmLanes } from "./farm-lanes.mjs";
 import { graded } from "./grade.mjs";
@@ -19,16 +20,20 @@ import { idleGround } from "./idle.mjs";
 import { infill } from "./infill.mjs";
 import { lotsOf, roomOn, shaped } from "./lots.mjs";
 import { withHalls, withRangeParks } from "./annexes.mjs";
+import { rowsOf } from "./rows.mjs";
 import { alongStreets, greensOf, ledOn } from "./settle.mjs";
-import { steepParts } from "./slopes.mjs";
+import { steepParts, TILLED } from "./slopes.mjs";
 import { ROOM, withStations } from "./stations.mjs";
 import { lightsOf, settleStops } from "./stops.mjs";
 import { blocksOf, divide, JOIN, join, knot } from "./streets.mjs";
 import { createTaken, exitsOf, fairwayOf, forecourtsOf, pavedBeside, PYLON, streetThing, thingsOf, viewsOf } from "./taken.mjs";
 import { alleys, frontage, joinPaths, trimmed } from "./links.mjs";
+import { tramLine } from "./tram-line.mjs";
 import { bedOf, besideWater, leveesOf, shoresOf, streamOf, WATER } from "./water.mjs";
 import { carParkWays, clearAt, estateMouths, isInner } from "./ways-in.mjs";
 import { crossingsAt } from "./crossings.mjs";
+import { forEngine, settleLandmarks } from "./landmarks.mjs";
+import { LANDMARKS } from "../engine/landmark-kinds.js";
 
 const UNIT = 150, // metres
   PRECISION = 3000, // steps in a unit, 5 cm
@@ -39,25 +44,33 @@ const areaKinds = ["residential", "industrial", "commercial", "school", "hospita
   waterKinds = ["drain", "stream", "river"];
 /** Metres that the carriageway of a bridge is wide at least, or the engine draws no deck. */
 const DECK = 6;
+/** Metres of the radius of the sharpest bend of a tram, from one of its stops to the next and to the ends of its line, and between two lines. */
+const BEND = 15,
+  CALL = 30,
+  APART = 9;
 const BEACH = 45; // metres from the end of a street to the shore that still close a block
 const CLEAR = 42; // metres from the lights of a junction to the first lane, where there is another place for it
 
-// The default zone names remain the public plan vocabulary.
-export const ZONES = korea.zones;
-const themeOf = (plan) => plan.cityStyle === "hong-kong" ? hongKong : korea;
+/** The zones that zoneAt() may tell, of every style. The names are the same everywhere, and those of a European town come on top. */
+export const ZONES = european.zones;
+const themeOf = (plan) => (plan.cityStyle === "hong-kong" ? hongKong : plan.theme === "european" ? european : korea);
+/** Landmarks that stand among fields, where a farm track leads to. */
+const LONELY = new Set(["vineyard", "windmill", "ruin", "castle"]);
 /** Where the ground between the houses is paved, so that what is left of it needs a use. */
 const LIVED = new Set(["old", "village", "centre", "villa", "hill", "waterfront"]);
 
 /** What a plan may leave out, as a town needs no sea, no railway and no place drawn by hand. */
 const optional = {
-  island: [], sea: [], shore: [], rail: [], streams: [], fences: [], underpasses: [], flyovers: [], holes: [], ranges: [], subways: [], powerLines: [], cableCars: [], paths: [], stations: [], sites: [], pitches: [],
+  island: [], sea: [], shore: [], rail: [], streams: [], fences: [], underpasses: [], flyovers: [], holes: [], ranges: [], subways: [], powerLines: [], cableCars: [], trams: [], paths: [], stations: [], sites: [], landmarks: [], pitches: [],
   playgrounds: [], parking: [], areas: [], fuel: [], tall: [], quays: [], aprons: [], rows: [], piers: [], stops: [], sites3d: [], poles: true,
 };
 /** What the engine knows how to draw, by the part of the plan that names it. */
 export const KINDS = {
+  theme: ["korean", "european"],
   known: ["store", "bigbox", "hospital", "culture", "arena", "civic", "market", "terminal", "campus", "school", "hotel", "hanok", "fire", "bath", "church", "kindergarten", "parkingtower", "parkingdeck", "inn", "construction", "metro"],
   look: { hanok: ["straw"], culture: ["theatre"], arena: ["open"] },
   tall: ["chimney", "mast", "lighthouse", "silo", "tank", "watertower", "lookout"],
+  landmark: Object.keys(LANDMARKS),
   sport: ["", "soccer", "basketball", "tennis", "badminton", "volleyball", "jokgu", "baseball", "running", "skateboard", "gateball"],
   street: ["service", "minor", "tertiary", "secondary", "primary"],
   water: waterKinds,
@@ -76,8 +89,10 @@ const words = {
   subways: ["name", "x", "z", "exits"],
   powerLines: ["p", "kv", "circuits"],
   cableCars: ["p"],
+  trams: ["p", "stops"],
   sites: ["keep", "buildings", "known", "name", "estate"],
   areas: ["kind", "ring"],
+  landmarks: ["kind", "x", "z", "turn", "look", "wide", "deep", "name", "ring"],
 };
 const short = (value) => String(JSON.stringify(value)).slice(0, 60);
 /** Throws unless `p` is a list of at least `least` points. */
@@ -85,6 +100,7 @@ function points(what, p, least) {
   if (!Array.isArray(p) || p.length < least || !p.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))
     throw new Error(`${what} takes a list of ${least} or more points [x, z], not ${short(p)}.`);
 }
+const completed = new WeakSet();
 /**
  * The sea around the `island` of a plan and its shore. The sea is one outline that goes around the island,
  * there and back along the same line, so that all rules can ask what lies inside of it.
@@ -101,11 +117,14 @@ function aroundIsland({ size, island, sea = [], shore = [] }) {
 }
 /** The plan with all its parts. Throws if one is missing that every town needs, or if something in it has no meaning. */
 export function complete(plan) {
+  if (completed.has(plan)) return plan;
   for (const key of ["id", "title", "size", "seed", "height", "zoneAt", "streets"]) if (plan[key] === undefined) throw new Error(`The plan has no \`${key}\`.`);
-  const known = new Set(["id", "title", "size", "seed", "height", "zoneAt", "streets", "metro", "cityStyle", "bends", ...Object.keys(optional)]);
+  const known = new Set(["id", "title", "size", "seed", "height", "zoneAt", "streets", "metro", "cityStyle", "theme", "bends", ...Object.keys(optional)]);
   for (const key of Object.keys(plan)) if (!known.has(key)) throw new Error(`The plan has \`${key}\`, which means nothing. See docs/plan.md.`);
+  if (plan.theme !== undefined && !KINDS.theme.includes(plan.theme)) throw new Error(`The \`theme\` of a town is ${KINDS.theme.map((name) => `"${name}"`).join(" or ")}, not ${short(plan.theme)}.`);
   if (!(plan.size >= 300 && plan.size <= 1500)) throw new Error("The `size` of a town is 300 to 1500 metres.");
   if (plan.cityStyle !== undefined && plan.cityStyle !== "hong-kong") throw new Error("Unknown cityStyle. See docs/plan.md.");
+  if (plan.cityStyle && plan.theme) throw new Error("A town has a `cityStyle` or a `theme`, not both. See docs/plan.md.");
   const all = { ...optional, ...plan };
   for (const [part, keys] of Object.entries(words))
     for (const one of all[part])
@@ -177,6 +196,39 @@ export function complete(plan) {
       if (Math.max(...q.map(Math.abs)) > all.size / 2 - 10) throw new Error(`A cable car stands at ${short(q)}, but it has to stay 10 m within the town.`);
     });
   }
+  if (all.trams.length && all.theme !== "european") throw new Error('`trams` are those of an old European town. Write `theme: "european"`, or leave them out.');
+  for (const [i, { p, stops = [] }] of all.trams.entries()) {
+    points("The `p` of one of the `trams`", p, 2);
+    points("The `stops` of one of the `trams`", stops, 0);
+    const line = tramLine(p),
+      long = lengthOf(line);
+    for (const q of [p[0], p.at(-1)]) if (Math.abs(Math.max(...q.map(Math.abs)) - all.size / 2) > 1) throw new Error(`The tram ends at ${short(q)} within the town. Lead both ends of its line to the edge of the town.`);
+    for (const q of stops) if (toLine(line, q).d > 8) throw new Error(`The tram stop at ${short(q)} is ${Math.round(toLine(line, q).d)} m from the line. Put it on the line.`);
+    const runs = [0, ...stops.map((q) => {
+      let [best, most] = [0, Infinity];
+      for (let s = 0; s <= lengthOf(line); s += 1) if (gap(along(line, s), q) < most) [best, most] = [s, gap(along(line, s), q)];
+      return best;
+    }).sort((a, b) => a - b), lengthOf(line)];
+    if (stops.length) for (let k = 1; k < runs.length; k++) if (runs[k] - runs[k - 1] < CALL)
+      throw new Error(`The tram has ${Math.round(runs[k] - runs[k - 1])} m between ${k === 1 ? "the edge of the town and its stop" : "its stop"} at ${short(along(line, runs[k === 1 ? 1 : k - 1]).map(Math.round))}${k === 1 ? "" : k === runs.length - 1 ? " and the edge of the town" : " and the next one"}. It takes ${CALL} m or more.`);
+    // It may not cross itself either.
+    const places = Array.from({ length: Math.ceil(long / 3) }, (_, k) => along(line, k * 3));
+    places.forEach((q, k) => places.slice(k + 20).forEach((o) => {
+      if (gap(q, o) < APART) throw new Error(`The tram comes back to within ${APART} m of its own line at ${short(q.map(Math.round))}, and would run through itself.`);
+    }));
+    for (const { p: q } of all.trams.slice(0, i)) {
+      const other = tramLine(q),
+        met = places.find((o) => toLine(other, o).d < APART);
+      if (met) throw new Error(`Two trams come within ${APART} m of each other at ${short(met.map(Math.round))}, and would run through each other. Keep their lines apart.`);
+    }
+    // The radius of a bend, from three points some metres apart.
+    for (let s = 5; s < long - 5; s += 1) {
+      const [a, b, c] = [s - 5, s, s + 5].map((d) => along(line, d)),
+        twice = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])),
+        radius = (gap(a, b) * gap(b, c) * gap(a, c)) / (2 * twice || 1e-9);
+      if (radius < BEND - 0.5) throw new Error(`The tram turns with a radius of ${radius.toFixed(1)} m at ${short(b.map(Math.round))}. It takes ${BEND} m or more.`);
+    }
+  }
   for (const part of ["quays", "piers"]) for (const [, p] of all[part]) points(`The line in each of the \`${part}\`, after its width,`, p, 2);
   for (const part of ["parking", "aprons"]) for (const p of all[part]) points(`Each of the \`${part}\``, p, 3);
   for (const { ring, kind } of all.areas) points(`The \`ring\` of a ${kind} in \`areas\``, ring, 3);
@@ -228,7 +280,11 @@ export function complete(plan) {
   });
   // Bays only find room along a straight lane, so those of an estate keep the corners that the plan tells.
   all.streets = all.streets.map((street) => (isInner(street, all.zoneAt) ? { ...street, straight: true } : street));
-  return withHalls(withRangeParks(alongStreets(hilled(graded(withHills(ledOn(withStations(all))))))));
+  const laid = ledOn(withStations(all));
+  settleLandmarks(laid);
+  const made = withHalls(withRangeParks(alongStreets(hilled(graded(withHills(laid))))));
+  completed.add(made);
+  return made;
 }
 
 /**
@@ -321,6 +377,7 @@ export function layOut(given) {
   const lanes = [],
     gardens = [],
     parts = [],
+    rows = [],
     areas = [],
     bare = [];
   const halves = blocksOf(net).map((block) => halvesOf(block, { zoneAt: plan.zoneAt, zonesOf: (part) => zonesOf(part, plan.zoneAt, wet) })),
@@ -342,8 +399,12 @@ export function layOut(given) {
       continue;
     }
     const spec = theme.zones[zone];
-    if (!spec) throw new Error(`zoneAt() tells "${zone}" around [${middleOf(ring).map(Math.round)}]. The zones are ${Object.keys(ZONES).join(", ")}.`);
+    if (!spec) throw new Error(`zoneAt() tells "${zone}" around [${middleOf(ring).map(Math.round)}]. The zones are ${Object.keys(theme.zones).join(", ")}.`);
     areas.push({ kind: spec.area, ring, zone, place, others: zones.slice(1).map(([name, list]) => [name, list.length / places, list[list.length >> 1]]) });
+    if (spec.rows) {
+      rows.push({ ring, spec, zone });
+      continue;
+    }
     if (!spec.house) continue;
     const rand = randomizerAt(plan.seed, middleOf(ring));
     const unfit = (line) => climbs(line) || beside(line);
@@ -375,6 +436,7 @@ export function layOut(given) {
   // Streets keep their class where a lane ends on them.
   const sized = (road) => ({ w: ROAD_METRES[road.kind], ...road }),
     built = [...plan.sites.filter(({ buildings }) => buildings.length).map(({ keep }) => keep), ...plan.parking, ...plan.stations.map(({ ground }) => ground).filter(Boolean),
+      ...plan.landmarks.filter(({ kind }) => !LONELY.has(kind)).map(({ ring }) => ring),
       ...things.filter(({ kind }) => kind === "exit" || kind === "fuel").map(({ room }) => room)], // stairs and pumps need a street
     paved = farmLanes(knot([...streets, ...lanes.filter(({ p }) => p).map((lane) => ({ ...lane, lane: true }))]), { ...plan, built }).map(sized);
   const stops = settleStops(plan, paved, signals),
@@ -388,6 +450,19 @@ export function layOut(given) {
   const decks = overs.map((road) => ({ w: ROAD_METRES[road.kind], ...road }));
   const buildings = plan.sites.flatMap((site, n) => site.buildings.map((b) => ({ ...b, site: n }))),
     hit = cabinsOver(plan);
+  for (const { ring, spec, zone } of rows) {
+    const rand = randomizerAt(plan.seed, middleOf(ring)),
+      free = (road) => {
+        const open = taken.forHouse(ring, { faces: road, front: spec.rows.front - 0.05 });
+        return (q) => Math.max(...q.map(Math.abs)) < half - 1.5 && open(q);
+      };
+    for (const { p, road } of rowsOf(ring, spec.rows, { roads, free, rand })) {
+      const own = randomizerAt(plan.seed + 1, middleOf(p)),
+        busy = road.straight || road.kind === "tertiary" || road.kind === "secondary";
+      const h = spec.high(own);
+      if (!hit(p, h)) buildings.push({ p, h, type: own() < spec.shops[busy ? 0 : 1] ? 2 : 0, zone });
+    }
+  }
   for (const { ring, spec, zone } of parts)
     for (const lot of lotsOf(ring, spec.lots, randomizerAt(plan.seed, middleOf(ring)))) {
       const middle = middleOf(lot),
@@ -443,7 +518,7 @@ export function layOut(given) {
   const pockets = pocketsOf(parts, { roads, buildings, gardens: [...gardens, ...idle, ...margins], taken, half, part: plan.size / partsOf(plan), height: heightOf(plan), courts });
   const free = ({ ring }) => !keeps.some((keep) => ring.some((q) => inside(keep, q)) || keep.some((q) => inside(ring, q)));
   // Nobody floods a hillside. What is too steep for a field is a meadow.
-  const meadows = steepParts(areas.filter(({ zone }) => zone === "farm").map(({ ring }) => ring), [...plan.areas.map(({ ring }) => ring), ...keeps], plan.height, half).map((part) => ({ kind: "grass", ...part }));
+  const meadows = steepParts(areas.filter(({ zone }) => zone === "farm").map(({ ring }) => ring), [...plan.areas.map(({ ring }) => ring), ...keeps], plan.height, half, TILLED[plan.theme]).map((part) => ({ kind: "grass", ...part }));
   return { streets: [...roads, ...decks], areas: [...areas, ...gardens.filter(free), ...meadows, ...greens, ...idle, ...margins, ...pockets], buildings, bare, ways, crossings };
 }
 
@@ -681,6 +756,7 @@ export function filesOf(given, town = layOut(given)) {
   const { signals } = lightsOf(plan),
     { crossings, ways } = town;
   const spot = (list) => list.map(([x, z], i) => [+(x / UNIT).toFixed(5), +(z / UNIT).toFixed(5), i + 1]);
+  const fine = (n) => +(n / UNIT).toFixed(5);
   const steps = (p, grid = 1000) => {
     let [x, z] = [0, 0];
     return units(p).flatMap(([u, v]) => {
@@ -691,7 +767,10 @@ export function filesOf(given, town = layOut(given)) {
     });
   };
   return {
-    config: { ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, metro: plan.metro },
+    config: {
+      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, metro: plan.metro, theme: plan.theme,
+      ...(plan.landmarks.length && { landmarks: plan.landmarks.map(forEngine) }),
+    },
     region,
     "road-flow": {
       count: roads.length,
@@ -719,6 +798,7 @@ export function filesOf(given, town = layOut(given)) {
       golf: plan.holes.map((hole) => ["f", steps(fairwayOf(hole))]), ranges: plan.ranges.map((ring) => steps(ring)), rows: plan.rows.map((p) => steps(p)), trees: [],
       wires: plan.powerLines.map(({ p, kv = 154, circuits = 2 }) => [kv, circuits, steps(p), "t".repeat(p.length)]),
       ...(plan.cableCars.length ? { ropes: plan.cableCars.map(({ p }) => steps(p)) } : {}),
+      ...(plan.trams.length ? { trams: plan.trams.map(({ p, stops = [] }) => ({ p: tramLine(p).map((q) => q.map(fine)), stops: stops.map((q) => q.map(fine)) })) } : {}),
       tall: plan.tall.map(([kind, x, z, ...rest]) => [kind, point(x), point(z), ...rest]),
       piers: plan.piers.map(([wide, p]) => [wide, steps(p)]),
       quays: plan.quays.map(([wide, p]) => [wide, steps(p)]),

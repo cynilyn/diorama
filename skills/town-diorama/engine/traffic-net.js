@@ -22,7 +22,8 @@ const BUS = 9.6, // metres, as in traffic.js
 export const HOLD = (deep) => deep / 2 + 2.4;
 
 const key = ([x, z]) => `${Math.round(x * 1000)},${Math.round(z * 1000)}`;
-const drivable = (road) => KINDS.has(road.kind) && isMajor(road) && !road.flow?.bus;
+// Trams have their streets for themselves, and nobody drives over their tracks.
+const drivable = (road) => KINDS.has(road.kind) && isMajor(road) && !road.flow?.bus && !road.tram;
 
 /** Lengths from the start of a line to each of its points, whose first two numbers are its place. */
 export function lengthsOf(p) {

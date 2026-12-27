@@ -255,9 +255,14 @@ export function createTaken() {
      * the pavement of the street that it `faces` and `side` metres from any other.
      */
     forHouse(lot, { faces, front, side = HOUSE.street }) {
-      const taken = near(boxOf(lot), 20).map(({ kind, ring, room = ring, p, w = 0, road }) => {
+      const [x0, x1, z0, z1] = boxOf(lot),
+        within = ([a, b, c, d], [x, z], by) => x > a - by && x < b + by && z > c - by && z < d + by;
+      const taken = near([x0, x1, z0, z1], 20).map(({ kind, ring, room = ring, p, w = 0, road }) => {
         const from = w / 2 + (road ? pavedBeside(road) + (road === faces ? front : side) : HOUSE[kind]);
-        return (q) => (room && (inside(room, q) || toLine(room, q, true).d < 0.4)) || (p && toLine(p, q).d < from);
+        // Of a long line only the pieces near the lot are asked, as this is asked for very often.
+        const pieces = (p ?? []).slice(1).map((b, i) => ({ line: [p[i], b], box: boxOf([p[i], b]) })).filter(({ box: [a, b, c, d] }) => a < x1 + from && b > x0 - from && c < z1 + from && d > z0 - from),
+          box = room && boxOf(room);
+        return (q) => (room && within(box, q, 0.4) && (inside(room, q) || toLine(room, q, true).d < 0.4)) || pieces.some(({ line, box: own }) => within(own, q, from) && toLine(line, q).d < from);
       });
       return (q) => !taken.some((there) => there(q));
     },

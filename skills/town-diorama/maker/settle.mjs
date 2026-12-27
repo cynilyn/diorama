@@ -3,6 +3,7 @@
 // their street. A court between houses also gets a green of its own, as bare paving around it looks forgotten.
 import { pavementOf, ROAD_METRES } from "../engine/road-metres.js";
 import { along, between, curve, gap, inside, lengthOf, meet, middleOf, rectangle, toLine } from "./geometry.mjs";
+import { groundsOf } from "./landmarks.mjs";
 import { JOIN } from "./streets.mjs";
 import { thingsOf } from "./taken.mjs";
 import { streamOf } from "./water.mjs";
@@ -12,7 +13,7 @@ const TURN = { least: 1.5, most: 25, reach: 45 }; // degrees that something is t
 const GREEN = { usual: 5, street: 13, least: 1.5 };
 const LEAD = 30, // metres that a street is led on
   FURTHER = 80, // and a main one, as those lead somewhere
-  OUTSIDE = new Set(["farm", "wood"]), // where a main one goes on as far as the town does, since none ends in a field
+  OUTSIDE = new Set(["farm", "wood", "meadow"]), // where a main one goes on as far as the town does, since none ends in a field
   MAIN = new Set(["primary", "secondary", "tertiary"]),
   CLIMB = 0.2; // how steep it may become there
 const OWN = new Set(["school", "estate", "golf"]); // zones that have a green around their courts already
@@ -57,19 +58,19 @@ const OPEN = new Set(["wood", "grass", "farmland"]), // areas that streets go th
   FAIR = new Set(["hole", "pylon", "ropeway"]); // things that barriersOf() leaves out, as halls are not turned onto them
 /**
  * The plan with streets that end a little before the next one, or before the edge of the town, led on to it.
- * One that ends further off is a blind street, as there are many.
+ * One that ends further off is a blind street, as there are many, and `open` tells that the plan did not say so.
  */
 export function ledOn(plan) {
   const half = plan.size / 2,
     lines = plan.streets.map(drawn),
     { lines: barriers, rings } = barriersOf(plan),
     walls = barriers.slice(plan.streets.length), // all but the streets
-    closed = [...rings, ...plan.areas.filter(({ kind }) => !OPEN.has(kind)).map(({ ring }) => ring), ...plan.stations.flatMap(({ ground }) => (ground ? [ground] : []))],
+    closed = [...rings, ...plan.areas.filter(({ kind }) => !OPEN.has(kind)).map(({ ring }) => ring), ...plan.stations.flatMap(({ ground }) => (ground ? [ground] : [])), ...groundsOf(plan.landmarks)],
     fair = thingsOf(plan, plan.streets).filter(({ kind }) => FAIR.has(kind)).map(({ ring }) => ring);
   const streets = plan.streets.map((street, n) => {
-    if (street.blind) return street;
     const p = lines[n],
       side = (street.w ?? ROAD_METRES[street.kind]) / 2 + pavementOf(street);
+    if (street.blind || gap(p[0], p.at(-1)) < JOIN) return street; // a ring has no ends
     let [first, last] = [null, null],
       blind = false;
     for (const end of [0, 1]) {
@@ -92,9 +93,9 @@ export function ledOn(plan) {
       else if (end) last = to;
       else first = to;
     }
-    if (!first && !last) return blind ? { ...street, blind } : street;
+    if (!first && !last) return blind ? { ...street, blind, open: true } : street;
     lines[n] = [...(first ? [first] : []), ...p, ...(last ? [last] : [])]; // so that the next ones meet it there
-    return { ...street, p: [...(first ? [first] : []), ...p, ...(last ? [last] : [])], straight: true, ...(blind && { blind }) };
+    return { ...street, p: [...(first ? [first] : []), ...p, ...(last ? [last] : [])], straight: true, ...(blind && { blind, open: true }) };
   });
   return { ...plan, streets };
 }
@@ -103,6 +104,7 @@ export function ledOn(plan) {
 export function alongStreets(plan) {
   const { lines, rings } = barriersOf(plan),
     keeps = new Set(plan.sites.map(({ keep }) => keep)),
+    vines = plan.landmarks.flatMap(({ kind, ring }) => (kind === "vineyard" ? [ring] : [])), // their lines lie around what stands there already
     laid = rings.filter((ring) => !keeps.has(ring)), // courts, car parks and the like
     streets = plan.streets.map((street) => ({ p: drawn(street), half: (street.w ?? ROAD_METRES[street.kind]) / 2 }));
   /** Degrees by which something with its longest side along `way` is off the closest street, or 0. */
@@ -116,7 +118,7 @@ export function alongStreets(plan) {
   /** Whether an outline has room where it is turned to, or at least no less than before. */
   const fits = (ring, before) => ring.every((q) => q.every((n, k) => Math.abs(n) <= Math.max(plan.size / 2, ...before.map((o) => Math.abs(o[k]))))) &&
     lines.every(({ p, room }) => between(p, ring) >= Math.min(room, between(p, before)) - 0.01) &&
-    !rings.some((other) => overlap(ring, other) && !overlap(before, other));
+    !rings.some((other) => overlap(ring, other) && !overlap(before, other)) && !vines.some((other) => overlap(ring, other));
   const holds = (keep) => laid.some((ring) => inside(keep, middleOf(ring)));
   const sites = plan.sites.map((site) => {
     const { keep, buildings, known } = site;
@@ -128,7 +130,7 @@ export function alongStreets(plan) {
     const all = buildings.map((b) => ({ ...b, p: turned(b.p, middle, off) })),
       whole = turned(keep, middle, off);
     if (fits(whole, keep)) return { ...site, keep: whole, buildings: all };
-    return all.every(({ p }) => p.every((q) => inside(keep, q))) ? { ...site, buildings: all } : site;
+    return all.every(({ p }) => p.every((q) => inside(keep, q))) && !vines.some((other) => overlap(keep, other)) ? { ...site, buildings: all } : site;
   });
   const pitches = plan.pitches.map((pitch) => {
     const [x, z, sport, wide, deep, turn] = pitch;

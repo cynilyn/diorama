@@ -1,5 +1,6 @@
 import * as T from "three";
 import { footprint } from "./building-types.js";
+import { european } from "./theme.js";
 import { wallPen } from "./wall-pen.js";
 
 // The way into every building that has no shop front, stair shaft, open ground floor or gate of its
@@ -34,6 +35,7 @@ export function doorKind({ type, h, p, shop, known, stilts }, sides, unit) {
   if (type === 1 && sides.some(({ role, l }) => role === 1 && l * unit > 10)) return null; // a stair shaft, see dressHome()
   if (type === 3) return "works";
   const area = footprint(p, unit);
+  if (european) return "house";
   return area > 450 ? "hall" : h < 7 && area < 170 ? "house" : "flats";
 }
 
@@ -86,6 +88,14 @@ export function addDoor(batch, wall, s, kind, seed, { unit, vertical, compact })
     if (compact) continue;
     const inner = leaves === 1 || i % 2 === 0 ? s1 - 0.12 : s0 + 0.12;
     pane(inner - 0.03, inner + 0.03, 0.19, sill + 0.85, sill + (leaves === 1 ? 1.05 : 1.45), C.handle);
+  }
+  if (european) {
+    // Panels, a light above the door and a lintel of stone, and nothing that sticks out.
+    if (!compact) for (const [y, h] of [[0.25, 0.7], [1.15, 0.62]]) for (const w of [-1, 1]) pane(s + w * 0.24 - 0.17, s + w * 0.24 + 0.17, 0.185, sill + y, sill + y + h, pick(C.leaf, 3).clone().multiplyScalar(0.72));
+    box(s - half - 0.1, s + half + 0.1, 0, 0.17, top, top + 0.42, frame);
+    pane(s - half + 0.05, s + half - 0.05, 0.185, top + 0.05, top + 0.36, C.glass, LIT);
+    box(s - half - 0.34, s + half + 0.34, 0, 0.22, top + 0.42, top + 0.62, stone);
+    return;
   }
   // The canopy, whose underside shows from the street.
   const [y0, y1] = [top + 0.25, top + (kind === "hall" ? 0.65 : 0.38)],

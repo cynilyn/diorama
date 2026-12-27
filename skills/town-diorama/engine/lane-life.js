@@ -1,4 +1,6 @@
 import { hongKong } from "./city-style.js";
+import { COSTS, drawOldVehicle } from "./european-vehicles.js";
+import { european } from "./theme.js";
 import * as T from "three";
 import { noise } from "./region-facades.js";
 import { planted, shopEntrances } from "#town/places.js";
@@ -43,6 +45,8 @@ export const VEHICLES = {
   bus: { half: 4.8, wide: 1.2, triangles: hongKong ? 196 : 160, vertices: hongKong ? 364 : 292 },
   minibus: { half: 3.5, wide: 1.08, triangles: hongKong ? 138 : 134, vertices: hongKong ? 252 : 244 }, // of the narrow streets
 };
+if (european) for (const type in COSTS) Object.assign(VEHICLES[type], COSTS[type]);
+if (european) for (const budget of [...Object.values(TRAFFIC_BUDGET), ...Object.values(FAST_BUDGET)]) for (const what in budget) budget[what] *= 2.4; // for as many of them
 
 const color = (hex) => new T.Color(hex);
 const CREAM = color("#efe6cd"),
@@ -57,7 +61,12 @@ const CREAM = color("#efe6cd"),
   AMBER = color("#f2b23e"),
   LAMP = color("#f2ead0"),
   BRAKE = color("#b3231c");
-export const PAINTS = {
+export const PAINTS = european ? {
+  car: ["#f1efe6", "#b9bfc0", "#e6dcc2", "#343b40", "#2f5a8c", "#a5352c", "#3f6b5a"].map(color), // taxis are the colour of cream
+  van: ["#3f6b5a", "#8c3a2e", "#3d6187"].map(color),
+  bus: ["#a5352c", "#2f5d4a", "#a5352c"].map(color),
+  minibus: ["#a5352c", "#2f5d4a"].map(color),
+} : {
   car: ["#f5f4ee", "#c5cbcc", "#f5f4ee", "#343b40", "#3f6c9e", "#b8443a", "#e3a02f"].map(color),
   van: ["#f7f6f0", "#f7f6f0", "#4f7fb0"].map(color),
   bus: (hongKong ? ["#d82631", "#edb449", "#b91e2f"] : ["#3f9a58", "#2f6fb5", "#3f9a58"]).map(color),
@@ -222,7 +231,7 @@ export function placeTraffic(index, chunk, [wide, deep], { stops, lights, crossi
     spent.vertices += VEHICLES[o.type].vertices;
   }
   /** Buses and vans keep to the lane at the kerb. */
-  const typeAt = (n, lane) => (lane ? "car" : n < 0.12 ? "bus" : n < 0.3 ? "van" : "car");
+  const typeAt = (n, lane) => (lane ? "car" : n < 0.12 ? "bus" : n < (european ? 0.45 : 0.3) ? "van" : "car");
 
   // The widest streets first, and one lane of every street before any gets its second.
   const red = lights
@@ -366,6 +375,10 @@ export function drawVehicle(batch, surface, o) {
     livery = o.paint ?? paints[Math.floor(noise(z, x) * paints.length)],
     paint = hongKong && type === "minibus" ? CREAM : livery,
     dim = paint.clone().multiplyScalar(0.72);
+  if (european) {
+    const turn = (s, q, h) => [ux * s - uz * q, h, uz * s + ux * q];
+    return drawOldVehicle({ plate, axle, round, turn, plain: SOLID, lit: LIT }, { type, half, wide, paint });
+  }
   const small = type === "minibus",
     double = hongKong && type === "bus",
     tall = double ? 4.32 : type === "bus" ? 2.86 : small ? 2.6 : 2.15,

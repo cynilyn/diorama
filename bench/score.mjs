@@ -34,6 +34,7 @@ async function facts(folder, skill) {
   return {
     size: plan.size, title: plan.title, faults, high: Math.max(...heights) - Math.min(...heights), zones, keys: Object.keys(plan).filter((key) => !Array.isArray(plan[key]) || plan[key].length),
     known: (plan.sites ?? []).map((o) => o.known?.[1]).filter(Boolean), types: [...new Set((plan.sites ?? []).flatMap((o) => (o.buildings ?? []).map(({ type }) => type)))], streams: (plan.streams ?? []).map(({ kind }) => kind),
+    theme: plan.theme ?? "korean", tall: (plan.tall ?? []).map(([kind]) => kind), places: existsSync(join(folder, "places.js")), landmarks: (plan.landmarks ?? []).map(({ kind }) => kind),
     pitches: (plan.pitches ?? []).map((o) => o[2]), same, texts,
   };
 }
@@ -108,7 +109,7 @@ function score(folder) {
   let wanted = {};
   if (what?.keys) {
     const all = Object.values(what.zones).reduce((a, b) => a + b),
-      o = { ...what, keys: new Set(what.keys), known: new Set(what.known), types: new Set(what.types), streams: new Set(what.streams), zones: new Set(Object.keys(what.zones)), share: (kind) => (what.zones[{ farmland: "farm" }[kind] ?? kind] ?? 0) / all };
+      o = { ...what, keys: new Set(what.keys), known: new Set(what.known), tall: new Set(what.tall), landmarks: new Set(what.landmarks), types: new Set(what.types), streams: new Set(what.streams), zones: new Set(Object.keys(what.zones)), share: (kind) => (what.zones[{ farmland: "farm" }[kind] ?? kind] ?? 0) / all };
     wanted = Object.fromEntries(Object.entries(orders[run.order].has).map(([name, test]) => [name, test(o)]));
   } else wanted = Object.fromEntries(Object.keys(orders[run.order].has).map((name) => [name, false]));
   return { ...about, town, page: page && join(town, page), sound, kept, wanted, what, houses, rounds: rounds.length };

@@ -1,5 +1,11 @@
 // What the models are asked to make, and what has to be in it. `has` gets what facts() of score.mjs has found in the town.
 
+/** What every European town needs: the theme, houses of its own and nothing that would be drawn as a Korean building. */
+const european = {
+  "유럽풍 테마": (o) => o.theme === "european",
+  "유럽풍 구역만 쓴다": (o) => ["burgher", "row", "cottage"].some((zone) => o.zones.has(zone)) && !["old", "village", "centre", "villa", "hill", "waterfront", "yard"].some((zone) => o.zones.has(zone)),
+  "한국 건물이 없다": (o) => !o.known.size,
+};
 export const orders = {
   easy: {
     text: "논 한가운데 장터 마을. 400m 크기로 만들어 줘.",
@@ -20,6 +26,20 @@ export const orders = {
       "900m": (o) => o.size === 900, 산: (o) => o.high >= 50, 바다: (o) => o.keys.has("sea"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers"), 철길: (o) => o.keys.has("rail"), 고가도로: (o) => o.keys.has("flyovers"),
       경기장: (o) => o.known.has("arena"), "아파트 단지": (o) => o.zones.has("estate") && o.types.has(1), 버스터미널: (o) => o.known.has("terminal"), 대학: (o) => o.known.has("campus"),
     },
+  },
+  // Those of the European theme. The first leaves everything open.
+  euvillage: { theme: "european", text: "유럽풍 작은 마을 하나 만들어 줘. 나머지는 알아서 해 줘.", has: { ...european, "400~600m": (o) => o.size >= 400 && o.size <= 600 } },
+  eucanal: {
+    theme: "european", text: "운하가 지나는 유럽풍 소도시. 트램도 다녔으면 좋겠어.",
+    has: { ...european, 운하: (o) => o.streams.has("river") && o.keys.has("quays"), 트램: (o) => o.keys.has("trams") },
+  },
+  euhill: {
+    theme: "european", text: "언덕 위에 성이 있고 비탈에 포도밭이 있는 유럽풍 마을.",
+    has: { ...european, 언덕: (o) => o.high >= 15, 성: (o) => o.landmarks.has("castle") || o.landmarks.has("ruin") || o.texts.some((text) => /성|요새|망루/.test(text)), 포도밭: (o) => o.landmarks.has("vineyard") || o.texts.some((text) => /포도/.test(text)) },
+  },
+  euharbour: {
+    theme: "european", text: "바닷가의 유럽풍 항구 마을. 등대와 시장이 서는 광장이 있으면 좋겠어.",
+    has: { ...european, 바다: (o) => o.keys.has("sea"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers"), 등대: (o) => o.tall.has("lighthouse") || o.texts.some((text) => /등대/.test(text)), 광장: (o) => o.landmarks.has("square") || o.texts.some((text) => /광장|시장/.test(text)) },
   },
   // Five that have little in common, to find what goes wrong again and again: `--orders estate,factory,slope,centre,valley`.
   estate: {

@@ -52,6 +52,7 @@ export const zones = {
   seaside: { area: "park" },
   farm: { area: "farmland" },
   wood: { area: "wood" },
+  meadow: { area: "grass" },
   golf: { area: "golf" },
 };
 /** Where wires hang on poles. New and dense quarters have their cables in the ground. */

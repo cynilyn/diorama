@@ -38,7 +38,7 @@ const T = await import("three"),
   { outlineOf } = await import("#engine/court-beds.js"),
   { plannedLots } = await import("#engine/lot-surface.js"),
   { strollAt } = await import("#engine/strolls.js"),
-  { sites } = await import("#town/places.js"),
+  { sites } = await import("#engine/town-sites.js"),
   { inside, toLine } = await import("#maker/geometry.mjs"),
   { createTaken, streetThing, thingsOf } = await import("#maker/taken.mjs"),
   { complete, layOut } = await import("#maker/town.mjs"),
@@ -94,6 +94,8 @@ function keep(kind, mesh, long, wide) {
 const modelled = (x, z) => sites.some(({ box: [x0, x1, z0, z1] }) => x / 150 > x0 && x / 150 < x1 && z / 150 > z0 && z / 150 < z1);
 // Metres that somebody may walk into a place: an apron is paved, and what is tall has a metre around it.
 const LEAST = { building: 0, hall: 0, tall: 1, apron: Infinity };
+const postsBy = new Map(), // lamps and lights by the same cells
+  touched = new Set(); // those that somebody walks into
 /** Everybody who walks, where they really are, all the way there and back. */
 function follow(strolls) {
   const at = [];
@@ -114,6 +116,9 @@ function follow(strolls) {
             const [dx, dz] = [x - u, z - v];
             if (Math.abs(dx * ux + dz * uz) < long && Math.abs(dz * ux - dx * uz) < wide) hits.add(kind);
           }
+      for (const i of [-4, 0, 4])
+        for (const j of [-4, 0, 4])
+          for (const { x: u, z: v } of postsBy.get(cellOf(x + i, z + j)) ?? []) if (Math.hypot(x - u, z - v) < 0.35) touched.add(`${Math.round(u)},${Math.round(v)}`);
       if (stands.some(({ x: a, z: b, ux, uz, long, wide }) => Math.abs((x - a) * ux + (z - b) * uz) < long && Math.abs((z - b) * ux - (x - a) * uz) < wide)) hits.add("barrier");
       for (const kind of hits) (found[`${o.friend ? "friend" : "walker"} on ${kind}`] ??= []).push([x, z].map(Math.round));
     }
@@ -196,6 +201,9 @@ for (const { kind, x, z, long } of posts) if (kind === "goods")
 // The shrubs at the walls stay within what each part of the town may have.
 for (const [part, list] of Map.groupBy(walkMap.wallGreens.shrubs, ([x, , z]) => `${Math.floor(x)},${Math.floor(z)}`))
   if (list.length > (process.argv[3] === "phone" ? 260 : 900)) (found["too many shrubs at the walls"] ??= []).push([part, list.length]);
+// Whoever walks goes around the posts of a tram.
+for (const { x, z } of walkMap.tramPosts)
+  if (!posts.some((o) => Math.hypot(o.x - x * 150, o.z - z * 150) < 0.1)) (found["tram post that nobody knows"] ??= []).push([x * 150, z * 150].map(Math.round));
 // None of the masts hangs in the air: its foot is on the ground or on the deck of a bridge.
 for (const { x, z, y } of walkMap.masts.masts) {
   const over = (y - regionGround(x, z)) / VERTICAL,
@@ -230,6 +238,7 @@ for (const { marks } of parks) for (const row of marks) row.slice(1).forEach(([a
   bays++;
   for (const { clear } of gates) if (shared([row[i][0], a, b, row[i][1]], clear) * 150 ** 2 > 0.01) (found["bay on gate"] ??= []).push(a.map((n) => Math.round(n * 150)));
 });
+for (const o of posts) if (o.kind === "post") postsBy.set(cellOf(o.x, o.z), [...(postsBy.get(cellOf(o.x, o.z)) ?? []), o]);
 group.traverse(({ userData }) => userData.strolls && follow(userData.strolls));
 
 // How close everybody comes to what is drawn on a bridge: the walls, the railings and the posts, by their triangles.
@@ -311,4 +320,4 @@ for (const o of [...posts, ...[...small.values()].flat().filter(({ kind }) => ki
   }
 for (const { p } of map.buildings) for (const [x, z] of p.flatMap((q, i) => [0, 0.25, 0.5, 0.75].map((k) => q.map((n, j) => (n + (p[(i + 1) % p.length][j] - n) * k) * 150))))
   for (const road of streets) houses = Math.min(houses, toLine(road.p, [x, z]).d - road.w / 2 - pavementOf(road));
-console.log(JSON.stringify({ bridges: bridges.length, beside, clear, houses, bays, stands: stands.length, parts: done.size, all: Math.ceil(plan.size / 150) ** 2, seen, beds: beds.length, waysIn: waysIn.length, pocket: Math.max(0, ...pocketsDrawn.map(([, , n]) => n)), found }));
+console.log(JSON.stringify({ touched: [...touched], bridges: bridges.length, beside, clear, houses, bays, stands: stands.length, parts: done.size, all: Math.ceil(plan.size / 150) ** 2, seen, beds: beds.length, waysIn: waysIn.length, pocket: Math.max(0, ...pocketsDrawn.map(([, , n]) => n)), found }));

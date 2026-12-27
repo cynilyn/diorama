@@ -1,6 +1,8 @@
 import * as T from "three";
 import { hongKong } from "./city-style.js";
 import { dressRoof } from "./hong-kong/roofs.js";
+import { roofTone as clayTone, steepRoof } from "./european-roofs.js";
+import { european } from "./theme.js";
 import { FINISH, HALL_SPAN } from "./roof-finish.js";
 
 // Flat roofs of the ordinary buildings, seen from close by: a mitred parapet, a stair
@@ -210,6 +212,7 @@ function planOf({ p, h }, unit, plant) {
 
 /** The colour of a pitched roof over a building with this middle. */
 export function roofTone(cx, cz, shed) {
+  if (european) return clayTone(hash(cz, cx + 7));
   const list = shed ? sheets : tiles;
   return list[Math.floor(hash(cz, cx + 7) * list.length)];
 }
@@ -218,11 +221,12 @@ export function roofTone(cx, cz, shed) {
  * A pitched roof over a plan that is close to a rectangle, or null. Hipped below tiles, with
  * plain gables below the sheets of a shed.
  */
-function pitchedRoof({ outline, area, cx, cz }, { wall }, shed) {
+function pitchedRoof({ outline, area, cx, cz }, { wall, timber }, shed, compact) {
   if (outline.length !== 4) return null;
   const [s0, t0] = [0, 1].map((k) => Math.min(...outline.map((q) => q[k]))),
     [s1, t1] = [0, 1].map((k) => Math.max(...outline.map((q) => q[k])));
   if (area < 0.9 * (s1 - s0) * (t1 - t0)) return null;
+  if (european) return steepRoof({ s0, s1, t0, t1 }, { wall, timber, barn: shed, color: roofTone(cx, cz, shed), compact, n: (k) => hash(cx + k * 1.7, cz - k * 2.3) });
   // The ridge runs along the longer side, whichever wall gave the axes.
   const turned = t1 - t0 > s1 - s0,
     at = (a, b, y) => (turned ? [b, a, y] : [a, b, y]),
@@ -290,7 +294,7 @@ export function planRoof(building, look, { unit = 150, vertical = 0.011, compact
     shrubs = []; // each [s, t, height, radius, color] in metres
   const result = { ...plan, pitch, rim, gear, shrubs, extras: () => ({ shade: [], fine: [] }) };
   if (area < 30) return result;
-  const pitched = look.pitched && pitchedRoof(plan, look, type === SHED);
+  const pitched = look.pitched && pitchedRoof(plan, look, type === SHED, compact);
   if (pitched) {
     pitch.push(...pitched);
     taken.push({ s0: -Infinity, s1: Infinity, t0: -Infinity, t1: Infinity });

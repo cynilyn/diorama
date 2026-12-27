@@ -8,15 +8,17 @@ import {
   FAMILY,
   facadeRecess,
   facadeView,
-  familyDetail,
-  familyFor,
-  familyGrid,
+  familyDetail as koreanDetail,
+  familyFor as koreanFor,
+  familyGrid as koreanGrid,
   familyOf,
-  familyWalls,
+  familyWalls as koreanWalls,
   footprint,
   storeyOf,
   withFamily,
 } from "./building-types.js";
+import * as western from "./european-walls.js";
+import { european } from "./theme.js";
 import { plausibleFloors, withFloors } from "./wall-floors.js";
 import { addRoofDetails, roofTone } from "./roof-detail.js";
 import { roofGrid } from "./roof-finish.js";
@@ -39,6 +41,8 @@ import { GEAR_CAP, addGear, clearOfSigns, planGear } from "./wall-gear.js";
 
 // Facades of the ordinary buildings on the regional map: palettes, the wall
 // shader used by buildingMaterial() in region.js, and the close-up relief.
+
+const { familyDetail, familyFor, familyGrid, familyWalls } = european ? western : { familyDetail: koreanDetail, familyFor: koreanFor, familyGrid: koreanGrid, familyWalls: koreanWalls };
 
 export const tones = (list) => list.map((c) => new T.Color(c));
 export function noise(x, z) {
@@ -120,6 +124,7 @@ export function paletteOf(type, style, x, z) {
 /** Whether a building has a pitched roof in a close-up: most houses of one or two storeys, some of three, and small sheds. */
 function mayPitch({ type, h, shop, stilts }, cx, cz) {
   if (hongKong) return false;
+  if (european) return !stilts && type !== HOME;
   const share = shop || stilts ? 0 : type === 3 ? (h < 12 ? 0.6 : 0) : type ? 0 : h < 8 ? 0.62 : h < 11 ? 0.3 : 0;
   return noise(cz * 1.7, cx * 1.3) < share;
 }
@@ -525,7 +530,8 @@ export function createFacades({ ground, unit, vertical, land }) {
       sides.push({ a, b, l, ux: dx / l, uz: dz / l, nx: dz / l, nz: -dx / l });
     });
     sides.forEach((s, i) => {
-      const narrow = s.l < longest * 0.55 && s.l * unit < 14 && !(sides.length > 5 && s.l * unit > PIECE && faceOf(sides, i) * unit > BROAD);
+      // The narrow end of an old European house is its front, but not that of a long block of flats.
+      const narrow = !(european && longest * unit < 20) && s.l < longest * 0.55 && s.l * unit < 14 && !(sides.length > 5 && s.l * unit > PIECE && faceOf(sides, i) * unit > BROAD);
       s.role = narrow ? 2 : s.nz + s.nx * 0.35 >= 0 ? 0 : 1;
     });
     return { pts, sides };
@@ -647,8 +653,10 @@ export function createFacades({ ground, unit, vertical, land }) {
         b.h >= 7 &&
         !campus &&
         !b.stilts &&
-        (trade || b.type === 2 || (b.h >= 9 && noise(z, x) < 0.35)) &&
+        (european ? b.type === 2 : trade || b.type === 2 || (b.h >= 9 && noise(z, x) < 0.35)) &&
         served(b.p);
+      // Without a wall at a street it would have neither a front nor a door.
+      if (european && b.shop) b.shop = sidesOf(b.p).sides.some((side) => side.l * unit >= 4 && side.role < 2 && shopWall(b, side));
       const family = familyFor({
         type: b.type, h: b.h, area: footprint(b.p, unit), shop: b.shop, campus,
         n: noise(x + 3.7, z - 1.9),
@@ -656,6 +664,16 @@ export function createFacades({ ground, unit, vertical, land }) {
       // Their lowest storey is no longer the one of granite.
       b.style = withFamily(Math.floor(n * 1024), b.stilts ? (noise(z + 5.1, x) < 0.5 ? FAMILY.brick : FAMILY.picture) : family);
     }
+  }
+
+  const fronts = new WeakMap();
+  /** Whether a wall of a shop looks at a street. In a European town the others are those of a home, with windows down to the ground. */
+  function shopWall(b, { a, l, ux, uz, nx, nz }) {
+    if (!fronts.has(b)) fronts.set(b, new Map());
+    const known = fronts.get(b),
+      key = `${a.x} ${a.y}`;
+    if (!known.has(key)) known.set(key, facesStreet({ a: [a.x, a.y], ux, uz, nx, nz, length: l * unit }, { unit, paved: open, blocked }));
+    return known.get(key);
   }
 
   /**
@@ -671,7 +689,7 @@ export function createFacades({ ground, unit, vertical, land }) {
     const before = batch.position.length / 3;
     const shops = addSpecialtyShops(
       batch,
-      planSpecialtyShops(buildings, { compact, unit, paved }),
+      planSpecialtyShops(european ? [] : buildings, { compact, unit, paved }),
       shopSeat,
       { unit, vertical, compact, paved },
     );
@@ -824,7 +842,7 @@ export function createFacades({ ground, unit, vertical, land }) {
       for (const side of sides) {
         const length = side.l * unit;
         if (side.l > main.l) main = side;
-        if (length < 5) continue;
+        if (length < (european ? 4 : 5) || (european && !shopWall(b, side))) continue;
         if (side.role < 2 && !fronted(side)) {
           if (hongKong) {
             const floor = head + (1.5 - bare(side)) * vertical;
@@ -848,7 +866,7 @@ export function createFacades({ ground, unit, vertical, land }) {
               fabric ?? awnings[(style + 2 * (i % 2)) % 6], !fabric && noise(cz + i, cx) < STRIPED);
           }
         }
-        if (!compact)
+        if (!compact && !european)
           block(side, length / 2, length / 2, -0.5, 0, top, top + parapet * vertical, wall, coping);
       }
     }
@@ -878,9 +896,10 @@ export function createFacades({ ground, unit, vertical, land }) {
         { wall, roof, plant } = b.tones ?? paletteOf(b.type, b.style, cx, cz),
         family = familyOf(b.style),
         cap = family === FAMILY.glazed || family === FAMILY.panel ? metal : coping,
-        pitched = !done && mayPitch(b, cx, cz);
+        pitched = (european ? !b.known : !done) && mayPitch(b, cx, cz);
       return {
-        top, wall, plant, cap, shape: plantShape(b.type, b.style), rim, gear: true, pitched, shafts: done && home,
+        top, wall, plant, cap, shape: plantShape(b.type, b.style), rim: rim && !european, gear: !european, pitched, shafts: done && home,
+        timber: european && family === FAMILY.brick,
         // The parapets of dressHome() and dressShop() reach half a metre in.
         roof, edge: 0.5, grid: b.clad === undefined ? roofGrid(sides, b.type, unit, b.h) : null,
       };
@@ -916,7 +935,7 @@ export function createFacades({ ground, unit, vertical, land }) {
         return {
           ...front, slots,
           units: shopsAlong(length),
-          faces: length >= 5 && side.role < 2 && (slots.length ? !blocked(front, 0.5, length - 0.5, 4) : facesStreet(front, { unit, paved: open, blocked })),
+          faces: length >= (european ? 4 : 5) && side.role < 2 && (slots.length ? !blocked(front, 0.5, length - 0.5, 4) : facesStreet(front, { unit, paved: open, blocked })),
           foot: foot + (rise - bare([side.a.x, side.a.y], [side.b.x, side.b.y])) * vertical,
         };
       });
@@ -1064,5 +1083,5 @@ export function createFacades({ ground, unit, vertical, land }) {
       });
     });
   }
-  return { raise, sidesOf, backsOf, seat, shopSeat, classify, addRelief, signsOf, addWallGear, doorsOf, addDoors };
+  return { raise, shopWall, sidesOf, backsOf, seat, shopSeat, classify, addRelief, signsOf, addWallGear, doorsOf, addDoors };
 }

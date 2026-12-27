@@ -2,6 +2,7 @@ import * as T from "three";
 import { castOf, castSoftly, sheet, withSheet } from "./soft-shade.js";
 import { inside } from "./block-paving.js";
 import { noise } from "./region-facades.js";
+import { european } from "./theme.js";
 import { reserved } from "./street-lamps.js";
 
 // The cars of the regional close-up: those in the bays of car parks, those left along the
@@ -21,6 +22,8 @@ export const CARS_SEEN = { desktop: 14, compact: 5 };
 export const CAR_DETAIL = { desktop: 2.6, compact: 1 };
 /** Half sizes of a parked car in metres. */
 export const CAR = { half: 2.3, wide: 0.92 };
+/** Metres from the middle of the shape to the lamps at its nose, where it is shorter than the traffic takes it for. */
+export const NOSE = european ? 1.9 : null;
 const BORDER = 0.02, // units; every car belongs to one chunk as a whole
   MARKS = [4.5, 5.5], // metres between two painted marks with two stalls between them
   SLOT = 5.9, // metres from car to car along a lane
@@ -30,10 +33,13 @@ export const MOST_LEAN = 0.14;
 
 const color = (hex) => new T.Color(hex);
 const part = (n) => n - Math.floor(n);
-const PAINTS = [
+const PAINTS = (european ? [
+  ["#f1efe6", 20], ["#b9bfc0", 12], ["#6f777b", 11], ["#2a2f34", 11], ["#2f4f7a", 11], ["#9c3029", 11],
+  ["#e6dcc2", 7], ["#3f6b5a", 8], ["#8fb0bd", 6], ["#c99a3a", 3],
+] : [
   ["#f4f3ee", 30], ["#c3c8ca", 14], ["#7c8488", 12], ["#2c3136", 17], ["#33506f", 8], ["#a83c33", 5],
   ["#d8ccb4", 5], ["#4f7a86", 5], ["#5d6b55", 4],
-].flatMap(([hex, share]) => Array(share).fill(color(hex)));
+]).flatMap(([hex, share]) => Array(share).fill(color(hex)));
 /** A paint for a number from 0 to 1. White, silver and black are the most common. */
 export const paintOf = (n) => PAINTS[Math.floor(part(n) * PAINTS.length)];
 
@@ -47,6 +53,24 @@ const PAINT = new T.Color(1, 1, 1),
   LAMP = color("#f2ead0"),
   BRAKE = color("#b3231c"),
   PLATE = color("#e6e6dd");
+
+// The measures of a car: a saloon, and in a European town an old one, whose bonnet lies between mudguards.
+// `body` goes from tail to nose, each [x, sill, waist, top, half width], and `plain` is that for wider views. The
+// fourth number of `rear` and `roof` is how far they reach back on the other kind of car.
+const FORM = european ? {
+  body: [[-1.92, 0.34, 0.6, 0.78, 0.5], [-1.55, 0.26, 0.82, 1, 0.64], [0.55, 0.26, 0.82, 1.02, 0.64], [1.78, 0.3, 0.8, 0.97, 0.46], [1.88, 0.34, 0.62, 0.88, 0.4]],
+  plain: [[-1.95, 0.2, 0.7, 0.98, 0.78], [0.55, 0.2, 0.72, 1, 0.82], [1.95, 0.2, 0.62, 0.86, 0.7]],
+  rear: [-1.5, 0.94, 0.58, 0.14], screen: [0.5, 1, 0.58], roof: { rear: [-1.08, 1.53, 0.49, 0.26], front: [0.16, 1.55, 0.5] },
+  axle: 1.22, side: 0.85, cast: [1.9, 0.83, 1.75],
+} : {
+  body: [
+    [-2.3, 0.34, 0.6, 0.8, 0.76], [-2.08, 0.22, 0.72, 0.97, 0.9], [0.95, 0.22, 0.72, 0.94, 0.92],
+    [2.02, 0.22, 0.6, 0.78, 0.89], [2.3, 0.34, 0.5, 0.62, 0.72],
+  ],
+  plain: [[-2.3, 0.2, 0.7, 0.95, 0.88], [0.95, 0.2, 0.7, 0.93, 0.92], [2.3, 0.2, 0.5, 0.66, 0.84]],
+  rear: [-1.72, 0.95, 0.8, 0.4], screen: [1.02, 0.92, 0.8], roof: { rear: [-1.05, 1.44, 0.64, 0.85], front: [0.12, 1.44, 0.64] },
+  axle: 1.42, side: 0.92, cast: [2.2, 0.88, 1.7],
+};
 
 /**
  * A car in metres that faces +x, with its wheels on y = 0. `small` is the plain one for wider
@@ -82,13 +106,8 @@ export function carShape(small = false, taxi = false) {
     face(turned, tones.length > 1 ? [...tones].reverse() : tones, lift);
   }
 
-  // The body from tail to nose: [x, sill, waist, top, half width].
-  const body = small
-    ? [[-2.3, 0.2, 0.7, 0.95, 0.88], [0.95, 0.2, 0.7, 0.93, 0.92], [2.3, 0.2, 0.5, 0.66, 0.84]]
-    : [
-      [-2.3, 0.34, 0.6, 0.8, 0.76], [-2.08, 0.22, 0.72, 0.97, 0.9], [0.95, 0.22, 0.72, 0.94, 0.92],
-      [2.02, 0.22, 0.6, 0.78, 0.89], [2.3, 0.34, 0.5, 0.62, 0.72],
-    ];
+  const { rear, screen, roof, axle, side: flank, cast } = FORM,
+    body = small ? FORM.plain : FORM.body;
   for (let i = 1; i < body.length; i++) {
     const [[x0, s0, m0, t0, w0], [x1, s1, m1, t1, w1]] = [body[i - 1], body[i]],
       in0 = w0 - 0.09,
@@ -107,9 +126,6 @@ export function carShape(small = false, taxi = false) {
   end(tail, -1);
 
   // The cabin. Its rear end moves on hatchbacks: `back` in metres.
-  const rear = [-1.72, 0.95, 0.8, 0.4],
-    screen = [1.02, 0.92, 0.8],
-    roof = { rear: [-1.05, 1.44, 0.64, 0.85], front: [0.12, 1.44, 0.64] };
   const at = ([x, y, z, far = 0], way = 1) => [x, y, z * way, far];
   const mix = (p, q, k) => [0, 1, 2, 3].map((i) => (p[i] ?? 0) + ((q[i] ?? 0) - (p[i] ?? 0)) * k);
   /** A part of a face that goes from `low` to `high`, both from its left to its right end. */
@@ -141,25 +157,45 @@ export function carShape(small = false, taxi = false) {
     pair(pane(...side, [0.51, 0.93], [0.1, 0.88]), glass, LIFT);
     face(pane(...front, [0.06, 0.94], [0.05, 0.93]), glass, LIFT);
     face(pane(...behind, [0.08, 0.92], [0.12, 0.9]), glass, LIFT);
-    for (const x of [-1.42, 1.42]) {
+    for (const x of [-axle, axle]) {
+      if (european) {
+        // A mudguard over the wheel, from its foot at the back over the top to the one at the front.
+        const bow = [[-0.6, 0.3], [-0.5, 0.58], [-0.24, 0.8], [0.1, 0.83], [0.4, 0.68], [0.58, 0.36]].map(([u, y]) => [x + (x > 0 ? u : u * 0.96), y]),
+          out = flank - 0.02;
+        pair([...bow.map(([u, y]) => [u, y, out])].reverse(), [SILL]);
+        for (let i = 1; i < bow.length; i++) pair([[...bow[i - 1], out], [...bow[i], out], [...bow[i], 0.4], [...bow[i - 1], 0.4]], [PAINT]);
+      }
       const wheel = (r, sides, turn = 0) =>
         Array.from({ length: sides }, (_, i) => {
           const a = ((i + turn) / sides) * 2 * Math.PI;
-          return [x + r * Math.cos(a), 0.34 + r * Math.sin(a), 0.92];
+          return [x + r * Math.cos(a), 0.34 + r * Math.sin(a), flank];
         });
       pair(wheel(0.34, 8, 0.5), [TYRE], LIFT);
       pair(wheel(0.18, 5), [RIM], 2 * LIFT);
+    }
+    if (european) {
+      // Boards to step on between the mudguards, and the radiator.
+      pair([[-0.68, 0.3, 0.8], [0.7, 0.3, 0.8], [0.7, 0.36, 0.8], [-0.68, 0.36, 0.8]], [TYRE]);
+      pair([[-0.68, 0.36, 0.8], [0.7, 0.36, 0.8], [0.7, 0.36, 0.6], [-0.68, 0.36, 0.6]], [TYRE]);
+      face([[nose[0], 0.46, 0.27], [nose[0], 0.46, -0.27], [nose[0], 0.84, -0.27], [nose[0], 0.84, 0.27]], [RIM], LIFT);
+      face([[nose[0], 0.49, 0.22], [nose[0], 0.49, -0.22], [nose[0], 0.8, -0.22], [nose[0], 0.8, 0.22]], [TYRE], 2 * LIFT);
     }
     for (const way of [-1, 1]) {
       const [x, , , t] = way > 0 ? nose : tail,
         lamp = (z0, z1, y0, y1, tone) =>
           face([[x, y0, way * z1], [x, y0, way * z0], [x, y1, way * z0], [x, y1, way * z1]], [tone], LIFT);
-      for (const [z0, z1] of [[0.34, 0.62], [-0.62, -0.34]]) lamp(z0, z1, t - 0.17, t - 0.03, way > 0 ? LAMP : BRAKE);
-      lamp(-0.24, 0.24, 0.38, 0.49, PLATE);
+      if (european && way > 0)
+        for (const z of [0.58, -0.58]) {
+          // In a case that ends in the mudguard.
+          const rim = Array.from({ length: 6 }, (_, i) => [x - 0.1, 0.8 + 0.13 * Math.sin((i * Math.PI) / 3), z - 0.13 * Math.cos((i * Math.PI) / 3)]);
+          face(rim, [LAMP]);
+          rim.forEach((q, i) => face([rim[(i + 1) % 6], q, [1.4, 0.72, z]], [RIM]));
+        }
+      else for (const [z0, z1] of european ? [[0.3, 0.44], [-0.44, -0.3]] : [[0.34, 0.62], [-0.62, -0.34]]) lamp(z0, z1, t - 0.17, t - 0.03, way > 0 ? LAMP : BRAKE);
+      lamp(-0.24, 0.24, ...(european ? [0.35, 0.45] : [0.38, 0.49]), PLATE);
     }
   }
   // Its shade on the ground comes last.
-  const cast = [2.2, 0.88, 1.7];
   face(sheet(cast), [SHADE]);
   const g = new T.BufferGeometry();
   for (const [name, list, size] of [["position", position, 3], ["normal", normal, 3], ["color", shade, 3], ["back", back, 1]])

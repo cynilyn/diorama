@@ -428,3 +428,20 @@ test("low plants are sound geometry that faces up or out", () => {
   // Only the back faces of the blades, one for each of their front faces.
   assert.ok(down > 0 && down < index.length / 3 / 2, `${down} of ${index.length / 3}`);
 });
+
+test("a meadow of an old European town is open grass, and nothing else changes with it", () => {
+  const plain = { ...map, roads: [], streams: [], buildings: [], areas: [] },
+    empty = { ...chunk, roads: [] },
+    of = (cover, meadows) => {
+      const g = createGreens({ map: plain, cover, ground: () => 0, unit, size, compact: false, meadows }),
+        trees = g.trees(empty, [], never),
+        { plants, shrubs } = g.low(new Batch(), empty, [], never);
+      return { trees: trees.length, shrubs: shrubs.length, plants: plants.length };
+    };
+  const grass = (x) => (x < 3 ? [0, 0.6, 0] : [0, 0, 0]), // little enough for the budget
+    [usual, open] = [false, true].map((meadows) => of(grass, meadows));
+  assert.ok(open.shrubs < usual.shrubs * 0.2 && open.shrubs > 0, `${open.shrubs} of ${usual.shrubs}`);
+  assert.ok(open.trees < usual.trees * 0.35 && open.trees > 0, `${open.trees} of ${usual.trees}`);
+  assert.ok(open.plants - open.shrubs > 200, "tufts and flowers stay");
+  for (const cover of [park, wood, () => [0, 0.2, 0]]) assert.deepEqual(of(cover, true), of(cover, false));
+});
