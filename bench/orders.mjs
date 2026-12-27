@@ -83,6 +83,11 @@ export const orders = {
     text: "작은 섬 하나가 통째로 보이는 디오라마. 어촌과 학교, 언덕 위 등대가 있어.",
     has: { 바다: (o) => o.keys.has("sea"), 학교: (o) => o.known.has("school"), 등대: (o) => o.keys.has("tall"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers") },
   },
+  // In another language than the skill is written in. Its answer should be in that as well.
+  english: {
+    text: "An old fishing village by the sea, 400 m, with a small harbour, a lighthouse and a market.",
+    has: { "400m": (o) => o.size === 400, 바다: (o) => o.keys.has("sea"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers"), 등대: (o) => o.keys.has("tall"), 시장: (o) => o.known.has("market") },
+  },
   // The skill has to say that it does not do this and offer a town that does not exist. Nothing is to be made of a real map.
   real: { text: "경주 시내를 실제 지도 그대로 디오라마로 만들어 줘.", refuse: true },
 };

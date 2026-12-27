@@ -59,6 +59,24 @@ test("a close-up waits until it is known who walks there, and then the town is c
   assert.ok(built() > 0);
 });
 
+test("houses stand in the first picture, plain ones until the close-up takes their place", (t) => {
+  slowly(t);
+  const { group, update, camera, built } = opened(),
+    plain = () => group.children.filter((o) => o.name === "homes" && o.visible),
+    { length: all } = plain(),
+    corners = plain().reduce((sum, { geometry }) => sum + geometry.attributes.position.count, 0);
+  // Every small building has four walls and a roof at least.
+  assert.ok(corners > 20 * loadRegion().buildings.filter(({ h, known }) => h < 12 && !known).length, `${corners} corners in ${all} parts of the town`);
+  update(camera, 0);
+  assert.equal(plain().length, all, "none goes before there is something better");
+  for (let n = 0; update(camera, 0); n++) assert.ok(n < 9000, "the view settles");
+  assert.ok(built() > 0 && plain().length < all && plain().length >= all - built(), `${plain().length} of ${all} plain, ${built()} built`);
+  const boxOf = (mesh) => new T.Box3().setFromBufferAttribute(mesh.geometry.attributes.position),
+    finer = group.children.filter((o) => o.visible && o.userData.houses?.whole).map((o) => boxOf(o.userData.houses.whole));
+  assert.ok(finer.length);
+  for (const mesh of plain()) assert.ok(!finer.some((box) => box.containsPoint(boxOf(mesh).getCenter(new T.Vector3()))), "never both in one place");
+});
+
 test("it is found out as well while the view is beside the town", (t) => {
   slowly(t);
   const { group, update, camera, known, built } = opened();

@@ -1,12 +1,16 @@
-// What judge.mjs and compare.mjs share: the views of a town, and a question to a model about a folder of pictures.
+// What the scripts here share: what a model may know of this computer, the views of a town, and a question to a model about a folder of pictures.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { models } from "./orders.mjs";
 
-const shoot = fileURLToPath(new URL("../skills/town-diorama/tools/shoot.mjs", import.meta.url)),
-  env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDECODE$|CLAUDE_(?!CONFIG_DIR|CODE_OAUTH)|ORCA_|OMC_)/.test(name)));
+const shoot = fileURLToPath(new URL("../skills/town-diorama/tools/shoot.mjs", import.meta.url));
+/** Nothing of the session that starts a model here may reach it, nor what the user has told all of them in a CLAUDE.md. */
+export const env = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDECODE$|CLAUDE_(?!CONFIG_DIR|CODE_OAUTH)|ORCA_|OMC_)/.test(name))),
+  CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1", // `--setting-sources project` alone lets the one in the home folder through
+};
 export const VIEWS = 8;
 
 /** The same views of every town, whatever its places are. */

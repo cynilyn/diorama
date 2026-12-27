@@ -7,6 +7,7 @@ import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { env } from "./ask.mjs";
 import { argsOf, eventsOf, sessionOf } from "./codex.mjs";
 import { codex, models, orders } from "./orders.mjs";
 
@@ -36,8 +37,6 @@ if (!existsSync(pristine)) {
   if (status) throw new Error(String(stderr));
 }
 const allowed = ["Skill", "Read", "Write", "Edit", "Glob", "Grep", ...["Bash", "PowerShell"].flatMap((shell) => ["node", "npm", "ls", "cat", "head", "tail", "wc", "find", "grep", "sed -n", "echo", "pwd", "which", "where", "cd", "mkdir", "cp", "test", "sleep", "Set-Location", "New-Item", "Copy-Item", "Test-Path", "Join-Path", "Resolve-Path", "Get-ChildItem", "Get-Content", "Get-Item", "Get-Command", "Select-Object", "Select-String", "Where-Object", "ForEach-Object", "Sort-Object", "Measure-Object", "Format-Table", "Out-Null", "Out-String", "Write-Output"].map((what) => `${shell}(${what}:*)`))];
-/** Nothing of the session that starts this may reach the one that is measured. */
-const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDECODE$|CLAUDE_(?!CONFIG_DIR|CODE_OAUTH)|ORCA_|OMC_)/.test(name)));
 /** How busy the computer is by itself, from 0 to 1. */
 async function load() {
   const sum = () => cpus().reduce(([idle, all], { times }) => [idle + times.idle, all + Object.values(times).reduce((a, b) => a + b)], [0, 0]),

@@ -5,7 +5,7 @@ import { createEnvironment } from "./environment.js";
 import { createGlow } from "./glow.js";
 import { createMiniature } from "./miniature-focus.js";
 import { createQuality, pixelRatio } from "./quality.js";
-import { createScheduler, pauseUnseen } from "./scheduler.js";
+import { createScheduler, pauseUnseen, waitAfter } from "./scheduler.js";
 import { createStage } from "./stage.js";
 import { createSunFocus } from "./sun-focus.js";
 import { guardTerrain } from "./terrain-guard.js";
@@ -252,9 +252,12 @@ function start() {
     }
     miniature.setMoving(view.moving);
     noteView();
-    if (changed || building || (walk ?? view).moving) return 0;
-    if (running) return frameGap;
-    if (clock) return Math.max(0, clockDue - now);
+    return waitAfter({
+      moving: changed || (walk ?? view).moving,
+      building, // for a phone in motion this takes longer, as every frame draws
+      drew: lastDraw === now,
+      rest: running ? frameGap : clock ? Math.max(0, clockDue - now) : undefined,
+    });
   }
   // Tells tools/shoot.mjs that the view is complete and nothing more will be drawn.
   canvas.dataset.still = "false";

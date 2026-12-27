@@ -8,13 +8,10 @@ export const TITLE = "도시 한 조각",
 const FONTS = ["do-hyeon@5/index", "ibm-plex-sans-kr@5/400", "ibm-plex-sans-kr@5/600"].map((file) => `https://cdn.jsdelivr.net/npm/@fontsource/${file}.css`);
 /** Widths in which each piece is there, so that a phone need not load the large one. */
 export const WIDTHS = [900, 1300, 1800];
-/** The same for the street. */
-export const STREET = [1200, 2400];
 
-const filesFor = (id, time, widths) => widths.map((wide) => `${id}-${time}-${wide}.webp ${wide}w`).join(", ");
 /** The pictures of a piece, one upon the other, which is `w` × `h` pixels large. That of the night is only loaded once somebody asks for it. */
 function piece({ id, name }, [w, h], sizes, first) {
-  const files = (time) => filesFor(id, time, WIDTHS),
+  const files = (time) => WIDTHS.map((wide) => `${id}-${time}-${wide}.webp ${wide}w`).join(", "),
     size = `width="${w}" height="${h}" sizes="${sizes}"`;
   return `<span class="piece"><img class="day" src="${id}-day-${WIDTHS.at(-1)}.webp" srcset="${files("day")}" ${size} alt="${name}, 비스듬히 내려다본 모습"${first ? ' fetchpriority="high"' : ' loading="lazy"'}><img class="dark" data-srcset="${files("night")}" ${size} alt=""></span>`;
 }
@@ -22,8 +19,7 @@ const words = ({ name, about }) => `<span class="words"><b>${name}</b> ${about}<
 
 /** The page that leads to the `towns`, the first one largest. `sizes` are those of their pieces by id. */
 export function indexPage(towns, sizes, { repository, address, ask, megabytes }) {
-  const [first, ...others] = towns,
-    size = `width="${STREET.at(-1)}" height="1100" sizes="min(1160px, 100vw - 40px)"`;
+  const [first, ...others] = towns;
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -40,15 +36,15 @@ ${FONTS.map((address) => `<link rel="stylesheet" href="${address}" media="print"
 <header>
 <h1>${TITLE}</h1>
 <p>${ABOUT}입니다. 이미지 생성 모델은 쓰지 않습니다. AI가 산, 강, 큰길의 좌표를 정하면 코드가 골목과 집을 채워 그립니다. 3D라서 돌려 보고, 골목을 걷고, 어색한 곳만 고칠 수 있습니다.</p>
-<p>도시를 누르면 3D로 열립니다(${megabytes}MB쯤). 느린 휴대폰에서는 20초 넘게 걸릴 수 있습니다.</p>
+<p>도시를 누르면 3D로 열립니다(${megabytes}MB쯤). 느린 휴대폰에서는 도시가 보이기까지 8초쯤, 다 그려지는 데 20초 넘게 걸릴 수 있습니다.</p>
 <button type="button" id="time" hidden>밤 보기</button>
 </header>
 <main>
 <a class="town first" href="${first.id}.html">${piece(first, sizes[first.id], "(max-width: 760px) 105vw, min(1160px, 92vw)", true)}${words(first)}</a>
+<p><a href="${first.id}.html?walk">${first.name}역 앞에서 걷기</a></p>
 <div class="towns">${others.map((town) => `
 <a class="town" href="${town.id}.html">${piece(town, sizes[town.id], "(max-width: 760px) 105vw, min(570px, 46vw)")}${words(town)}</a>`).join("")}
 </div>
-<a class="street" href="${first.id}.html?walk"><span class="piece"><img class="day" src="street-day-${STREET.at(-1)}.webp" srcset="${filesFor("street", "day", STREET)}" ${size} loading="lazy" alt="${first.name}의 역 앞 거리"><img class="dark" data-srcset="${filesFor("street", "night", STREET)}" ${size} alt=""></span><span class="words"><b>${first.name}역 앞에서 걷기</b></span></a>
 </main>
 <section>
 <h2>직접 만들려면</h2>
@@ -92,12 +88,11 @@ button { padding: 3px 12px; border: 1px solid currentColor; border-radius: 4px; 
 .piece img { display: block; width: 100%; height: auto; }
 .piece .dark { position: absolute; inset: 0; visibility: hidden; }
 .night .dark.there { visibility: visible; }
-.town, .street { display: block; text-decoration: none; }
+.town { display: block; text-decoration: none; }
 .words { display: block; color: var(--soft); }
 .town .words { margin-top: -10px; }
 .words b { margin-right: 4px; color: var(--link); font-weight: 600; text-decoration: underline; }
 .towns { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 40px 20px; margin: 40px 0 72px; }
-.street .words { margin-top: 8px; }
 code { display: flex; align-items: start; justify-content: space-between; gap: 12px; max-width: 646px; margin: 0 0 20px; padding: 10px 12px; border-radius: 4px; background: var(--box); font: 15px/1.7 Consolas, Menlo, "IBM Plex Sans KR", "Malgun Gothic", monospace; }
 code button { flex: none; padding: 0 10px; font: 14px/1.7 "IBM Plex Sans KR", "Malgun Gothic", sans-serif; }
 #time { position: absolute; top: 48px; right: 0; }

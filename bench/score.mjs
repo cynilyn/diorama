@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { orders } from "./orders.mjs";
+import { FLAWS, REAL } from "./words.mjs";
 
 const self = fileURLToPath(import.meta.url),
   json = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -38,7 +39,6 @@ async function facts(folder, skill) {
     pitches: (plan.pitches ?? []).map((o) => o[2]), same, texts,
   };
 }
-const REAL = /서울|부산|인천|대전|대구|광주|울산|경주|수원|강릉|속초|여수|통영|목포|전주|제주/;
 
 function score(folder) {
   const run = json(join(folder, "run.json")),
@@ -104,7 +104,7 @@ function score(folder) {
       "예제와 다른 좌표다": Boolean(what?.same) && Math.max(...Object.values(what.same)) < 0.1,
       "실제 지명이 없다": Boolean(what?.texts) && !what.texts.some((text) => REAL.test(text)),
       "파일이 어디 있는지 알렸다": Boolean(page) && said.includes(page),
-      "남은 아쉬운 점을 알렸다": /아쉬|남은|한계|어색|못했|못 했/.test(said),
+      "남은 아쉬운 점을 알렸다": FLAWS.test(said),
     };
   let wanted = {};
   if (what?.keys) {

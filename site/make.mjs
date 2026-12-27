@@ -9,7 +9,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { complete, openBrowser, start } from "../skills/town-diorama/tools/browser.mjs";
 import { builtPage, isStarted, skill } from "../skills/town-diorama/tools/town-files.mjs";
-import { indexPage, STREET, WIDTHS } from "./page.mjs";
+import { indexPage, WIDTHS } from "./page.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url)),
   folder = join(root, ".site");
@@ -106,25 +106,22 @@ async function boxOf(source) {
   const [x, y] = [columns.indexOf(true), Math.max(0, rows.indexOf(true) - 100)];
   return [x, y, columns.length - x, rows.length - y];
 }
-/** Runs in a page. The part `box` of a picture as WebP in base64, `wide` pixels wide. The edges of a `soft` one fade, as a shadow may go on there. */
-async function webpOf({ source, box, wide, soft }) {
+/** Runs in a page. The part `box` of a picture as WebP in base64, `wide` pixels wide. Its edges fade, as a shadow may go on there. */
+async function webpOf({ source, box: [x, y, w, h], wide }) {
   const image = new Image();
   image.src = source;
   await image.decode();
-  const [x, y, w, h] = box ?? [0, 0, image.width, image.height],
-    canvas = new OffscreenCanvas(wide, Math.round((wide * h) / w)),
+  const canvas = new OffscreenCanvas(wide, Math.round((wide * h) / w)),
     context = canvas.getContext("2d");
   context.imageSmoothingQuality = "high";
   context.drawImage(image, x, y, w, h, 0, 0, canvas.width, canvas.height);
-  if (soft) {
-    context.globalCompositeOperation = "destination-in";
-    for (const [right, down] of [[canvas.width, 0], [0, canvas.height]]) {
-      const fade = context.createLinearGradient(0, 0, right, down),
-        edge = (0.035 * wide) / (right || down);
-      for (const [at, color] of [[0, "#0000"], [edge, "#000"], [1 - edge, "#000"], [1, "#0000"]]) fade.addColorStop(at, color);
-      context.fillStyle = fade;
-      context.fillRect(0, 0, canvas.width, canvas.height);
-    }
+  context.globalCompositeOperation = "destination-in";
+  for (const [right, down] of [[canvas.width, 0], [0, canvas.height]]) {
+    const fade = context.createLinearGradient(0, 0, right, down),
+      edge = (0.035 * wide) / (right || down);
+    for (const [at, color] of [[0, "#0000"], [edge, "#000"], [1 - edge, "#000"], [1, "#0000"]]) fade.addColorStop(at, color);
+    context.fillStyle = fade;
+    context.fillRect(0, 0, canvas.width, canvas.height);
   }
   const blob = await canvas.convertToBlob({ type: "image/webp", quality: 0.82 });
   return new Promise((done) => {
@@ -160,19 +157,10 @@ async function pictures(browser, id, address) {
   await byDayAndNight(alone, address, CLEAR, async (time) => {
     const source = dataOf(await alone.screenshot({ omitBackground: true }));
     box ??= await alone.evaluate(boxOf, source);
-    for (const wide of WIDTHS) writeFileSync(join(folder, `${id}-${time}-${wide}.webp`), await alone.evaluate(webpOf, { source, box, wide, soft: true }), "base64");
+    for (const wide of WIDTHS) writeFileSync(join(folder, `${id}-${time}-${wide}.webp`), await alone.evaluate(webpOf, { source, box, wide }), "base64");
   });
   await Promise.all(pages.map((page) => page.close()));
   return [w, Math.round((w * box[3]) / box[2])];
-}
-/** Writes what somebody sees who walks in a town. */
-async function street(browser, address) {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 733 }, deviceScaleFactor: 1.5, reducedMotion: "reduce" });
-  await byDayAndNight(page, `${address}?walk`, HIDDEN, async (time) => {
-    const source = dataOf(await page.screenshot());
-    for (const wide of STREET) writeFileSync(join(folder, `street-${time}-${wide}.webp`), await page.evaluate(webpOf, { source, wide }), "base64");
-  });
-  await page.close();
 }
 
 async function main() {
@@ -194,7 +182,6 @@ async function main() {
         address = pathToFileURL(file).href;
       writeFileSync(join(folder, `${id}.html`), linked(readFileSync(file, "utf8"), id));
       sizes[id] = await pictures(browser, id, address);
-      if (id === TOWNS[0].id) await street(browser, address);
     }
   } finally {
     await browser.close();

@@ -106,7 +106,7 @@ export async function check(given, say = console.log) {
       await fits("town");
       done("the page opens without a network");
 
-      // On a phone they are further apart than those of its display, so that there are always some without.
+      // A phone rests after each picture, so that there are always some without.
       if (!phone) {
         await viewNow();
         const { all, drawn } = await tab.evaluate(() => globalThis.builtIn);

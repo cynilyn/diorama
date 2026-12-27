@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { ADDRESS, allow, ASK, filesOf, linked, REPOSITORY, TOWNS } from "../site/make.mjs";
-import { indexPage, STREET, TITLE, WIDTHS } from "../site/page.mjs";
+import { indexPage, TITLE, WIDTHS } from "../site/page.mjs";
 
 test("the site shows every example once, by its name and its size", async () => {
   assert.deepEqual(TOWNS.map(({ id }) => id).sort(), readdirSync(new URL("../skills/town-diorama/examples/", import.meta.url)).sort());
@@ -25,7 +25,7 @@ test("its first page has a link and pictures for each of them, and the readme te
   }
   // All that make.mjs has to write, and nothing else.
   const [{ id: first }] = TOWNS;
-  assert.deepEqual(filesOf(page).sort(), [`${first}.jpg`, ...["day", "night"].flatMap((time) => STREET.map((wide) => `street-${time}-${wide}.webp`)), ...TOWNS.flatMap(({ id }) => [`${id}.html`, ...["day", "night"].flatMap((time) => WIDTHS.map((wide) => `${id}-${time}-${wide}.webp`))])].sort());
+  assert.deepEqual(filesOf(page).sort(), [`${first}.jpg`, ...TOWNS.flatMap(({ id }) => [`${id}.html`, ...["day", "night"].flatMap((time) => WIDTHS.map((wide) => `${id}-${time}-${wide}.webp`))])].sort());
   assert.ok(page.includes(`href="${first}.html?walk"`), "one of them leads into a street");
   // Whoever does not see a picture is told what it is, and only once.
   for (const [, more] of page.matchAll(/<img class="day"([^>]*)>/g)) assert.match(more, / alt="[^"]{5,}"/);
@@ -44,6 +44,18 @@ test("its first page has a link and pictures for each of them, and the readme te
   // What it needs and what it costs, too.
   for (const one of ["Node 22.20 이상", "1.8MB쯤", "4~5분", "0.6", "20초 넘게"]) assert.ok(page.includes(one) && readme.includes(one), one);
   assert.ok(readme.includes(`](${ADDRESS})`) && readme.includes(`](${ADDRESS}${TOWNS[0].id}.jpg)`));
+});
+
+test("both readmes lead to the same towns, and tell the same command, models and costs", () => {
+  const [korean, english] = ["README.md", "README.en.md"].map((file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8")),
+    links = (text) => [...text.matchAll(/\]\((?!README)([^)]+)\)/g)].map(([, link]) => link).filter((link) => !link.startsWith("#") && !link.endsWith("hong-kong.md")).sort(),
+    // The rows of the models: the name, the minutes and the dollars, without the zeros that only one of them writes.
+    costs = (text) => [...text.matchAll(/^\| ((?:Sonnet|Opus|Fable|Haiku|GPT)[^|]*)\|([^|]*)\|([^|]*)\|/gm)].map(([, name, ...rest]) => [name, ...rest.join(" ").match(/\d+(\.\d+)?/g).map(Number)]);
+  assert.deepEqual(links(english), links(korean));
+  assert.ok(costs(korean).length > 3);
+  assert.deepEqual(costs(english), costs(korean));
+  for (const text of [korean, english]) for (const one of [`npx skills add ${REPOSITORY}`, "22.20", ...TOWNS.map(({ id }) => `](${ADDRESS}${id}.jpg)`)]) assert.ok(text.includes(one), one);
+  assert.ok(korean.includes("](README.en.md)") && english.includes("](README.md)"));
 });
 
 test("the button turns the page to the night and back, and loads the pictures of the night once", async () => {

@@ -4,8 +4,9 @@ const LONGEST = 0.1; // seconds one frame may advance the scene
 
 /**
  * Draws on demand. `draw(now, dt)` returns the milliseconds until it wants its
- * next frame, or undefined to sleep: then no timer or animation frame is left.
- * `interval` caps the rate of every frame, whoever asks for it. `asked()` is called as soon as somebody
+ * next frame, or undefined to sleep: then no timer or animation frame is left. Less than 0 tells that it has
+ * drawn nothing and has more to do: it goes on with the next frame of the display, unless somebody asked for one meanwhile.
+ * `interval` caps the rate of every other frame, whoever asks for it. `asked()` is called as soon as somebody
  * asks for one, as it may be drawn a while later.
  */
 export function createScheduler(
@@ -67,7 +68,7 @@ export function createScheduler(
     }
     if (gap === undefined) return;
     fresh = gap > LONGEST * 1000;
-    due = base + Math.max(interval, gap);
+    due = gap < 0 ? now : base + Math.max(interval, gap);
     arm();
   }
   /** Ask for a frame as soon as the cap allows. Cheap to call on every event. */
@@ -108,6 +109,16 @@ export function createScheduler(
       return true;
     },
   };
+}
+
+/**
+ * What a frame of the town answers to createScheduler(). `rest` is its wait once the town is complete and the
+ * view stands still. As long as more is `building`, only a frame that `drew` leaves the display and the graphics card their time.
+ */
+export function waitAfter({ moving, building, drew, rest }) {
+  if (moving) return 0;
+  if (building) return drew ? 0 : -1;
+  return rest;
 }
 
 /** Block the scheduler while nobody can see the canvas or its context is lost. */

@@ -377,7 +377,8 @@ test("what is drawn follows the known places and the ways down", async (t) => {
       if (b && tell(position.getY(i), b)) boxes.add(b);
     }
   };
-  for (const mesh of scene.far) if (mesh.geometry.attributes.position && !lands.includes(mesh)) look(mesh, (y, b) => y > ground(...b.p[0]) + 2 * METRE);
+  // But for the plain houses, which stand in for all of them until the close-up is there.
+  for (const mesh of scene.far) if (mesh.geometry.attributes.position && !lands.includes(mesh) && mesh.name !== "homes") look(mesh, (y, b) => y > ground(...b.p[0]) + 2 * METRE);
   assert.equal(boxes.size, 0, `${boxes.size} old houses are drawn as blocks, too: ${[...boxes].slice(0, 3).map((b) => say(b.p[0]))}`);
   // The close-ups keep the forecourts free, and people come and go there.
   const { createFacades } = await import("#engine/region-facades.js"),

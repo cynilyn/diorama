@@ -1645,14 +1645,13 @@ export function addRegion(scene, invalidate = () => {}) {
     const skyline = chunk.batch.mesh(masonry);
     delete chunk.batch;
     if (skyline) group.add(skyline);
-    if (chunks.length > SMALL_TOWN) {
-      const plain = new Prisms();
-      for (const b of chunk.minor) addBuilding(plain, { ...b, tones: farTones(b) });
-      chunk.homes = plain.mesh(masonry);
-      if (chunk.homes) {
-        chunk.homes.name = "homes";
-        group.add(chunk.homes);
-      }
+    // Plain houses, from afar and until the close-up is there: without them the first picture is bare ground.
+    const plain = new Prisms();
+    for (const b of chunk.minor) addBuilding(plain, { ...b, tones: farTones(b) });
+    chunk.homes = plain.mesh(masonry);
+    if (chunk.homes) {
+      chunk.homes.name = "homes";
+      group.add(chunk.homes);
     }
     const blocked = (x, z, r) =>
       models.shaded(x, z, r) || meetsDeck(x, z, r) || greens.barren(x, z, r) || fenced(x, z, r, r * TOP.far) || known.inYard(x, z, 1);
@@ -2345,7 +2344,7 @@ export function addRegion(scene, invalidate = () => {}) {
   let work = null, // the close-up being built, as { chunk, steps }
     arrivals = lively.populate(); // the steps that bring those who walk, until all are there
   const SLICE = 7, // milliseconds after which the next step waits for another update
-    SPARE = compact ? 25 : SLICE; // the same where nothing is drawn after it. A phone has 50 from one update to the next
+    SPARE = compact ? 25 : SLICE; // the same where nothing is drawn after it. Elsewhere the town may be in motion meanwhile
   let slice = SLICE;
   /** The last of the `steps` that this update has time for. None begins later, but one may be long. */
   function inTime(steps) {
@@ -2420,7 +2419,7 @@ export function addRegion(scene, invalidate = () => {}) {
     middle.multiplyScalar(ahead).add(camera.position);
     const limit = isNear ? 31 : 27;
     // From afar a phone sharpens the ground of its 8 middle chunks only. The others keep
-    // their skyline and canopy, as houses are a few pixels wide there.
+    // their skyline, canopy and plain houses, which are a few pixels wide there.
     const far = compact && camera.isOrthographicCamera && span(camera, chunks[0]) > 18;
     const wanted = chunks
       .filter((c) => span(camera, c) < limit && inView(c))

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createScheduler } from "#engine/scheduler.js";
+import { createScheduler, waitAfter } from "#engine/scheduler.js";
 import { createQuality, isMobile, pixelRatio } from "#engine/quality.js";
 
 // A 60 Hz display and timers on a clock that only moves when told to.
@@ -80,6 +80,30 @@ test("holds 20 fps on a capped device even under constant input", () => {
   }
   assert(calls.length <= 102, `${calls.length} frames in five seconds`);
   assert(calls.length >= 90, `${calls.length} frames in five seconds`);
+});
+
+test("a step that has drawn nothing goes on with the next frame of the display, and only such a one", () => {
+  const { host, calls, state, scheduler } = setup({ interval: 50 });
+  state.gap = -1;
+  scheduler.start();
+  host.run(1000);
+  assert(calls.length >= 58, `${calls.length} steps in a second`);
+  state.gap = 0;
+  host.run(100);
+  calls.length = 0;
+  host.run(1000);
+  assert(calls.length <= 21, `${calls.length} frames in a second`);
+});
+
+test("a town that is being built rests only after a picture, and a complete one as long as it wants", () => {
+  const still = { moving: false, building: false, drew: false, rest: undefined };
+  for (const [state, wait] of [
+    [{}, undefined],
+    [{ rest: 33 }, 33],
+    [{ building: true, rest: 33 }, -1],
+    [{ building: true, drew: true, rest: 33 }, 0],
+    [{ moving: true, building: true }, 0],
+  ]) assert.equal(waitAfter({ ...still, ...state }), wait, JSON.stringify(state));
 });
 
 test("input interrupts a long wait", () => {
