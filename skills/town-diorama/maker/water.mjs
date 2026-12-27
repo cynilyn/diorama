@@ -12,10 +12,10 @@ const EDGE = 0.8; // of the bed beside the water, as level as the water
 const BANKS = 1; // of ground as high as before between the bank and the end of a bridge
 const FACET = 3; // more of it, as the triangles of the terrain, almost 4 m wide, carry the slope of a bank on
 
-/** A stream of a plan with its line, its width, the depth of its bed how far its bed goes to each side as `reach`, and a bridge as `span`. */
+/** A stream of a plan with its line, its width, the depth of its bed, how far from its line the level bed goes as `edge`, the bank as `reach`, and a bridge as `span`. */
 export function streamOf({ kind, p, w = WATER[kind].w, deep = WATER[kind].deep }) {
   const reach = w / 2 + WATER[kind].bank;
-  return { kind, p: curve(p), w, deep, reach, span: reach + FACET };
+  return { kind, p: curve(p), w, deep, edge: w / 2 + EDGE, reach, span: reach + FACET };
 }
 /**
  * Metres of a pond: how far its bank goes, how much of that beside the water is as level as this, how deep the water lies below

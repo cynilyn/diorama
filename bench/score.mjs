@@ -18,8 +18,9 @@ async function facts(folder, skill) {
   const { writeMap } = await import(pathToFileURL(join(skill, "tools/build.mjs")).href),
     { plan } = await import(pathToFileURL(join(folder, "plan.mjs")).href),
     { bridged, complete, layOut } = await import(pathToFileURL(join(skill, "maker/town.mjs")).href),
+    { streamOf } = await import(pathToFileURL(join(skill, "maker/water.mjs")).href),
     { faults } = await writeMap(folder),
-    waters = complete(plan).streams.filter(({ deep }) => deep),
+    waters = complete(plan).streams.map(streamOf).filter(({ deep }) => deep),
     half = plan.size / 2,
     zones = {}, heights = [];
   for (let x = -half + 5; x < half; x += 10) for (let z = -half + 5; z < half; z += 10) {

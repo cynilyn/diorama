@@ -8,6 +8,8 @@ export const LANDMARKS = {
   church: { name: "교회", wide: 53, deep: 24, looks: 270, off: [-2, 0], look: ["spire", "onion", "stone"], south: "stone" },
   chapel: { name: "예배당", wide: 13, deep: 17, looks: 0 },
   castle: { name: "성", wide: 48, deep: 44, looks: 0 },
+  abbey: { name: "수도원", wide: 64, deep: 60, looks: 0 },
+  fair: { name: "축제장", wide: 56, deep: 42, looks: 0 },
   ruin: { name: "망루", wide: 36, deep: 30, looks: 0, round: 16.5 },
   windmill: { name: "풍차", wide: 17, deep: 17, looks: 0, round: 8.5 },
   farmstead: { name: "농가", wide: 36, deep: 30, looks: 0 },

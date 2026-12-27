@@ -23,7 +23,8 @@ test("whatever a plan can name is drawn in one of the towns", async () => {
   // Chalets make the whole country alpine, so they have a village of their own.
   const { plan: alpine } = await import(pathToFileURL(`${example("gruenwyl")}plan.mjs`).href),
     { plan: rural } = await import(pathToFileURL(`${example("dapgol")}plan.mjs`).href),
-    drawn = [...plans, alpine, rural],
+    { plan: feast } = await import(pathToFileURL(`${example("klosterau")}plan.mjs`).href),
+    drawn = [...plans, alpine, rural, feast],
     all = drawn.map(complete),
     used = {
       known: all.flatMap(({ sites }) => sites.flatMap(({ known }) => (known ? [known[1]] : []))),

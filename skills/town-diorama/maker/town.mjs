@@ -60,7 +60,7 @@ const CLEAR = 42; // metres from the lights of a junction to the first lane, whe
 export const ZONES = european.zones;
 const themeOf = (plan) => (plan.cityStyle === "hong-kong" ? hongKong : plan.theme === "european" ? european : korea);
 /** Landmarks that stand among fields, where a farm track leads to. */
-const LONELY = new Set(["vineyard", "windmill", "ruin", "castle", "farmstead"]);
+const LONELY = new Set(["vineyard", "windmill", "ruin", "castle", "abbey", "fair", "farmstead"]);
 /** What models put into the plan, but the engine reads from places.js. */
 const ELSEWHERE = new Set(["themes", "regulars", "places"]);
 /** Where the ground between the houses is paved, so that what is left of it needs a use. */
@@ -654,35 +654,56 @@ function tracksOf(p, off = 2.2) {
     return [q[0] - ((b[1] - a[1]) / l) * off * side, q[1] + ((b[0] - a[0]) / l) * off * side];
   }));
 }
+const SHORTEST_DECK = 12.5; // metres; the engine draws none that is shorter than 12
 /**
  * Cuts a street or a railway wherever it crosses a stream, as { ...road, bridge }. A bridge spans the
- * bed of the stream, and more of it where it crosses at a slant. Two that would touch are one.
+ * bed of the stream, and more of it where it crosses at a slant. Two that would touch are one. A path is cut only if
+ * the `others` are told, the streets that its bridge keeps off, as its deck is wider than the path. It gets no bridge that would end in the water.
  */
-export function bridged(road, streams) {
-  if (road.kind === "path") return [road];
+export function bridged(road, streams, others = null) {
+  const walk = road.kind === "path";
+  if (walk && !others) return [road];
   const { p } = road,
     spans = [];
   let from = 0;
   for (let i = 1; i < p.length; i++) {
     const [a, b] = [p[i - 1], p[i]],
       l = gap(a, b);
-    for (const { p: water, span } of streams)
+    for (const { p: water, span, edge } of streams)
       for (let k = 1; k < water.length; k++) {
         const [c, d] = [water[k - 1], water[k]],
           met = meet(a, b, c, d);
         if (!met) continue;
         const square = Math.abs((b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])) / l / gap(c, d),
-          half = span / Math.max(0.5, square);
-        spans.push([from + met[0] * l - half, from + met[0] * l + half]);
+          slant = Math.max(0.5, square),
+          middle = from + met[0] * l;
+        spans.push([middle - span / slant, middle + span / slant, middle - edge / slant, middle + edge / slant]);
       }
     from += l;
   }
   if (!spans.length) return [road];
   spans.sort((m, n) => m[0] - n[0]);
+  /** The places of a path from `start` to `end` that lie on a street, but for those that still run beside it at `end`. */
+  const onStreet = (start, end) => {
+    const near = (o, s) => toLine(o.p, along(p, s)).d < o.w / 2 + 0.5,
+      met = others.filter((o) => o.kind !== "path" && !o.over && !near(o, end));
+    return Array.from({ length: Math.floor(Math.abs(end - start) / 0.5) + 1 }, (_, i) => start + Math.sign(end - start) * i * 0.5).filter((s) => met.some((o) => near(o, s)));
+  };
+  /** Where the bridge of a path begins, from its end at `low` towards the water at `wet`: past the last street between them. */
+  const clear = (low, wet, most) => {
+    const way = Math.sign(wet - low),
+      last = onStreet(low, wet).at(-1),
+      at = last === undefined ? low : last + way * 0.5;
+    return way > 0 ? Math.min(at, wet, Math.max(low, most)) : Math.max(at, wet, Math.min(low, most));
+  };
   const joined = [];
   for (const span of spans) {
-    if (joined.length && span[0] < joined.at(-1)[1] + 6) joined.at(-1)[1] = Math.max(joined.at(-1)[1], span[1]);
-    else joined.push(span);
+    // A street between two waters keeps the bridges of a path apart.
+    const apart = walk && joined.length && span[2] > joined.at(-1)[3] && onStreet(joined.at(-1)[3], span[2]).length;
+    if (joined.length && !apart && span[0] < joined.at(-1)[1] + 6) {
+      const last = joined.at(-1);
+      [last[1], last[3]] = [Math.max(last[1], span[1]), Math.max(last[3], span[3])];
+    } else joined.push(span);
   }
   /** The line between two distances from its start. */
   const piece = (low, high) => {
@@ -696,7 +717,13 @@ export function bridged(road, streams) {
   };
   const parts = [];
   let done = 0;
-  for (const [low, high] of joined.map(([m, n]) => [Math.max(0, m), Math.min(from, n)])) {
+  for (const [k, [m, n, wet, dry]] of joined.entries()) {
+    if (walk && (wet < 0 || dry > from)) continue;
+    let [low, high] = [Math.max(done, m), Math.min(from, n, joined[k + 1]?.[2] ?? from)];
+    if (walk) {
+      low = clear(low, wet, high - SHORTEST_DECK);
+      high = clear(high, dry, low + SHORTEST_DECK);
+    }
     if (low > done + 0.01) parts.push({ ...road, p: piece(done, low), bridge: false });
     parts.push({ ...road, p: piece(low, high), bridge: true });
     done = high;
@@ -733,7 +760,7 @@ export function filesOf(given, town = layOut(given)) {
     streams = plan.streams.map(streamOf);
   const encode = (items, write) => encodeRecords(items, PRECISION, write);
   const roads = [
-    ...town.streets.flatMap((road) => (road.over ? [{ ...road, bridge: true }] : bridged(road, streams))),
+    ...town.streets.flatMap((road) => (road.over ? [{ ...road, bridge: true }] : bridged(road, streams, plan.theme === "european" ? town.streets : null))),
     ...railOf(plan, streams),
   ].sort((a, b) => Number(Boolean(a.bridge)) - Number(Boolean(b.bridge)) || roadKinds.indexOf(a.kind) - roadKinds.indexOf(b.kind));
   // The ground that a plan lays over a zone is painted after it, or a wood would cover its clearings.

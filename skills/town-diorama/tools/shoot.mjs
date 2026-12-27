@@ -43,6 +43,25 @@ export function groundOf(map) {
   };
 }
 
+/**
+ * The whole town from above. The summit of a high mountain stands far above its middle, so that the view goes up, and
+ * then back as well, until it is in the picture. All but `ground` are units on the screen, from its middle.
+ */
+function wholeView(map) {
+  const [west, east, north, south] = map.bounds,
+    size = (east - west) * 1.1,
+    [az, el] = [20, 45],
+    [s, c] = [Math.sin((el * Math.PI) / 180), Math.cos((el * Math.PI) / 180)],
+    SHOWN = 0.53, // of the size of a view lie above its middle, and as much below
+    EDGE = 0.4, // the earth that shows below the southern edge, with a little air
+    corner = (((east - west) / 2) * Math.sin((az * Math.PI) / 180) + ((south - north) / 2) * Math.cos((az * Math.PI) / 180)) * s,
+    high = (((map.terrain.high ?? 0) * 1.65) / map.metadata.metersPerUnit) * c,
+    over = corner + high - SHOWN * size;
+  if (over <= 0) return [0, 0, 0, +size.toFixed(2), az, el];
+  const up = Math.max(0, Math.min(over, (high - EDGE) / 2));
+  return [0, +(up / c).toFixed(2), 0, +Math.max(size, (corner + Math.max(EDGE + up, high - up)) / SHOWN).toFixed(2), az, el];
+}
+
 /** The usual views of a town as { name: [x, y, z, size, azimuth, elevation] }, by its region.json. */
 export function usualViews(map) {
   const [west, east] = map.bounds,
@@ -55,7 +74,7 @@ export function usualViews(map) {
     return n > 1 ? `${name}-${n}` : name;
   };
   return Object.fromEntries([
-    ["whole", [0, 0, 0, +((east - west) * 1.1).toFixed(2), 20, 45]],
+    ["whole", wholeView(map)],
     ...map.sites.slice(0, 4).map((site) => ({ ...site, name: named(fileName(site.name)) })).flatMap(({ name, x, z, az }) => [
       [`${name}-town`, [x, ground(x, z), z, 1.6, 25, 42]],
       [`${name}-street`, [x, ground(x, z), z, 0.6, az ?? 30, 38]],

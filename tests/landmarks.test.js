@@ -335,7 +335,7 @@ test("the way to a mill in the fields is a farm track, and one to a church has p
 
 test("the wall of a gable lies on the end of its roof, which would hide it", () => {
   let gables = 0;
-  for (const kind of ["townhall", "church", "chapel", "castle", "farmstead"]) {
+  for (const kind of ["townhall", "church", "chapel", "castle", "abbey", "farmstead"]) {
     const roofs = drawn(landmarkSites([{ kind, x: 0, z: 0 }])[0]).filter((o) => o.kind === "roof" && !o.args[7]?.yaw).map(({ args: [x, y, z, wide, high, deep, , { top }] }) => ({ at: [x, z], size: [wide, deep], top, low: y - high / 2, high: y + high / 2 }));
     for (const wall of roofs) {
       const k = wall.size[0] < 0.35 ? 0 : wall.size[1] < 0.35 ? 1 : -1;

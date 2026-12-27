@@ -196,3 +196,45 @@ test("a long bridge of wood stands on trestles", async () => {
   const middle = bent.filter(([x, y]) => Math.abs(x * unit - 30) < 3 && y > up(3)).map(([, , z]) => z * unit - 8);
   assert.ok(middle.length && middle.every((off) => Math.abs(off) < road.w / 2 + 3.5), `${Math.min(...middle)} to ${Math.max(...middle)} m from the middle`);
 });
+
+test("a walk crosses a brook on a bridge in a European town", async () => {
+  const { bridged, layOut } = await import("#maker/town.mjs"),
+    { streamOf } = await import("#maker/water.mjs"),
+    walk = { kind: "path", w: 2, p: [[-60, 0], [60, 0]] },
+    brook = [streamOf({ kind: "stream", p: [[0, -60], [0, 60]], straight: true })];
+  assert.deepEqual(bridged(walk, brook), [walk], "as it was in a Korean one");
+  const parts = bridged(walk, brook, []);
+  assert.deepEqual(parts.map(({ bridge }) => bridge), [false, true, false]);
+  assert.ok(parts[1].p[0][0] < -2 && parts[1].p.at(-1)[0] > 2);
+  // Beside a lane along the bank it begins past that lane, and it never ends in the water.
+  const lane = { kind: "minor", w: 6, p: [[-11, -60], [-11, 60]] },
+    [, deck] = bridged({ ...walk, p: [[-11, 0], [60, 0]] }, brook, [lane]);
+  assert.ok(deck.bridge && deck.p[0][0] >= -7.6 && deck.p[0][0] < -3.5, `begins at ${deck.p[0]}`);
+  assert.ok(bridged({ ...walk, p: [[-60, 0], [0, 0]] }, brook, []).every(({ bridge }) => !bridge));
+  // A lane between two waters is not walled up by a bridge over both, and one that crosses beside the walk does not push it into the bed.
+  const drain = streamOf({ kind: "drain", p: [[25, -60], [25, 60]], straight: true }),
+    between = { kind: "minor", w: 6, p: [[14, -60], [14, 60]] },
+    decks = bridged(walk, [...brook, drain], [between]).filter(({ bridge }) => bridge).map(({ p }) => [p[0][0], p.at(-1)[0]]);
+  assert.ok(decks.length === 2 && decks[0][1] <= 11 && decks[1][0] >= 17, JSON.stringify(decks));
+  const [, along] = bridged(walk, brook, [{ kind: "tertiary", w: 7, p: [[-60, 3.8], [60, 3.8]] }]);
+  assert.deepEqual([along.p[0][0], along.p.at(-1)[0]].map(Math.round), [-12, 12]);
+  const { faultsOf } = await import("#maker/faults.mjs"),
+    { complete } = await import("#maker/town.mjs"),
+    { plan } = await import("./towns/klosterau/plan.mjs"),
+    wet = (paths) => faultsOf(complete({ ...plan, paths }), layOut({ ...plan, paths })).filter((fault) => /path ends in the water/.test(fault)).length;
+  assert.deepEqual([wet(plan.paths), wet([[[-100, 95], [-150, 95]]])], [0, 1]);
+});
+
+test("the picture of the whole town holds a high mountain", async () => {
+  const { usualViews } = await import("../skills/town-diorama/tools/shoot.mjs"),
+    map = (high) => ({ bounds: [-1.7, 1.7, -1.7, 1.7], metadata: { metersPerUnit: 150 }, terrain: { cols: 2, rows: 2, spacing: 3.4, high, data: Buffer.from(new Uint16Array(4).buffer).toString("base64") }, sites: [] }),
+    corners = (view, high) => {
+      const [, y, , size, az, el] = view.map((n, k) => (k > 3 ? (n * Math.PI) / 180 : n)),
+        top = (high * 1.65) / 150;
+      // Above the middle of the picture, as a share of half its height, which is a little more than the size of the view.
+      return [[-1.7, -1.7, top], [1.7, -1.7, top], [-1.7, 1.7, 0], [1.7, 1.7, 0]].map(([x, z, h]) =>
+        ((h - y) * Math.cos(el) - (x * Math.sin(az) + z * Math.cos(az)) * Math.sin(el)) / (size * 0.55));
+    };
+  assert.deepEqual(usualViews(map(20)).whole, [0, 0, 0, 3.74, 20, 45], "a town on low ground is seen as before");
+  for (const high of [90, 150, 220, 330]) assert.ok(corners(usualViews(map(high)).whole, high).every((n) => Math.abs(n) < 1.02), `${high} m: ${corners(usualViews(map(high)).whole, high).map((n) => n.toFixed(2))}`);
+});

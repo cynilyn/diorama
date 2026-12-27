@@ -379,9 +379,12 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
   for (const street of streets) {
     const { kind, p, lane } = street;
     // An end that no other street goes on from.
-    if (kind !== "path")
+    if (kind !== "path") {
       for (const q of [p[0], p.at(-1)])
         if (inBed(q) && streets.filter((o) => o.kind !== "path" && toLine(o.p, q).d < 0.1).length < 2) faults.push(`${called(street)} ends within the bank of a stream at ${at(q)}. Lead it across, or end it where the bank ends.`);
+    } else if (plan.theme === "european")
+      for (const q of [p[0], p.at(-1)])
+        if (streams.some((stream) => toLine(stream.p, q).d < stream.edge)) faults.push(`A path ends in the water of a stream at ${at(q)}, so it gets no bridge. Lead it across to the other bank, or end it before the water.`);
     if (sea && !lane) {
       const length = lengthOf(p),
         wrong = Array.from({ length: Math.ceil(length / 4) + 1 }, (_, i) => along(p, Math.min(length, i * 4))).find((q) => inside(sea, q) && toLine(sea, q, true).d > 3);

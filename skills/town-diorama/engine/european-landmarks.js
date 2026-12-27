@@ -3,6 +3,7 @@
 // names them in `landmarks`, see landmark-kinds.js. Each is drawn in metres around its place, +x east, +z south, and
 // turned as a whole.
 import { LANDMARKS, onMap, outlineOf } from "./landmark-kinds.js";
+import { makeAbbey, makeFair } from "./european-grounds.js";
 import { southern } from "./theme.js";
 
 const STONE = 0xc4b79f,
@@ -902,7 +903,9 @@ const castle = {
   },
 };
 
-const models = { square, townhall: townHall, church, chapel, castle, ruin, windmill, farmstead, crane, vineyard };
+const abbey = makeAbbey({ STONE, PALE, SAND, PLASTER, SLATE, CLAY, WOOD, DARK, GOLD, WATER, southern, gabled, arched, lantern }),
+  fair = makeFair({ WHITE, WOOD, IRON, GOLD, TIMBER, stall, lantern });
+const models = { square, townhall: townHall, church, chapel, castle, abbey, fair, ruin, windmill, farmstead, crane, vineyard };
 /** The landmarks of a plan, as the maker placed them, in the way of the `sites` of places.js, see regional-models.js. */
 export const landmarkSites = (list) => list.map((given, i) => {
   const { wide, deep } = LANDMARKS[given.kind],

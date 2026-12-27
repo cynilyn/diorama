@@ -86,13 +86,13 @@ function overWater({ p, box }, waters, streams) {
   }
   return false;
 }
-/** Drawn bridges over a river, lake or stream, but not a drain. Scenic ones first. */
+/** Drawn bridges over a river, lake or stream, but over a drain only those of paths, which nothing else would seat. Scenic ones first. */
 export function waterBridges(map, ground) {
   const waters = map.areas.filter((a) => a.kind === "water"),
     streams = map.streams.filter((s) => s.w >= 6);
   return map.roads
     .map((road) => ({ road, levels: deckLevels(road, ground) }))
-    .filter(({ road, levels }) => levels && !road.sunk && overWater(road, waters, streams))
+    .filter(({ road, levels }) => levels && !road.sunk && overWater(road, waters, road.kind === "path" ? map.streams : streams))
     .map(({ road, levels }) => {
       const far = road.p.slice(1).map((q, i) => toSegment(SCENIC, road.p[i], q).d);
       return { road, levels, far: Math.min(...far) };
