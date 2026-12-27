@@ -24,6 +24,7 @@ const { loadRegion, regionGround } = await import("#engine/region.js");
 const { createMovingTown, lanesOver, planRoutes, vehicleShape } = await import("#engine/moving-town.js");
 const { finePersonShape, personShape, peopleMaterial } = await import("#engine/street-people.js");
 const { createStreetIndex } = await import("#engine/regional-streets.js");
+const { finish } = await import("#engine/road-paint.js");
 const { crossingDepth } = await import("#engine/road-flow.js");
 const { deckLevels } = await import("#engine/walk-path.js");
 const { placeOn, planNet } = await import("#engine/traffic-net.js");
@@ -402,6 +403,7 @@ test("those who meet on a crossing pass beside each other, on its bars", () => {
 
 test("things give way to walkers also between two points of their way", () => {
   const town = createMovingTown(loadRegion(), { ground: regionGround, occupied: () => false, bounds: region.bounds, compact: false, night: { value: 0 }, person: personShape(), clothes: peopleMaterial() });
+  finish(town.populate());
   for (const way of town.group.userData.ways)
     way.slice(1).forEach(([x, z], i) => assert.ok(town.strolled((x + way[i][0]) / 2 / METRES, (z + way[i][1]) / 2 / METRES, 0), `${x}, ${z}`));
 });
@@ -572,8 +574,13 @@ test("a guest on the street stops the cars", () => {
 });
 
 const map = loadRegion(),
-  moving = (compact = false, night = { value: 0 }) =>
-    createMovingTown(map, { ground: regionGround, occupied: () => false, bounds: region.bounds, compact, night, person: personShape(compact), clothes: peopleMaterial() });
+  empty = (compact = false, night = { value: 0 }) =>
+    createMovingTown(map, { ground: regionGround, occupied: () => false, bounds: region.bounds, compact, night, person: personShape(compact), clothes: peopleMaterial() }),
+  moving = (...how) => {
+    const town = empty(...how);
+    finish(town.populate());
+    return town;
+  };
 
 test("in the whole town nobody meets anybody, and nothing is stuck after an hour", () => {
   const { traffic } = moving();
@@ -676,11 +683,31 @@ test("a town at rest is always the same and costs nothing, and each second count
   assert.ok(!people.visible);
 });
 
+test("a town shows before anybody walks in it, and they come also while its time stands still", () => {
+  const town = empty(),
+    seen = { people: 5, detail: 2.6 },
+    people = () => town.group.children.filter((o) => o.userData.people);
+  town.update(0, 4, seen);
+  const cars = town.group.children.filter((o) => o.isInstancedMesh && o.count && o.visible).length;
+  assert.ok(cars > 0 && !people().length && !town.group.userData.ways);
+  const steps = town.populate();
+  steps.next();
+  town.update(0, 4, seen);
+  assert.ok(!people().length, "half of them");
+  finish(steps);
+  assert.deepEqual(people().map((o) => o.visible), [false], "before they have a place");
+  town.update(0, 4, seen);
+  const [{ visible, count, instanceMatrix: { array } }] = people();
+  assert.ok(visible && count > 300);
+  for (let i = 0; i < count; i++) assert.ok(array[16 * i + 12] || array[16 * i + 14], `the ${i}th is nowhere`);
+});
+
 test("who is in a close view is drawn finer, and once", () => {
   const town = createMovingTown(map, {
-      ground: regionGround, occupied: () => false, bounds: region.bounds, compact: false, night: { value: 0 }, person: personShape(), finePerson: finePersonShape(), clothes: peopleMaterial(),
-    }),
-    [plain, fine] = town.group.children.filter((o) => o.userData.people),
+    ground: regionGround, occupied: () => false, bounds: region.bounds, compact: false, night: { value: 0 }, person: personShape(), finePerson: finePersonShape(), clothes: peopleMaterial(),
+  });
+  finish(town.populate());
+  const [plain, fine] = town.group.children.filter((o) => o.userData.people),
     seen = { people: 5, fine: 1.1, detail: 2.6 },
     camera = new T.OrthographicCamera(),
     m = new T.Matrix4(),

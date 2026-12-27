@@ -35,6 +35,15 @@ test("trees and poles keep off masts and cabinets", () => {
   const { masts, covers } = plan(pair),
     { box } = masts.find((o) => o.box);
   assert(covers(masts[2].x, masts[2].z) && covers(...box, 0.2) && !covers(masts[2].x, masts[2].z + 5 * m, 1));
+  // The same as a look at each of them, also right at the edge of its reach.
+  let on = 0;
+  for (let i = 0; i < 6000; i++) {
+    const [x, z, metres] = [((i * 7.31) % 320) - 10, ((i * 3.17) % 24) - 9, (i % 7) / 2],
+      told = masts.some((o) => Math.hypot(o.x * unit - x, o.z * unit - z) < metres + 0.35 || (o.box && Math.hypot(o.box[0] * unit - x, o.box[1] * unit - z) < metres + 0.9));
+    assert.equal(covers(x * m, z * m, metres), told, `${x}, ${z}, ${metres}`);
+    on += told;
+  }
+  assert(on > 200 && on < 3000, `${on}`);
 });
 
 test("the wires meet at every mast, above the pantograph, and phones get two of them", () => {

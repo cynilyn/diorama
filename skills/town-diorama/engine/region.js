@@ -2279,14 +2279,17 @@ export function addRegion(scene, invalidate = () => {}) {
     near.userData.fleet = fleet;
     return near;
   }
-  let work = null; // the close-up being built, as { chunk, steps }
-  const SLICE = 7; // milliseconds after which the next step waits for another update
+  let work = null, // the close-up being built, as { chunk, steps }
+    arrivals = lively.populate(); // the steps that bring those who walk, until all are there
+  const SLICE = 7, // milliseconds after which the next step waits for another update
+    SPARE = compact ? 25 : SLICE; // the same where nothing is drawn after it. A phone has 50 from one update to the next
+  let slice = SLICE;
   /** The last of the `steps` that this update has time for. None begins later, but one may be long. */
   function inTime(steps) {
     const begun = performance.now();
     for (;;) {
       const step = steps.next();
-      if (step.done || !(hurry || performance.now() - begun < SLICE)) return step;
+      if (step.done || !(hurry || performance.now() - begun < slice)) return step;
     }
   }
   const grovesOf = (chunk) => chunk.near?.children.filter((o) => o.userData.grove) ?? [];
@@ -2330,8 +2333,10 @@ export function addRegion(scene, invalidate = () => {}) {
   // Returns true when a new level of detail was applied: refresh a manually updated
   // shadow map, redraw and call update again. "pending" when nothing visible changed
   // but more is to come: only call update again. False once the view has settled.
-  // `elapsed` is the scene clock in seconds, which stands still while paused.
-  function update(camera, elapsed = clock.value) {
+  // `elapsed` is the scene clock in seconds, which stands still while paused. Tell if this
+  // update is not `drawn`, as it may take longer then.
+  function update(camera, elapsed = clock.value, drawn = true) {
+    slice = drawn ? SLICE : SPARE;
     clock.value = elapsed;
     camera.updateMatrixWorld();
     focus?.update(camera);
@@ -2381,6 +2386,13 @@ export function addRegion(scene, invalidate = () => {}) {
       return false;
     };
     if (models.update((model) => span(camera, model), frustum, spend)) changed = true;
+    // They have all the time there is before the first close-up, as what stands in one keeps clear of them.
+    if (arrivals && spend()) {
+      if (inTime(arrivals).done) {
+        arrivals = null;
+        changed = true;
+      } else pending = true;
+    }
     // All of them first, so that neither cache drops one that is still to come.
     for (const c of wanted) c.used = tick;
     // Those that leave the view, and may be retired, are whole again.

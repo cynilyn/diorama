@@ -8,7 +8,7 @@ import { crowdMesh, FINE_NEAR, REST } from "./street-people.js";
 import { castOf, castSoftly, sheet, withSheet } from "./soft-shade.js";
 import { reserved } from "./street-lamps.js";
 import { easeAside, gather, yieldTo } from "./step-aside.js";
-import { placesOf, planStrolls, planWays, roomBeside, strollAt } from "./strolls.js";
+import { placesOf, planStrolls, roomBeside, strollAt, waySteps } from "./strolls.js";
 import { RISE } from "./sidewalk-profile.js";
 import { crossingDepth } from "./road-flow.js";
 import { pavementOf } from "./road-metres.js";
@@ -242,6 +242,9 @@ export function deckBelow(index, x, z) {
 /**
  * The traffic of a town. `night` is a uniform, `person` and `clothes` are the figure and the
  * material of street-people.js. Those close by are drawn as `finePerson`, if there is one.
+ *
+ * Where people walk takes longer to find out than all else here, and the first picture of a town does not
+ * need it. So nobody is there until populate() has run, nor can anything ask before who `strolled` by.
  */
 export function createMovingTown(map, { ground, occupied, bounds, compact, night, person, finePerson = null, clothes }) {
   const index = indexOf(map, ground, occupied),
@@ -288,22 +291,40 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
   }));
   group.add(beams, lamps);
 
-  const ways = planWays(map, { index, stops, moving: net.roads, occupied, bounds }),
-    passing = placesOf(ways),
+  let ways, passing, // of those who stroll
+    passers = [],
+    dresses = [],
+    heights = [],
+    aside = [],
+    walkers = null,
+    closeBy = null, // the first ones of it are drawn, who are in `shown`
+    shown = [];
+  /** Finds out who walks where and brings them, in steps. */
+  function* populate() {
+    ways = yield* waySteps(map, { index, stops, moving: net.roads, occupied, bounds });
+    passing = placesOf(ways);
+    yield;
     // Those on a bridge stand on its pavement.
-    level = (x, z) => {
-      const deck = deckBelow(index, x, z);
-      return deck ? index.surface(deck, x, z) + RISE * VERTICAL : standing(x, z);
-    },
-    strolls = planStrolls(ways, level, compact),
-    passers = [...traffic.walkers, ...strolls],
-    crowd = passers.map(({ look }) => ({ x: 0, z: 0, y: 0, ux: 1, uz: 0, look, sunny: true })),
-    dresses = dress(crowd),
-    walkers = crowdMesh(crowd, person, clothes),
-    closeBy = finePerson && crowdMesh(crowd, finePerson, clothes); // the first ones of it are drawn, who are in `shown`
-  if (walkers) group.add(walkers);
-  if (closeBy) group.add(closeBy);
-  let shown = [];
+    const level = (x, z) => {
+        const deck = deckBelow(index, x, z);
+        return deck ? index.surface(deck, x, z) + RISE * VERTICAL : standing(x, z);
+      },
+      strolls = planStrolls(ways, level, compact);
+    yield;
+    passers = [...traffic.walkers, ...strolls];
+    const crowd = passers.map(({ look }) => ({ x: 0, z: 0, y: 0, ux: 1, uz: 0, look, sunny: true }));
+    dresses = dress(crowd);
+    heights = passers.map(heightOf);
+    aside = passers.map(() => [0, 0]);
+    walkers = crowdMesh(crowd, person, clothes);
+    closeBy = finePerson && crowdMesh(crowd, finePerson, clothes);
+    for (const mesh of [walkers, closeBy]) if (mesh) {
+      mesh.frustumCulled = false; // all over the town
+      mesh.visible = false; // until update() has put them in their places
+      group.add(mesh);
+    }
+    Object.assign(group.userData, { ways, strolls });
+  }
   // The points of the ways over the crossings, at most 0.8 m apart, by cells of 4 m.
   const steps = new Map(),
     cell = (n) => Math.floor(n / 4);
@@ -312,9 +333,7 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
     if (!steps.has(key)) steps.set(key, []);
     steps.get(key).push(q);
   }
-  Object.assign(group.userData, { ways, strolls, routes });
-  const heights = passers.map(heightOf),
-    aside = passers.map(() => [0, 0]);
+  group.userData.routes = routes;
   let asideAt = null; // the second for which these are
 
   // The lamps that are lit, one for each head.
@@ -331,7 +350,7 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
   const lit = new T.InstancedMesh(new T.CircleGeometry(1, 10), new T.MeshBasicMaterial({ toneMapped: false }), Math.max(1, heads.length));
   lit.count = heads.length;
   group.add(lit);
-  for (const mesh of [...fleets.map((o) => o.mesh), beams, lamps, lit, walkers, closeBy]) if (mesh) mesh.frustumCulled = false; // all over the town
+  for (const mesh of [...fleets.map((o) => o.mesh), beams, lamps, lit]) mesh.frustumCulled = false; // all over the town
 
   function drawLights() {
     heads.forEach((head, i) => {
@@ -470,7 +489,7 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
     span = 0,
     stale = true;
   return {
-    group, net, traffic, ways,
+    group, net, traffic, populate,
     /** Whether anybody walks over the crossing at a place. */
     busy: (x, z) => traffic.walkers.some(({ zebra: o }) => Math.hypot(o.x - x * METRES, o.z - z * METRES) < 1),
     /** Whether somebody who walks comes within some metres of a place. */

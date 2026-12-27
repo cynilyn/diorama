@@ -39,7 +39,7 @@ const { group, update, walkMap: map } = addRegion(new T.Scene()),
 camera.position.setFromSphericalCoords(58, 0.5, 0.4).add(at);
 camera.lookAt(at);
 camera.updateMatrixWorld();
-for (let n = 0; update(camera, 0); n++) if (n > 2000) throw new Error("The view does not settle.");
+for (let n = 0; update(camera, 0); n++) if (n > 3000) throw new Error("The view does not settle.");
 let trees = 0;
 const wrong = { yard: [], pole: [], stroll: [], goods: [] },
   strolls = group.children.flatMap((o) => o.userData.ways ?? []).flat();

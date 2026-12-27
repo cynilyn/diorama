@@ -5,6 +5,7 @@ import { pavementOf } from "./road-metres.js";
 import { isMajor, isRamp } from "./road-flow.js";
 import { STANDS } from "./park-gates.js";
 import { beside as parallel, lengthsOf, placeOn } from "./traffic-net.js";
+import { finish } from "./road-paint.js";
 
 // People who walk along the streets: down the pavement, around the corner and on, over the mouths of
 // lanes but over no street with traffic, where crossings are for that. Their ways are found once,
@@ -88,8 +89,8 @@ function apart(ways) {
 /** Turns a way around. Its points hold the room at the right and at the left. */
 const reverse = (way) => way.reverse().forEach((q) => ([q[2], q[3]] = [q[3], q[2]]));
 
-/** Joins ways around the corners, the closest ends first. */
-function joined(ways, free) {
+/** Joins ways around the corners, the closest ends first, in steps. */
+function* joined(ways, free) {
   const near = placesOf(ways),
     ends = ways.flatMap((way) => [0, 1].map((last) => ({ way, last, at: last ? way.at(-1) : way[0] }))),
     cells = new Map(),
@@ -111,6 +112,7 @@ function joined(ways, free) {
   const chains = new Set(ways),
     home = new Map(ends.map((end) => [end, end.way])); // of the ends that are left
   for (const { a, b } of pairs) {
+    yield;
     const [one, two] = [home.get(a), home.get(b)];
     if (!one || !two || (one === two && one.length < LEAST)) continue;
     if (!free(a.at, b.at, (x, z) => near(x, z, 0.8, (o) => o.way !== a.way && o.way !== b.way && inner(o)))) continue;
@@ -175,12 +177,24 @@ function easeRooms(way) {
   }
 }
 
+const FEW = 24; // places that are looked at in one step
+/** What `ask(q, i)` tells of each `q` of a list, in steps. */
+function* each(list, ask) {
+  const told = [];
+  for (const [i, q] of list.entries()) {
+    if (i % FEW === FEW - 1) yield;
+    told.push(ask(q, i));
+  }
+  return told;
+}
+
 /**
  * The ways along the streets of a map as lists of points [x, z, right, left] in metres, with the room for a
  * second person on both sides from 0 to 1. `moving` are the roads with traffic, and `occupied(x, z, metres)`
- * tells where a thing of the map stands.
+ * tells where a thing of the map stands. It takes a second or more in a town, so it yields wherever the
+ * rest may wait. planWays() does all of it at once.
  */
-export function planWays(map, { index, stops, moving, occupied = () => false, bounds: [x0, x1, z0, z1] }) {
+export function* waySteps(map, { index, stops, moving, occupied = () => false, bounds: [x0, x1, z0, z1] }) {
   // Nobody walks between the cars of a car park.
   const parks = (map.parks ?? []).flatMap(({ ground }) => ground);
   const trunks = placesOf([(map.planted ?? []).map(([x, z]) => [x * METRES, z * METRES])]);
@@ -221,13 +235,17 @@ export function planWays(map, { index, stops, moving, occupied = () => false, bo
   };
 
   /** The ways along one side of a road, `outs` metres from its middle, whose points at each of these are `rows`. */
-  function trace(road, outs, rows, open) {
+  function* trace(road, outs, rows, open) {
     const near = rows[0].map((_, i) => outs.findIndex((_, k) => open[k][i])),
       // They step aside before what is in the way, not at it.
       wide = near.map((_, i) => Math.max(...near.slice(Math.max(0, i - EASE), i + EASE + 1))),
       parts = [[]];
-    near.forEach((n, i) => {
-      if (n < 0) return parts.push([]);
+    for (const [i, n] of near.entries()) {
+      if (i % FEW === FEW - 1) yield;
+      if (n < 0) {
+        parts.push([]);
+        continue;
+      }
       const around = wide.slice(Math.max(0, i - EASE), i + EASE + 1).map((k) => outs[k]),
         out = around.reduce((a, b) => a + b) / around.length,
         k = Math.max(1, outs.findIndex((o) => o >= out - 1e-6)),
@@ -235,7 +253,7 @@ export function planWays(map, { index, stops, moving, occupied = () => false, bo
         q = [0, 1].map((j) => rows[k - 1][i][j] + (rows[k][i][j] - rows[k - 1][i][j]) * t);
       if (barred(...q, road)) parts.push([]);
       else parts.at(-1).push(q);
-    });
+    }
     return parts.filter((part) => part.length > 3);
   }
   const ways = [],
@@ -268,16 +286,17 @@ export function planWays(map, { index, stops, moving, occupied = () => false, bo
           path.length = path.at.at(-1);
           return Array.from({ length: count + 1 }, (_, i) => placeOn(path, (path.length * i) / count, []).slice(0, 2));
         }),
-        open = rows.map((list) => list.map((q, i) => !((close[0] && i < ASIDE) || (close[1] && i > count - ASIDE)) && !barred(...q, road)));
-      let parts = trace(road, outs, rows, open);
+        open = [];
+      for (const list of rows) open.push(yield* each(list, (q, i) => !((close[0] && i < ASIDE) || (close[1] && i > count - ASIDE)) && !barred(...q, road)));
+      let parts = yield* trace(road, outs, rows, open);
       if (row) {
         const sum = (list) => list.reduce((n, { length }) => n + length, 0),
-          roomy = trace(road, outs.slice(1), rows.slice(1), open.slice(1));
+          roomy = yield* trace(road, outs.slice(1), rows.slice(1), open.slice(1));
         // Nor at the price of a gap, before which people would turn back.
         if (roomy.length <= parts.length && sum(roomy) > 0.95 * sum(parts)) parts = roomy;
       }
       for (const part of parts) {
-        ways.push(part.map(([x, z], i) => {
+        ways.push(yield* each(part, ([x, z], i) => {
           const [a, b] = [part[Math.max(0, i - 1)], part[Math.min(part.length - 1, i + 1)]],
             l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
             beyond = (NARROW + FRIEND) / l,
@@ -288,13 +307,15 @@ export function planWays(map, { index, stops, moving, occupied = () => false, bo
       }
     }
   }
-  const all = joined(apart(ways), free).filter((way) => lengthsOf(way).at(-1) >= (way.closed ? LEAST : SHORT));
+  const all = (yield* joined(apart(ways), free)).filter((way) => lengthsOf(way).at(-1) >= (way.closed ? LEAST : SHORT));
   for (const way of all) {
+    yield;
     straighten(way, free);
     easeRooms(way);
   }
   return all;
 }
+export const planWays = (...args) => finish(waySteps(...args));
 
 /**
  * Who walks along the `ways` of planWays(), as { path, start, look … }. `standing(x, z)` is the level of the

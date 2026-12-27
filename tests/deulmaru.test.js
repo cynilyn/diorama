@@ -43,7 +43,7 @@ test("all of it is drawn, and from every side", () => {
     camera.position.setFromSphericalCoords(58, 0.6, side).add(at);
     camera.lookAt(at);
     camera.updateMatrixWorld();
-    for (let n = 0; update(camera, 0); n++) assert.ok(n < 400, "the view settles");
+    for (let n = 0; update(camera, 0); n++) assert.ok(n < 3000, "the view settles");
   }
   const nears = group.children.filter((o) => !fixed.has(o));
   assert.equal(nears.length, 9, "a close-up of each part");

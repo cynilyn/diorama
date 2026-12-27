@@ -34,7 +34,7 @@ function look(x, z, half) {
   camera.position.setFromSphericalCoords(58, 0.6, 0.4).add(new T.Vector3(x, 0, z));
   camera.lookAt(x, 0, z);
   camera.updateMatrixWorld();
-  for (let n = 0; update(camera, 0); n++) assert.ok(n < 400, "the view settles");
+  for (let n = 0; update(camera, 0); n++) assert.ok(n < 3000, "the view settles");
   const seen = [];
   group.traverseVisible((o) => o.isMesh && !o.isInstancedMesh && seen.push(o));
   return seen;

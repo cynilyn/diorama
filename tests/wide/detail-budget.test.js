@@ -72,7 +72,7 @@ test("a phone builds geometry or sharpens ground in one update, never both", () 
   let built = 0,
     sharp = 0;
   for (let n = 0; map.region.update(map.camera, 0); n++) {
-    assert.ok(n < 300, "the view settles");
+    assert.ok(n < 3000, "the view settles");
     const more = map.nears().length - built + (map.sharp() - sharp);
     assert.ok(more <= 1, `${more} steps at once`);
     built = map.nears().length;

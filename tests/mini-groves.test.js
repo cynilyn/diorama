@@ -253,7 +253,7 @@ test("a close-up replaces trees in view, settles, and restores what it caches", 
     const x = X0 + ((i + 0.5) * (X1 - X0)) / 6,
       z = Z0 + ((j + 0.5) * (Z1 - Z0)) / 10,
       camera = eye(250, x, z);
-    for (let n = 0; region.update(camera, 0); n++) assert.ok(n < 300, "the view settles");
+    for (let n = 0; region.update(camera, 0); n++) assert.ok(n < 3000, "the view settles");
   }
   const groves = () => {
     const list = [];

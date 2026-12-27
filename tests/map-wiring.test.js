@@ -145,7 +145,7 @@ function open(places, { compact = false, half = 3, scene = new T.Scene() } = {})
     camera.position.setFromSphericalCoords(58, 0.6, 0.4).add(at);
     camera.lookAt(at);
     camera.updateMatrixWorld();
-    for (let n = 0; region.update(camera, 0); n++) assert.ok(n < 400, "the view settles");
+    for (let n = 0; region.update(camera, 0); n++) assert.ok(n < 3000, "the view settles");
   }
   phone = false;
   return {
@@ -488,7 +488,7 @@ test("a building stays while any of it is in view, although its part of the town
   camera.up.set(0, 0, -1);
   camera.position.set(at[0], 60, at[1]);
   camera.lookAt(at[0], 0, at[1]);
-  for (let n = 0; town.update(camera, 0); n++) assert.ok(n < 400, "the view settles");
+  for (let n = 0; town.update(camera, 0); n++) assert.ok(n < 3000, "the view settles");
   const nears = town.group.children.filter((o) => !before.has(o) && o.visible && o.userData.houses?.whole),
     [hit] = new T.Raycaster(new T.Vector3(at[0], 9, at[1]), new T.Vector3(0, -1, 0)).intersectObjects(nears.map((near) => near.userData.houses.whole), false);
   assert.ok(hit?.point.y > ground(...at) + 0.8 * b.h * METRE, "its roof is there");

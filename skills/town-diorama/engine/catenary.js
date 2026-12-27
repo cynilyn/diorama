@@ -1,5 +1,6 @@
 import { Color } from "three";
 import { addBar } from "./bars.js";
+import { indexBoxes } from "./box-index.js";
 import { CONTACT } from "./rail-tracks.js";
 import { measured, pointAt } from "./trains.js";
 
@@ -92,10 +93,15 @@ export function planCatenary(tracks, { unit, level, free, roofed = () => false }
       last = found;
     }
   }
+  // Each step of a way asks for them, so only those close by are looked at.
+  const near = indexBoxes(masts.flatMap(({ x, z, box }) => [[x, z, 0.35], ...(box ? [[...box, 0.9]] : [])]).map(([x, z, wide]) => ({ x, z, wide, box: [x, x, z, z] })));
   return {
     masts, spans,
-    /** Whether a mast stands within some metres of a place. */
-    covers: (x, z, metres = 0) => masts.some((o) => Math.hypot(o.x - x, o.z - z) * unit < metres + 0.35 || (o.box && Math.hypot(o.box[0] - x, o.box[1] - z) * unit < metres + 0.9)),
+    /** Whether a mast or its cabinet stands within some metres of a place. */
+    covers(x, z, metres = 0) {
+      const r = (metres + 0.9) / unit;
+      return near([x - r, x + r, z - r, z + r]).some((o) => Math.hypot(o.x - x, o.z - z) * unit < metres + o.wide);
+    },
   };
 }
 

@@ -23,11 +23,12 @@ export const mapMarkup = `
 
 /**
  * The town with the names on it, the list of its places and walks through its streets.
- * `onMap()` tells that the map is there, `onDetail()` that more of it was built, and
- * `invalidate()` requests a repaint. Walks sharpen the shadows of `sun` in `shadowMap`.
+ * `onMap()` tells that the map is there, `onDetail()` that more of it was built, and `onPending()` that
+ * more is to come, for which update() has to be called again. `invalidate()` requests a repaint. Walks
+ * sharpen the shadows of `sun` in `shadowMap`.
  */
 export function createTownMap({
-  scene, camera, view, environment, sun, shadowMap, mobile, isNight, onMap, onDetail, invalidate,
+  scene, camera, view, environment, sun, shadowMap, mobile, isNight, onMap, onDetail, onPending, invalidate,
 }) {
   const overlay = byId("siteLabels"),
     svg = overlay.querySelector("svg"),
@@ -385,11 +386,12 @@ export function createTownMap({
     get walk() {
       return walk?.active ? walk : null;
     },
-    update(elapsed) {
+    /** Not `drawn` if no picture follows. */
+    update(elapsed, drawn = true) {
       if (!ready) return;
       // Closer views stream in detail that needs weather, shadows and a redraw.
-      const detail = town.update(walk?.active ? walk.camera : camera, elapsed);
-      if (detail === "pending") invalidate(); // nothing to dress yet, only another frame
+      const detail = town.update(walk?.active ? walk.camera : camera, elapsed, drawn);
+      if (detail === "pending") onPending(); // nothing to dress or to draw yet
       else if (detail) onDetail();
     },
     setNight(on) {

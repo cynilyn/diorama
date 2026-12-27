@@ -41,6 +41,27 @@ export async function check(given, say = console.log) {
       if (message.type() === "error") errors.push(message.text());
     });
 
+    // The frames until the town is complete, and those of them with a new picture.
+    await tab.addInitScript(() => {
+      const frames = (globalThis.builtIn = { all: 0, drawn: 0 }),
+        { drawElements } = WebGL2RenderingContext.prototype;
+      let drawn = false;
+      WebGL2RenderingContext.prototype.drawElements = function (...args) {
+        drawn = true;
+        return drawElements.apply(this, args);
+      };
+      (function next() {
+        const open = document.body?.classList.contains("region");
+        if (open && document.querySelector("canvas[data-still]").dataset.still === "true") return;
+        if (open) {
+          frames.all++;
+          if (drawn) frames.drawn++;
+        }
+        drawn = false;
+        requestAnimationFrame(next);
+      })();
+    });
+
     const done = (text) => {
       assert.deepEqual(errors, [], `${name}: ${text}`);
       say(`${name}: ${text}`);
@@ -84,6 +105,15 @@ export async function check(given, say = console.log) {
       assert.equal(await tab.title(), title);
       await fits("town");
       done("the page opens without a network");
+
+      // On a phone they are further apart than those of its display, so that there are always some without.
+      if (!phone) {
+        await viewNow();
+        const { all, drawn } = await tab.evaluate(() => globalThis.builtIn);
+        // A fast computer is through with a very small town after a few frames, which tell nothing.
+        assert(all < 30 || all - drawn > 3, `${name}: ${drawn} of ${all} frames drew a picture while the town was built, also where nothing new was to be seen`);
+        done("the town is built without a picture for each step");
+      }
 
       assert.equal(await tab.locator("#title").innerText(), title, `${name}: the page does not show the name of the town`);
       // However long the name is, it leaves the buttons free, and with them the map below it. Each size has rules of its own in page.css.

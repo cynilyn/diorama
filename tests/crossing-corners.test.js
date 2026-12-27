@@ -69,7 +69,7 @@ test("the close-ups of the region pass the bollards on to a walk", (t) => {
   const [x, z] = streets.crossings[0];
   camera.position.set(x, 12, z + 6);
   camera.lookAt(x, 0, z);
-  for (let i = 0; made.update(camera, 0) && i < 300; i++);
+  for (let n = 0; made.update(camera, 0); n++) assert.ok(n < 3000, "the view settles");
   const posts = made.group.children.flatMap(({ userData }) => userData.posts ?? []);
   const bollards = posts.filter(({ radius }) => radius === BOLLARD.radius);
   t.diagnostic(`${bollards.length} bollards among ${posts.length} posts`);

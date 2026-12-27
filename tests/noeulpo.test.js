@@ -179,7 +179,7 @@ test("the town is drawn as a piece of ground, with boats at its quays and no tre
   camera.position.setFromSphericalCoords(58, 0.6, 0.4).add(at);
   camera.lookAt(at);
   camera.updateMatrixWorld();
-  for (let n = 0; update(camera, 0); n++) assert.ok(n < 400, "the view settles");
+  for (let n = 0; update(camera, 0); n++) assert.ok(n < 3000, "the view settles");
   // Hulls rise from the water within some metres of the quay.
   const hulls = [...fixed].filter((o) => o.isMesh && o.geometry.attributes.facade).flatMap(({ geometry: { attributes: { position: p } } }) =>
     Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)])).filter(([x, y, z]) => x > -0.1 && x < 0.7 && z > 187.5 / 150 && z < 193 / 150 && y > 0.005 && y < 0.03);

@@ -156,7 +156,7 @@ for (let x = -half + 0.5; x < half + 0.4; x++)
     camera.position.setFromSphericalCoords(58, 0.5, 0.4).add(at);
     camera.lookAt(at);
     camera.updateMatrixWorld();
-    for (let n = 0; update(camera, 0); n++) if (n > 2000) throw new Error("The view does not settle.");
+    for (let n = 0; update(camera, 0); n++) if (n > 3000) throw new Error("The view does not settle.");
     for (const near of group.children) {
       if (fixed.has(near) || done.has(near)) continue;
       done.add(near);

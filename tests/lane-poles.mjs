@@ -46,7 +46,7 @@ export async function drawn(name, turn = 1) {
       camera.position.setFromSphericalCoords(58, 0.6, 0.4).add(at);
       camera.lookAt(at);
       camera.updateMatrixWorld();
-      for (let n = 0; region.update(camera, 0); n++) assert.ok(n < 900, "the view settles");
+      for (let n = 0; region.update(camera, 0); n++) assert.ok(n < 3000, "the view settles");
     };
   for (let x = -1.5; x < 2; x++) for (let z = -1.5; z < 2; z++) look(x * turn, z * turn);
   const nears = region.group.children.filter((o) => !fixed.has(o) && o.userData.houses);

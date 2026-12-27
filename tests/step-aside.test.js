@@ -13,6 +13,7 @@ globalThis.document = {
 };
 const { loadRegion, regionGround } = await import("#engine/region.js");
 const { createMovingTown } = await import("#engine/moving-town.js");
+const { finish } = await import("#engine/road-paint.js");
 const { peopleMaterial, personShape } = await import("#engine/street-people.js");
 const { default: region } = await import("#town/region.json");
 
@@ -48,8 +49,9 @@ test("a step takes a moment, and none at all if time has jumped", () => {
 });
 
 test("in a whole town people hardly ever walk through each other", () => {
-  const town = createMovingTown(loadRegion(), { ground: regionGround, occupied: () => false, bounds: region.bounds, compact: false, night: { value: 0 }, person: personShape(), clothes: peopleMaterial() }),
-    [few, many] = [town.traffic.walkers.length, town.group.userData.strolls.length];
+  const town = createMovingTown(loadRegion(), { ground: regionGround, occupied: () => false, bounds: region.bounds, compact: false, night: { value: 0 }, person: personShape(), clothes: peopleMaterial() });
+  finish(town.populate());
+  const [few, many] = [town.traffic.walkers.length, town.group.userData.strolls.length];
   let mesh, met = 0, frames = 0;
   town.group.traverse((o) => { if (o.isInstancedMesh && o.count === few + many) mesh = o; });
   assert.ok(mesh && few > 20 && many > 300);

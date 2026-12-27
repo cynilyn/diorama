@@ -147,6 +147,9 @@ function start() {
       renderer.shadowMap.needsUpdate = true;
       invalidate();
     },
+    onPending() {
+      building = true;
+    },
     onMap() {
       environment.dress();
       sunFocus.release();
@@ -167,7 +170,9 @@ function start() {
 
   let elapsed = 0,
     pending = 0,
+    building = false, // more of the town is on its way, and nothing of it to be seen yet
     lastDraw = -Infinity,
+    drawn = 0, // `elapsed` in the last picture
     w = 0,
     h = 0;
   function resize() {
@@ -222,9 +227,9 @@ function start() {
     if (moved || changed || ticked || (running && now - lastDraw >= frameGap - 9)) {
       const layout = moved || changed;
       // Clear first so a module can request the next frame while updating.
-      changed = false;
+      changed = building = false;
       environment.update(pending);
-      town.update(elapsed);
+      town.update((drawn = elapsed));
       if (town.ready && !walk) sunFocus.update(camera);
       pending = 0;
       if (layout && !walk) {
@@ -240,10 +245,14 @@ function start() {
       if (environment.night) glow?.draw();
       else glow?.release();
       lastDraw = now;
+    } else if (building) {
+      // A picture for each step would take a phone longer than the steps.
+      building = false;
+      town.update(drawn, false);
     }
     miniature.setMoving(view.moving);
     noteView();
-    if (changed || (walk ?? view).moving) return 0;
+    if (changed || building || (walk ?? view).moving) return 0;
     if (running) return frameGap;
     if (clock) return Math.max(0, clockDue - now);
   }
