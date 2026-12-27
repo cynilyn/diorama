@@ -1,0 +1,494 @@
+:root {
+  --ink: #1c423e;
+  --accent: #216b60;
+  --surface: #fffefaef;
+  --edge: #1a423b22;
+  --muted: #546f69;
+  --lift: 0 4px 16px #172c2814, 0 1px 3px #172c2812;
+  --glow: #fffefa;
+  font:
+    15px "Malgun Gothic",
+    "Apple SD Gothic Neo",
+    sans-serif;
+}
+body {
+  min-height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, white, #f8f8f3 70%, #eeeae1);
+  color: var(--ink);
+  user-select: none;
+}
+body.night {
+  --ink: #ecf4ef;
+  --accent: #89ead3;
+  --surface: #132c40f2;
+  --edge: #aac7d13d;
+  --muted: #bdd2db;
+  --glow: #0a1728;
+  background: radial-gradient(ellipse at 50% 45%, #213957, #0a1728 80%);
+}
+#world {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  outline-offset: -3px;
+}
+#world.drag {
+  cursor: grabbing;
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 21px;
+  height: 21px;
+}
+button {
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+button:focus-visible,
+#world:focus-visible {
+  outline: 3px solid #d3823e;
+}
+
+/* The name of the town, over the map without a box. A long one ends in dots before the buttons. */
+#title {
+  position: fixed;
+  top: 26px;
+  left: 28px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 352px);
+  margin: 0;
+  padding: 8px 14px; /* room for the glow, which would be cut off */
+  overflow: hidden;
+  font-size: 34px;
+  line-height: 48px;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 14px var(--glow);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The buttons around the map */
+.bar,
+#hint,
+#notice {
+  position: fixed;
+}
+.bar {
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  background: var(--surface);
+  border-radius: 32px;
+  border: 1px solid var(--edge);
+  box-shadow: var(--lift);
+}
+.bar button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 28px;
+}
+@media (hover: hover) {
+  button:hover {
+    background-color: var(--edge);
+  }
+}
+#time {
+  top: 32px;
+  right: 38px;
+}
+#night {
+  padding-inline: 13px;
+}
+#weather {
+  padding-inline: 12px;
+}
+#motion svg {
+  stroke-width: 2.7;
+}
+#lens[aria-pressed="true"],
+#markers[aria-pressed="true"],
+#weather[aria-expanded="true"],
+#landmark[aria-expanded="true"] {
+  background: var(--edge);
+  color: var(--accent);
+}
+#tools,
+#zoom {
+  bottom: 30px;
+}
+#tools {
+  left: 38px;
+}
+#zoom {
+  right: 38px;
+}
+#north {
+  color: var(--accent);
+}
+#north path {
+  fill: currentColor;
+  fill-opacity: 0.18;
+}
+#credits {
+  position: fixed;
+  bottom: 3px;
+  right: 12px;
+  background: var(--surface);
+  padding: 2px 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+#hint {
+  bottom: 43px;
+  left: 187px;
+  color: var(--muted);
+  font-size: 12px;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 7px 10px;
+  pointer-events: none;
+}
+@media (max-width: 1250px), (max-height: 520px), (pointer: coarse) {
+  #hint {
+    display: none;
+  }
+}
+#notice {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface);
+  padding: 20px;
+  border-radius: 12px;
+}
+
+/* Season, weather and hour */
+#environment {
+  position: fixed;
+  z-index: 6;
+  top: 96px;
+  right: 38px;
+  box-sizing: border-box;
+  width: 280px;
+  padding: 14px;
+  max-height: calc(100dvh - 112px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+
+/* The list of places opens above the tools. */
+#landmarks {
+  position: fixed;
+  z-index: 5;
+  bottom: 92px;
+  left: 38px;
+  display: grid;
+  gap: 2px;
+  box-sizing: border-box;
+  /* A long list scrolls below the buttons at the top. */
+  max-height: min(486px, calc(100dvh - 92px - 200px));
+  max-width: calc(100vw - 28px);
+  padding: 5px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+#landmarks button {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 11px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.region) #landmark,
+#landmarks[hidden],
+#environment[hidden],
+#siteLabels[hidden],
+#siteLabels [hidden] {
+  display: none;
+}
+
+/* The names on the map */
+#siteLabels,
+#siteLabels svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#siteLabels svg {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+#siteLabels circle {
+  fill: var(--surface);
+  stroke-width: 2.5;
+}
+#siteLabels button {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--lift);
+  font-size: 13px;
+  pointer-events: auto;
+}
+#siteLabels button:hover {
+  outline: 2px solid var(--accent);
+}
+#siteLabels button:focus-visible {
+  outline: 3px solid #d3823e;
+}
+#siteLabels i {
+  display: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+#siteLabels [aria-pressed="true"] {
+  z-index: 1;
+  color: var(--surface);
+  background: var(--accent);
+}
+/* In a crowded place a name shrinks to a dot. */
+#siteLabels .mini {
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 5px;
+}
+#siteLabels .mini span {
+  display: none;
+}
+#siteLabels .mini i {
+  display: block;
+}
+/* A place under the buttons or past the border. The arrow points to it. */
+#siteLabels .edge {
+  border-style: dashed;
+}
+#siteLabels .edge::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(calc(var(--turn, 0rad) + 45deg));
+}
+
+/* The miniature look, see miniature-focus.js. The layer follows the canvas in the page,
+   so it lies over the map and under every control. */
+#world.miniature {
+  filter: saturate(1.3) contrast(1.08) brightness(1.03);
+}
+body.night #world.miniature {
+  filter: saturate(1.18) contrast(1.05) brightness(1.1);
+}
+#miniature {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 46% at 50% 44%, #fff3d626, #fff3d600),
+    radial-gradient(ellipse 78% 78% at 50% 50%, #1a241f00 62%, #1a241f4d);
+}
+body:not(.walking) #world:not(.drag) + #miniature.blur:not(.moving)::before,
+body:not(.walking) #world:not(.drag) + #miniature.blur:not(.moving)::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 27%;
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  -webkit-mask-image: linear-gradient(#000 35%, #0000);
+  mask-image: linear-gradient(#000 35%, #0000);
+}
+body:not(.walking) #world:not(.drag) + #miniature.blur:not(.moving)::after {
+  inset: auto 0 0;
+  height: 23%;
+  -webkit-mask-image: linear-gradient(#0000, #000 65%);
+  mask-image: linear-gradient(#0000, #000 65%);
+}
+@media (pointer: coarse) {
+  body:not(.walking) #world:not(.drag) + #miniature.blur:not(.moving)::before,
+  body:not(.walking) #world:not(.drag) + #miniature.blur:not(.moving)::after {
+    height: 20%;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+}
+
+@media (max-width: 800px) {
+  #credits {
+    font-size: 10px;
+  }
+  #title {
+    top: 16px;
+    left: 4px;
+    max-width: calc(100vw - 236px);
+    font-size: 24px;
+    line-height: 52px;
+  }
+  #time {
+    top: 24px;
+    right: 14px;
+  }
+  #weather {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+  }
+  #tools {
+    left: 14px;
+  }
+  #zoom {
+    right: 14px;
+  }
+  #environment {
+    top: 82px;
+    right: 14px;
+    max-height: calc(100dvh - 98px);
+  }
+  #siteLabels button {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  #siteLabels .mini {
+    height: 24px;
+    padding: 0 5px;
+  }
+}
+@media (max-width: 460px) {
+  #title {
+    max-width: calc(100vw - 200px);
+  }
+  #night {
+    gap: 0;
+    padding: 0;
+    font-size: 0;
+  }
+}
+@media (max-width: 800px) and (min-height: 521px) {
+  #tools,
+  #zoom {
+    bottom: calc(26px + env(safe-area-inset-bottom));
+  }
+  #landmarks {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    left: 14px;
+    /* Ends in the middle of a row, which shows that the list goes on. */
+    max-height: min(
+      362px,
+      calc(100dvh - 226px - env(safe-area-inset-bottom))
+    );
+  }
+  #credits {
+    right: 6px;
+    bottom: 2px;
+  }
+}
+@media (max-height: 520px) {
+  #title {
+    top: -1px;
+    left: 0;
+    max-width: calc(100vw - 264px);
+    font-size: 20px;
+    line-height: 46px;
+  }
+  .bar button {
+    height: 34px;
+    min-width: 34px;
+  }
+  #time {
+    top: 7px;
+    right: 9px;
+  }
+  #tools,
+  #zoom {
+    bottom: 7px;
+    padding: 3px;
+  }
+  #tools {
+    left: 8px;
+  }
+  #zoom {
+    right: 8px;
+  }
+  #environment {
+    top: 54px;
+    right: 9px;
+    max-height: calc(100dvh - 62px);
+  }
+  /* The credits share the row of the buttons. */
+  #credits {
+    right: 128px;
+    bottom: 7px;
+    left: 128px;
+    width: fit-content;
+    margin-inline: auto;
+    font-size: 10px;
+  }
+  #landmarks {
+    bottom: 56px;
+    left: 8px;
+    max-height: calc(100dvh - 160px);
+    grid-template-columns: auto auto;
+  }
+}
+@media (max-width: 370px) and (min-height: 521px) {
+  #title {
+    max-width: calc(100vw - 157px);
+  }
+  #time {
+    right: 5px;
+    padding: 2px;
+  }
+  #time button {
+    min-width: 33px;
+    padding: 4px;
+  }
+}

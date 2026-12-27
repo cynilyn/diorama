@@ -1,0 +1,16 @@
+{
+  "name": "town-diorama-skill",
+  "private": true,
+  "license": "MIT",
+  "description": "A Claude Code skill that makes small Korean towns that do not exist, as a 3D diorama in one HTML file",
+  "type": "module",
+  "engines": { "node": ">=22.15" },
+  "scripts": {
+    "setup": "npm ci --prefix skills/town-diorama",
+    "make": "node skills/town-diorama/tools/make.mjs",
+    "test": "node tests/run.mjs",
+    "verify": "node tests/verify.mjs",
+    "mutants": "node tests/mutants.mjs",
+    "site": "node site/make.mjs"
+  }
+}

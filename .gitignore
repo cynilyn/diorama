@@ -1,0 +1,8 @@
+node_modules/
+# Made from plan.mjs by tools/build.mjs and tools/shoot.mjs.
+map/
+shots/
+skills/town-diorama/examples/*/*.html
+tests/towns/*/*.html
+.site/
+.omc/

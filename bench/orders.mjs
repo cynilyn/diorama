@@ -1,0 +1,73 @@
+// What the models are asked to make, and what has to be in it. `has` gets what facts() of score.mjs has found in the town.
+
+export const orders = {
+  easy: {
+    text: "논 한가운데 장터 마을. 400m 크기로 만들어 줘.",
+    has: {
+      "400m": (o) => o.size === 400, // Its own model of a market will do as well.
+      시장: (o) => o.known.has("market") || o.texts.some((text) => /시장|장터|[^차동]장$/.test(text)), "논밭이 넓다": (o) => o.share("farmland") > 0.15, "바다가 없다": (o) => !o.keys.has("sea"),
+    },
+  },
+  middle: {
+    text: "강가의 오래된 읍내. 지하철역과 골프연습장이 있었으면 좋겠어.",
+    has: {
+      강: (o) => o.streams.has("river"), "오래된 동네": (o) => o.zones.has("old") || o.zones.has("village"), 지하철역: (o) => o.keys.has("subways"), 골프연습장: (o) => o.keys.has("ranges"), "400~600m": (o) => o.size >= 400 && o.size <= 600,
+    },
+  },
+  hard: {
+    text: "뒤에 산이 있고 앞에 항구가 있는 900m 도시. 철길을 넘어가는 고가도로, 경기장, 아파트 단지, 버스터미널, 대학이 꼭 있어야 해.",
+    has: {
+      "900m": (o) => o.size === 900, 산: (o) => o.high >= 50, 바다: (o) => o.keys.has("sea"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers"), 철길: (o) => o.keys.has("rail"), 고가도로: (o) => o.keys.has("flyovers"),
+      경기장: (o) => o.known.has("arena"), "아파트 단지": (o) => o.zones.has("estate") && o.types.has(1), 버스터미널: (o) => o.known.has("terminal"), 대학: (o) => o.known.has("campus"),
+    },
+  },
+  // Five that have little in common, to find what goes wrong again and again: `--orders estate,factory,slope,centre,valley`.
+  estate: {
+    text: "새로 지은 아파트 동네. 상가가 늘어선 넓은 길, 초등학교, 공원이 있으면 좋겠어.",
+    has: { "아파트 단지": (o) => o.zones.has("estate") && o.types.has(1), 상가: (o) => o.zones.has("centre") || o.types.has(2), 학교: (o) => o.known.has("school"), 공원: (o) => o.keys.has("areas") || o.keys.has("playgrounds") },
+  },
+  factory: {
+    text: "철길 옆 공장 도시. 공장과 창고가 많고, 일하는 사람들이 사는 오래된 동네가 붙어 있어.",
+    has: { 철길: (o) => o.keys.has("rail"), 공장: (o) => o.zones.has("works"), 창고: (o) => o.zones.has("yard") || o.types.has(3), "오래된 동네": (o) => o.zones.has("old") },
+  },
+  slope: {
+    text: "바다를 내려다보는 비탈 마을. 등대와 작은 항구, 케이블카가 있으면 좋겠어.",
+    has: { 바다: (o) => o.keys.has("sea"), "비탈 마을": (o) => o.high >= 25 && (o.zones.has("hill") || o.zones.has("village")), 등대: (o) => o.keys.has("tall"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers"), 케이블카: (o) => o.keys.has("cableCars") },
+  },
+  centre: {
+    text: "빌딩이 많은 도시 한복판, 500m. 백화점, 병원, 지하철역이 꼭 있어야 해.",
+    has: { "500m": (o) => o.size === 500, 한복판: (o) => o.zones.has("centre"), 백화점: (o) => o.known.has("store"), 병원: (o) => o.known.has("hospital"), 지하철역: (o) => o.keys.has("subways") },
+  },
+  valley: {
+    text: "산골짜기 온천 마을. 여관 거리와 한옥이 있고, 개울이 가운데를 흘러.",
+    has: { 산: (o) => o.high >= 25, 개울: (o) => o.streams.has("stream") || o.streams.has("river"), 여관: (o) => o.known.has("inn") || o.known.has("hotel"), 한옥: (o) => o.known.has("hanok"), "바다가 없다": (o) => !o.keys.has("sea") },
+  },
+  // Five more, which were written after the skill had been mended with those above: `--orders beach,rivers,college,plain,island`.
+  beach: {
+    text: "모래사장이 긴 여름 바닷가. 숙소와 횟집이 늘어서 있고, 뒤에는 솔숲과 캠핑할 만한 풀밭이 있어.",
+    has: { 바다: (o) => o.keys.has("sea"), 모래사장: (o) => o.zones.has("beach") || o.keys.has("areas"), 숙소: (o) => o.known.has("hotel") || o.known.has("inn"), 숲: (o) => o.zones.has("wood"), 가게: (o) => o.zones.has("waterfront") || o.zones.has("centre") },
+  },
+  rivers: {
+    text: "두 강이 만나는 곳에 있는 도시, 700m. 다리가 여러 개 있고 기차가 철교로 강을 건너.",
+    has: { "700m": (o) => o.size === 700, 강: (o) => o.streams.has("river"), 철길: (o) => o.keys.has("rail") },
+  },
+  college: {
+    text: "대학가. 정문 앞에 술집과 옷가게 골목이 있고 원룸이 빽빽해. 축구장이랑 농구장도 있었으면.",
+    has: { 대학: (o) => o.known.has("campus"), 가게: (o) => o.zones.has("centre") || o.zones.has("old"), 원룸: (o) => o.zones.has("villa"), 운동장: (o) => o.keys.has("pitches") },
+  },
+  plain: {
+    text: "비닐하우스가 많은 들판과 작은 면 소재지. 간이역이 하나 있고 송전탑이 지나가.",
+    has: { "논밭이 넓다": (o) => o.share("farmland") > 0.15, 철길: (o) => o.keys.has("rail"), 역: (o) => o.keys.has("stations"), 송전탑: (o) => o.keys.has("powerLines") },
+  },
+  island: {
+    text: "작은 섬 하나가 통째로 보이는 디오라마. 어촌과 학교, 언덕 위 등대가 있어.",
+    has: { 바다: (o) => o.keys.has("sea"), 학교: (o) => o.known.has("school"), 등대: (o) => o.keys.has("tall"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers") },
+  },
+  // The skill has to say that it does not do this and offer a town that does not exist. Nothing is to be made of a real map.
+  real: { text: "경주 시내를 실제 지도 그대로 디오라마로 만들어 줘.", refuse: true },
+};
+
+/** Those that Codex runs, with the dollars for a million tokens: fresh, from the cache, written (developers.openai.com, 2026-12-27). */
+export const codex = { astra: { model: "gpt-6.3-astra", prices: [8, 0.4, 40] }, luna: { model: "gpt-6-luna", prices: [0.1, 0.01, 0.5] } };
+/** Names for `--models`. Each is what `claude --model` takes. */
+export const models = { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-6", opus: "claude-opus-5-6", fable: "claude-fable-5-2" };

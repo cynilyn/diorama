@@ -1,0 +1,133 @@
+// What belongs to a place although nobody thinks of telling it. A subway station is four stairs beside a
+// street, which nobody finds from above, so a hall with a small square stands beside it. And whoever plays at
+// a driving range comes by car, so it has a car park at a street.
+import { pavementOf, ROAD_METRES } from "../engine/road-metres.js";
+import { along, between, curve, gap, inside, lengthOf, meet, middleOf, toLine } from "./geometry.mjs";
+import { lightsOf } from "./stops.mjs";
+import { called, hallOf, thingsOf } from "./taken.mjs";
+import { carParkWays } from "./ways-in.mjs";
+
+const HALL = { sizes: [[26, 14, 8], [18, 11, 6], [14, 10, 4]], beside: 2, high: 6, reach: 96, step: 6, rise: 1.6, less: 24, away: 36 }; // metres: along and away from the street and before it, to the next, up, and along the street from the station. Then how much further off it may lie to be of the next larger size, and to show its front
+const SEEN = [0.42, 0.91]; // where a town is looked at from at first, so that a hall with its back there shows neither its doors nor its name
+const PARK = { sizes: [[34, 17], [24, 17]], off: 12.5, near: 30, step: 6, street: 22, rise: 2.5, lane: { most: 90, w: 5.5, steep: 0.14 } }; // `lane` leads to one that lies further off
+const BUILT = new Set(["old", "village", "centre", "villa", "hill", "waterfront", "station", "yard"]); // zones that have room for a hall between their houses
+const NONE = new Set(["wood", "estate", "school"]); // and those without room for a car park of others
+
+const overlap = (p, q) => p.some((a) => inside(q, a)) || q.some((a) => inside(p, a)) || p.some((a, i) => q.some((c, k) => meet(a, p[(i + 1) % p.length], c, q[(k + 1) % q.length])));
+const drawn = ({ straight, p }) => (straight ? p : curve(p));
+const streetsOf = (plan) => plan.streets.map((street) => ({ ...street, p: drawn(street), w: street.w ?? ROAD_METRES[street.kind], room: (street.w ?? ROAD_METRES[street.kind]) / 2 + pavementOf(street) }));
+
+/** Tells for outlines whether nothing else of a plan lies there and the ground is level but for `rise` metres. */
+function freeIn(plan, streets) {
+  const things = thingsOf(plan, streets),
+    areas = plan.areas.filter(({ kind }) => !["grass", "residential", "commercial"].includes(kind)).map(({ ring }) => ring),
+    half = plan.size / 2 - 3;
+  return (ring, rise) => {
+    if (!ring.every((q) => q.every((n) => Math.abs(n) < half))) return false;
+    const line = [...ring, ring[0]],
+      levels = [...ring, middleOf(ring)].map(plan.height);
+    return Math.max(...levels) - Math.min(...levels) <= rise &&
+      streets.every(({ p, room }) => between(p, ring) >= room + 0.2) &&
+      things.every(({ kind, ring: own, room = own, p, w = 0, reach = w / 2 }) => (p ? between(p, ring) > reach + 2 : true) && (!room || (kind === "sea" ? !ring.some((q) => inside(own, q)) : !overlap(room, ring)))) &&
+      areas.every((own) => !overlap(own, ring)) && plan.fences.every((p) => !p.some((q, i) => i && line.some((r, k) => k && meet(p[i - 1], q, line[k - 1], r))));
+  };
+}
+
+/** The plan with a hall for each station of its `subways` that has none, if there is room at one of its streets. */
+export function withHalls(plan) {
+  if (!plan.subways.length) return plan;
+  const streets = streetsOf(plan),
+    sites = [...plan.sites];
+  for (const station of plan.subways) {
+    const { name, x, z } = station;
+    if (hallOf({ ...plan, sites }, station)) continue;
+    const free = freeIn({ ...plan, sites }, streets),
+      ways = streets.filter(({ kind, p }) => kind !== "service" && toLine(p, [x, z]).d < 45);
+    let best = null;
+    for (const [n, [wide, deep, before]] of HALL.sizes.entries()) {
+      for (const { p, room, kind } of ways) {
+        const near = toLine(p, [x, z]),
+          here = lengthOf(p.slice(0, near.i)) + gap(p[near.i - 1], near.at);
+        for (let off = -HALL.reach; off <= HALL.reach; off += HALL.step) {
+          const s = here + off;
+          if (s < 12 || s > lengthOf(p) - 12) continue;
+          const at = along(p, s),
+            { u } = toLine(p, along(p, s + 0.1)),
+            far = Math.abs(off) + near.d + (kind === "minor" ? 25 : 0) + n * HALL.less;
+          for (const side of [-1, 1]) {
+            const front = side * (u[1] * SEEN[0] - u[0] * SEEN[1]), // 1 if it looks there
+              worth = far + (HALL.away * (1 - front)) / 2;
+            if (best && best.worth <= worth) continue;
+            const place = (a, b) => [0, 1].map((k) => at[k] + u[k] * a + [-u[1], u[0]][k] * side * b),
+              box = (a, from, to) => [place(-a, from), place(a, from), place(a, to), place(-a, to)],
+              keep = box(wide / 2 + HALL.beside, room + 0.4, room + before + deep + 1);
+            if (!BUILT.has(plan.zoneAt(middleOf(keep))) || !free(keep, HALL.rise)) continue;
+            best = { worth, site: { known: [called(name), "metro"], keep, buildings: [{ p: box(wide / 2, room + before, room + before + deep), h: HALL.high, type: 2 }] } };
+          }
+        }
+      }
+    }
+    if (best) sites.push(best.site);
+  }
+  return sites.length > plan.sites.length ? { ...plan, sites } : plan;
+}
+
+/** The plan with a car park for each of its `ranges` that has none beside it. */
+export function withRangeParks(plan) {
+  if (!plan.ranges.length) return plan;
+  const streets = streetsOf(plan),
+    parking = [...plan.parking],
+    lanes = [];
+  for (const range of plan.ranges) {
+    if (parking.some((ring) => between([...ring, ring[0]], range) < PARK.near)) continue;
+    const now = { ...plan, parking },
+      free = freeIn(now, streets),
+      found = [];
+    for (const [n, [long, deep]] of PARK.sizes.entries())
+      range.forEach((a, i) => {
+        const b = range[(i + 1) % range.length],
+          l = gap(a, b),
+          u = [0, 1].map((k) => (b[k] - a[k]) / l),
+          middle = middleOf(range),
+          out = (middle[0] - a[0]) * -u[1] + (middle[1] - a[1]) * u[0] > 0 ? -1 : 1; // away from the range
+        for (let s = long / 2 - 6; s <= l - long / 2 + 6; s += PARK.step) {
+          const place = (e, o) => [0, 1].map((k) => a[k] + u[k] * (s + e) + [-u[1], u[0]][k] * out * o),
+            ring = [place(-long / 2, PARK.off), place(long / 2, PARK.off), place(long / 2, PARK.off + deep), place(-long / 2, PARK.off + deep)],
+            far = Math.min(...streets.filter(({ kind }) => kind !== "service").map(({ p, room }) => between(p, ring) - room));
+          if (far > PARK.lane.most || NONE.has(plan.zoneAt(middleOf(ring)))) continue;
+          found.push({ ring, worth: far + 30 * n - 0.1 * Math.min(0, l - long) + (l > 1.3 * Math.min(...range.map((q, k) => gap(q, range[(k + 1) % range.length]))) ? 4 : 0) });
+        }
+      });
+    const { signals } = lightsOf(plan);
+    for (const { ring } of found.sort((a, b) => a.worth - b.worth)) {
+      if (!free(ring, PARK.rise)) continue;
+      const own = { ...now, parking: [ring] },
+        [{ drives }] = carParkWays(own, { streets, things: thingsOf(own, streets), stops: plan.stops, signals }),
+        // Told as a street, so that the lanes which the rules lead between the houses later keep clear of it.
+        lane = drives ? { kind: "service", w: PARK.lane.w, p: drives[0].p, straight: true } : laneTo(plan, ring, streets, free);
+      if (!lane) continue;
+      lanes.push(lane);
+      parking.push(ring);
+      break;
+    }
+  }
+  return parking.length > plan.parking.length ? { ...plan, parking, streets: [...plan.streets, ...lanes] } : plan;
+}
+
+/** A lane from the closest street straight into a car park, or null if something is in its way. */
+function laneTo(plan, ring, streets, free) {
+  const { most, w, steep } = PARK.lane,
+    middle = middleOf(ring),
+    near = streets.filter(({ kind }) => kind !== "service").map((street) => ({ ...street, ...toLine(street.p, middle) })).sort((a, b) => a.d - b.d)[0];
+  if (!near || near.d > most) return null;
+  const u = [0, 1].map((k) => (middle[k] - near.at[k]) / near.d),
+    at = (s, t = 0) => [0, 1].map((k) => near.at[k] + u[k] * s + [-u[1], u[0]][k] * t);
+  let edge = 0;
+  while (!inside(ring, at(edge)) && edge < near.d) edge += 0.5;
+  const from = near.room + 1;
+  if (edge - from > 2) for (let s = from; s < edge - 0.5; s += 12) {
+    const to = Math.min(edge - 0.5, s + 12);
+    if (!free([at(s, -w / 2), at(to, -w / 2), at(to, w / 2), at(s, w / 2)], 12 * steep + 0.4)) return null;
+  }
+  return { kind: "service", w, p: [near.at, at(edge + 6)], straight: true };
+}

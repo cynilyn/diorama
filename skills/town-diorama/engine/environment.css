@@ -1,0 +1,111 @@
+body.environment,
+body.environment.night {
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    var(--sky-core, white),
+    var(--sky-mid, #f8f8f3) 70%,
+    var(--sky-rim, #eeeae1)
+  );
+}
+.climate {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+.climate fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.climate legend {
+  padding: 0;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.climate-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.climate output {
+  font-size: 25px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.climate output small {
+  margin-left: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.climate button {
+  height: 34px;
+  min-width: 0;
+  padding: 0 4px;
+  border-radius: 8px;
+}
+.climate .climate-auto {
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+}
+.climate button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--surface);
+}
+.climate-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--edge);
+}
+.climate input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+.climate input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 8px;
+  background: var(--day-track);
+}
+.climate input[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 8px;
+  background: var(--day-track);
+}
+.climate input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -6px;
+  border: 3px solid #fffefa;
+  border-radius: 50%;
+  background: #216b60;
+  box-shadow: 0 1px 4px #172c2866;
+}
+.climate input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 3px solid #fffefa;
+  border-radius: 50%;
+  background: #216b60;
+  box-shadow: 0 1px 4px #172c2866;
+}
+.climate input:focus-visible {
+  outline: 3px solid #d3823e;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
