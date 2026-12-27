@@ -8,7 +8,7 @@ const tone = (hex) => new Color(hex);
 export const tiles = ["#b8562f", "#c2643a", "#a94c2c", "#b3603c", "#9c4a31", "#c06f45", "#a65a3c", "#8a4530", "#7d5a48", "#4f565c"].map(tone);
 const C = {
   brick: tone("#9a5140"), cap: tone("#6b4a40"), coping: tone("#d8cdb6"), pot: tone("#b8663f"), white: tone("#ece6d8"), glass: tone("#34444c"),
-  beams: ["#3b2a22", "#6a3026", "#5c4431"].map(tone), board: tone("#6d5240"),
+  beams: ["#3b2a22", "#6a3026", "#5c4431"].map(tone), board: tone("#6d5240"), mortar: tone("#d8c4a4"), zinc: tone("#6f7674"),
 };
 const LIT = -3; // code of the `facade` attribute, a window that shines at night
 const EAVES = 0.42, // metres beyond the walls at the foot of the slopes
@@ -38,6 +38,7 @@ export function steepRoof({ s0, s1, t0, t1 }, { wall, timber, color, barn, n, co
   const rise = Math.min(HIGHEST, half * STEEP * (0.92 + 0.2 * n(1))),
     slope = Math.hypot(half, rise),
     edge = color.clone().multiplyScalar(0.62),
+    ridge = color.clone().lerp(C.mortar, 0.28),
     levelAt = (b) => FOOT + rise * (1 - Math.abs(b - mid) / half), // the height of the slope over b
     faces = [];
   const face = (points, out, color, more) => faces.push({ points: points.map((p) => at(...p)), out: at(...out), color, ...more });
@@ -55,6 +56,15 @@ export function steepRoof({ s0, s1, t0, t1 }, { wall, timber, color, barn, n, co
     face([[l, b, 0], [r, b, 0], [r, b, FOOT], [l, b, FOOT]], [0, way, 0], edge);
   }
   face([[l, low, 0], [r, low, 0], [r, high, 0], [l, high, 0]], [0, 0, -1], edge); // seen from the street
+  if (!compact) {
+    // Round tiles in mortar on the ridge, and a gutter below both eaves of a house.
+    const [from, to, y] = [l + cut + 0.05, r - cut - 0.05, FOOT + rise];
+    for (const way of [-1, 1]) face([[from, mid + way * 0.24, y - 0.16], [to, mid + way * 0.24, y - 0.16], [to, mid, y + 0.13], [from, mid, y + 0.13]], [0, way * 0.5, 1], ridge);
+    if (!barn) for (const [b, way] of [[low, -1], [high, 1]]) {
+      face([[l + 0.1, b + way * 0.14, -0.06], [r - 0.1, b + way * 0.14, -0.06], [r - 0.1, b + way * 0.14, 0.1], [l + 0.1, b + way * 0.14, 0.1]], [0, way, 0], C.zinc);
+      face([[l + 0.1, b, 0.1], [r - 0.1, b, 0.1], [r - 0.1, b + way * 0.14, 0.1], [l + 0.1, b + way * 0.14, 0.1]], [0, 0, 1], C.zinc);
+    }
+  }
   const beam = C.beams[Math.floor(n(3) * C.beams.length)];
   for (const [a, way, g] of [[a0, -1, l], [a1, 1, r]]) {
     const wide = half * hip,

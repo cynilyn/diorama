@@ -5,6 +5,7 @@ import { european } from "./theme.js";
 import { deckLevels, METRES } from "./walk-path.js";
 import { edges, GRID, ORIGIN } from "./terrain-grid.js";
 import { pavementOf } from "./road-metres.js";
+import { onVerge } from "./country-verges.js";
 import { alike, isMajor, isRamp, isStreet, lanesEachWay } from "./road-flow.js";
 
 // Crisp streets around someone who walks. The painted map has texels of about a
@@ -126,7 +127,7 @@ export function createField() {
             drive[n] = d - seg.drive;
             major[n] = seg.major ? 1 : 0;
           }
-          if (seg.walk !== null && d - seg.walk < walk[n]) {
+          if (seg.walk !== null && d - seg.walk < walk[n] && !(seg.road?.verges && onVerge(seg.road, dz * ux - dx * uz < 0 ? -1 : 1, seg.from + t))) {
             walk[n] = d - seg.walk;
             angle[n] = seg.angle;
           }

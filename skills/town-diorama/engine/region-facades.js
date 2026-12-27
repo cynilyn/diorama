@@ -18,7 +18,7 @@ import {
   withFamily,
 } from "./building-types.js";
 import * as western from "./european-walls.js";
-import { european } from "./theme.js";
+import { alpine, european } from "./theme.js";
 import { plausibleFloors, withFloors } from "./wall-floors.js";
 import { addRoofDetails, roofTone } from "./roof-detail.js";
 import { roofGrid } from "./roof-finish.js";
@@ -607,6 +607,8 @@ export function createFacades({ ground, unit, vertical, land }) {
       quays.some(({ apron, box: b }) => x > b[0] && x < b[1] && z > b[2] && z < b[3] && inside([apron], [x, z]));
     blocked = createObstacleIndex({ areas, buildings, roads, streams }, unit);
     const served = createStreetReach(roads, unit, SHOP_REACH);
+    const alps = areas.filter(({ kind }) => alpine && kind === "grass"),
+      onAlp = alps.length ? (x, z) => alps.some(({ rings, box: [x0, x1, z0, z1] }) => x > x0 && x < x1 && z > z0 && z < z1 && inside(rings, [x, z])) : null;
     const civic = new Set(["school", "hospital", "military", "cemetery", "industrial"]);
     const CELL = 4,
       cells = new Map();
@@ -659,6 +661,7 @@ export function createFacades({ ground, unit, vertical, land }) {
       if (european && b.shop) b.shop = sidesOf(b.p).sides.some((side) => side.l * unit >= 4 && side.role < 2 && shopWall(b, side));
       const family = familyFor({
         type: b.type, h: b.h, area: footprint(b.p, unit), shop: b.shop, campus,
+        chalet: onAlp && b.type === 0 && onAlp(x, z),
         n: noise(x + 3.7, z - 1.9),
       });
       // Their lowest storey is no longer the one of granite.
@@ -899,7 +902,7 @@ export function createFacades({ ground, unit, vertical, land }) {
         pitched = (european ? !b.known : !done) && mayPitch(b, cx, cz);
       return {
         top, wall, plant, cap, shape: plantShape(b.type, b.style), rim: rim && !european, gear: !european, pitched, shafts: done && home,
-        timber: european && family === FAMILY.brick,
+        timber: european && family === FAMILY.brick, chalet: alpine && family === FAMILY.villa,
         // The parapets of dressHome() and dressShop() reach half a metre in.
         roof, edge: 0.5, grid: b.clad === undefined ? roofGrid(sides, b.type, unit, b.h) : null,
       };

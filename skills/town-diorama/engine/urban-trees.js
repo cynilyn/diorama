@@ -12,6 +12,7 @@ import {
   setFoliageSeason,
 } from "./foliage-detail.js";
 import { isMobile } from "./quality.js";
+import { alpine } from "./theme.js";
 
 export const leaves = [
   "#5c8338",
@@ -195,7 +196,7 @@ const species = {
   },
 };
 
-const FIRS = 0.93; // the higher, the fewer: a tenth or so of the trees that line no road
+const FIRS = alpine ? 0.56 : 0.93; // the higher, the fewer: a tenth or so of the trees that line no road
 const WILD = 0.09; // of the leafy trees of a wood are cherries, in some places twice as many
 const lattice = (i, j) => part(Math.sin(i * 127.1 + j * 311.7) * 43758.5453);
 /** Smooth noise from 0 to 1 that turns over about once a unit. */
@@ -228,7 +229,7 @@ export function speciesAt(x, z, tint, stand) {
     if (kind < 0.7) return "oak";
     return kind < 0.9 ? "maple" : "cherry";
   }
-  // Firs stand together by the dozen, and alone among all others.
+  // Firs stand together by the dozen, and alone among all others. In the high mountains most trees are firs.
   if (patch(x * 1.9 - 8.3, z * 1.9 + 51.1) + 0.34 * part(tint * 43) > FIRS) return "fir";
   const stray = part(tint * 71) - 0.5; // mixes neighbors along their border
   if (patch(x * 0.55, z * 0.55) + 0.14 * stray > 0.6) return "pine";

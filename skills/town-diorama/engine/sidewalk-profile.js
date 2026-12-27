@@ -1,6 +1,7 @@
 import { shopEntrances } from "#town/places.js";
 import { alike, crossingDepth, isMajor, isRamp } from "./road-flow.js";
 import { pavementOf } from "./road-metres.js";
+import { toVerge } from "./country-verges.js";
 
 // How high the pavements of the regional map stand above the ground: one profile for
 // the kerbs of the map, the ground of a walk and whatever stands on a pavement. Pure
@@ -260,7 +261,7 @@ export function makeWalkwayHeight(segments, crossings = []) {
     }
     if (!item.line) survey(item);
     const side = lateral < 0 ? -1 : 1;
-    let share = 1;
+    let share = item.seg.road?.verges ? ramp(toVerge(item.seg.road, side, item.seg.from + clamp(s, 0, l))) : 1;
     for (const stop of item.stops)
       share = Math.min(share, ramp((stop.x - x) * stop.ux + (stop.z - z) * stop.uz));
     for (const o of item.twins) {

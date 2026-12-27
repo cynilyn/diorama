@@ -1,6 +1,6 @@
 import * as T from "three";
 import config from "#town/config.json";
-import { european } from "./theme.js";
+import { alpine, european } from "./theme.js";
 import { quayLamps } from "./european-quays.js";
 import { levelLots, shopLots, stationPlaces, subways } from "#town/places.js";
 import data from "#town/region.json";
@@ -41,6 +41,9 @@ import { SITE_WORD } from "./known-site.js";
 import { PARK_WORD } from "./known-small.js";
 import { applyStilts, createStilts } from "./stilts.js";
 import { applyKnown, dressKnown } from "./known-places.js";
+import { planHedges } from "./european-hedges.js";
+import { paintVineyards } from "./vineyard-ground.js";
+import { paintVerges, planVerges } from "./country-verges.js";
 import { fieldAngle, fieldFrame, landDetail, landTextures, weedShrubs, wetPlots } from "./land-detail.js";
 import { LEAFY, makeBush, SMALL_SHADOWS, THICKETS, thicket } from "./mini-bush.js";
 import { createMiniGroves } from "./mini-groves.js";
@@ -153,7 +156,7 @@ import { SEATING, createTreeBeds } from "./tree-beds.js";
 import { addTerraces, planTerraces, terraceIndex } from "./house-terraces.js";
 import { addGreenhouse, addHoops, greenhouseYards, paintGreenhouseYards, tellGreenhouses } from "./greenhouses.js";
 import { onWorksGrass, paintWorks, planWorks, worksParks } from "./works-yard.js";
-import { addStock, planStock, standsThere, stockCover } from "./yard-stock.js";
+import { addStock, ownGround, planStock, standsThere, stockCover } from "./yard-stock.js";
 import { BARE, LAWN, NONE, PAVED, createKeptGround, createYardCover } from "./yard-cover.js";
 import { deckEdges, deckLevels, deckNormals, decksOf } from "./walk-path.js";
 
@@ -385,6 +388,13 @@ function load({ curves = true } = {}) {
   map.golf = planGolf(outdoors.golf, unit, bounded, openGround(map));
   map.graves = planGraves(areas, { unit, vertical, ground, free: openGround(map) });
   map.tunnelYards = greenhouseYards(map.buildings, unit);
+  // Chalets stand far apart on the meadows, and the lane between them has grass all along.
+  const chalets = indexBoxes(alpine ? areas.filter(({ kind }) => kind === "grass") : []),
+    meadows = ([x, z]) => chalets([x, x, z, z]).some(({ rings }) => inside(rings, [x, z]));
+  if (european && curves)
+    planVerges(roads, {
+      unit, inside, crossings: streets.crossings, stops: streets.stops, near: indexBoxes(areas), houses: indexBoxes(alpine ? map.buildings.filter(({ p }) => !meadows(p[0])) : map.buildings), leave: (road) => deckLevels(road, ground),
+    });
   map.fieldsNear = (rect) => fields(rect).filter(({ box: [x0, x1, z0, z1] }) => x0 < rect[1] && x1 > rect[0] && z0 < rect[3] && z1 > rect[2]);
   map.oldYards = planOldYards(map, { unit, vertical, ground, wet: map.wet, bound: bounded });
   map.tall = planTall(outdoors.tall, map.buildings, unit);
@@ -450,6 +460,8 @@ function distance(p, x, z) {
   return best;
 }
 
+/** Of the grass beside a street in the open country, which is mown and full of dust. */
+const VERGE_TONE = "#8a9b57";
 /** Tones of the areas, but for built land, see lotLand. */
 const land = {
   school: "#d0c9bb",
@@ -621,6 +633,7 @@ function paint(ctx, map, [x, z, w, d], detailed, beds) {
   paintGolf(ctx, map.golf, [x, z, w, d], { unit, scale, detailed });
   paintGraves(ctx, map.graves, [x, z, w, d], { unit, detailed });
   paintGreenhouseYards(ctx, map.tunnelYards, [x, z, w, d], { unit, detailed, fields: map.fieldsNear });
+  if (config.landmarks) paintVineyards(ctx, config.landmarks, [x, z, w, d], { unit, detailed });
   paintPitches(ctx, map, [x, z, w, d], scale, land.pitch);
   paintWorks(ctx, worksOf(map), { rect: [x, z, w, d], unit, detailed, grain: detail.grain });
   paintYards(ctx, map, [x, z, w, d], detailed);
@@ -671,6 +684,11 @@ function paint(ctx, map, [x, z, w, d], detailed, beds) {
         // Houses stand right beside the lanes between them, which have no pavement but a gutter.
         (raised ? ribbon : pave)(road, shouldered(road) ? D_SHOULDER : detailed ? pavementTone : "#f5ecd6", kind === "service" ? 0.5 : 2 * pavementOf(road), 1.4);
     }
+    for (const road of list) if (road.verges) paintVerges(road, unit, (p, metres, round) => {
+      ctx.lineCap = round ? "round" : "butt";
+      line(p, VERGE_TONE, metres);
+      ctx.lineCap = "round";
+    });
     // Over the borders of their aisles, and below their asphalt.
     if (!raised) paintAisleParks(ctx, map.parks, { rect: [x, z, w, d], unit, detailed });
     ctx.lineCap = "round";
@@ -1179,6 +1197,10 @@ export function addRegion(scene, invalidate = () => {}) {
     markets: map.buildings.filter((b) => b.known?.kind === "market" && b.front).map((b) => ({ sides: facades.sidesOf(b.p).sides, front: b.front.side })) }),
     stocked = stockCover(stock, unit);
   map.stock = [...stock]; // what the beds and courts below join
+  const hedgerows = european ? planHedges(map.areas.filter(({ kind }) => kind === "farmland"), {
+    unit, ground, compact, randomizer, own: ownGround(map.areas), angleOf: (rings) => fieldFrame(rings, map.tunnelYards).angle,
+    free: (x, z, metres) => idle(x, z, metres) && !stocked(x, z, metres) && !models.cleared(x, z) && !modelled(x, z, metres),
+  }) : { trees: [], shrubs: [] };
   /** The same, or where something of yard-stock.js or court-life.js stands. */
   const crossed = (x, z, metres = 0) => passed(x, z, metres) || stocked(x, z, metres) || Boolean(courtly?.(x, z, metres));
   map.drives = crossed;
@@ -1656,10 +1678,11 @@ export function addRegion(scene, invalidate = () => {}) {
     }
     const blocked = (x, z, r) =>
       models.shaded(x, z, r) || meetsDeck(x, z, r) || greens.barren(x, z, r) || fenced(x, z, r, r * TOP.far) || known.inYard(x, z, 1);
+    const hedged = hedgerows.trees.filter(([x, z, r]) => chunkAt(x, z) === chunk && !blocked(x, z, r) && !poles.wired(x, z, 1));
     const crowns = scatter(chunk.x, chunk.z, chunk.seed, 40, [0.08, 0.06], [0.05, 0.045]).filter(
       ([x, z, r]) => !blocked(x, z, r),
     );
-    crowns.push(...bedTrees.filter(({ x, z }) => chunkAt(x, z) === chunk).map(({ tree }) => tree));
+    crowns.push(...hedged, ...bedTrees.filter(({ x, z }) => chunkAt(x, z) === chunk).map(({ tree }) => tree));
     chunk.canopy = grove(
       [...crowns, ...greens.trees(chunk, crowns, blocked, true), ...livesIn(chunk).trees],
       canopy,
@@ -2225,6 +2248,7 @@ export function addRegion(scene, invalidate = () => {}) {
     for (const { x, z, r, tint, stand } of plantBanks(map.streams, chunk.roads, { unit, toWall, within: here }))
       if (!streets.scene.index.wet(x, z) && !blocked(x, z, r) && !beside.around(x, z).some((o) => Math.hypot(o.x - x, o.z - z) * unit < 6) && cover(x, z)[0] < 0.1 &&
         !areasNear([x, x, z, z]).some((a) => RURAL.has(a.kind) && inside(a.rings, [x, z]))) trees.push([x, z, r, tint, stand]);
+    trees.push(...hedgerows.trees.filter(([x, z, r]) => chunkAt(x, z) === chunk && !blocked(x, z, r) && !poles.wired(x, z, 1)));
     trees.push(...mapped, ...bedTrees.filter(({ x, z }) => chunkAt(x, z) === chunk).map(({ tree }) => tree));
     const grown = trees.length; // those that follow are guesses
     // Those that fill the gaps, and the low plants, also leave every modelled place alone.
@@ -2300,6 +2324,7 @@ export function addRegion(scene, invalidate = () => {}) {
     const { shrubs } = greens.low(batch, chunk, trees, free, yard, banks, beds, weeds, verge);
     const life = livesIn(chunk);
     trees.push(...life.trees, ...plots.trees.filter(([x, z]) => !poles.wired(x, z, 1))); // flowers do without below a wire
+    shrubs.push(...hedgerows.shrubs.filter(([x, , z]) => chunkAt(x, z) === chunk));
     shrubs.push(...map.wallGreens.shrubs.filter(([x, , z]) => chunkAt(x, z) === chunk), ...potted, ...clipped, ...plots.shrubs, ...upstairs, ...famous.shrubs, ...planters.shrubs, ...life.shrubs);
     people.push(...life.people, ...players.people, ...plots.seated);
     people.push(...quayGuests([...map.quays, ...map.moles], { ground, unit, vertical }, (x, z) => chunkAt(x, z) === chunk));

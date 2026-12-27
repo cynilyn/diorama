@@ -191,7 +191,7 @@ test("a square with one side told lies in the middle of its block along the othe
 
 test("what is Korean is told in a European town, and only there", () => {
   const told = (more) => faults([], more).filter((text) => /Korean/.test(text));
-  assert.match(told({ zoneAt: ([x]) => (x < 0 ? "villa" : "cottage") }).join(), /zoneAt\(\) tells "villa", whose houses are Korean.*"burgher", "row" and "cottage"/);
+  assert.match(told({ zoneAt: ([x]) => (x < 0 ? "villa" : "cottage") }).join(), /zoneAt\(\) tells "villa", whose houses are Korean.*"burgher", "row", "cottage" and "chalet"/);
   assert.match(told({ areas: [{ kind: "cemetery", ring: rectangle(70, 70, 40, 40) }] }).join(), /cemetery at \[70, 70\] would have the mounds of Korean graves/);
   assert.deepEqual(told({}), []);
   assert.deepEqual(told({ theme: undefined, landmarks: [], zoneAt: () => "villa" }), []);
@@ -331,4 +331,23 @@ test("the way to a mill in the fields is a farm track, and one to a church has p
     .filter(({ p }) => p.every(([x]) => Math.abs(x - 60) < 1)).map(({ kind }) => kind);
   assert.deepEqual(kinds("windmill", 60, -85), ["service"]);
   assert.deepEqual(kinds("church", 95, -28), ["minor"]);
+});
+
+test("the wall of a gable lies on the end of its roof, which would hide it", () => {
+  let gables = 0;
+  for (const kind of ["townhall", "church", "chapel", "castle", "farmstead"]) {
+    const roofs = drawn(landmarkSites([{ kind, x: 0, z: 0 }])[0]).filter((o) => o.kind === "roof" && !o.args[7]?.yaw).map(({ args: [x, y, z, wide, high, deep, , { top }] }) => ({ at: [x, z], size: [wide, deep], top, low: y - high / 2, high: y + high / 2 }));
+    for (const wall of roofs) {
+      const k = wall.size[0] < 0.35 ? 0 : wall.size[1] < 0.35 ? 1 : -1;
+      if (k < 0) continue;
+      const roof = roofs.filter((o) => o.size[k] > 2 && o.top[k] === o.size[k] && o.top[1 - k] === 0 && Math.abs(o.at[1 - k] - wall.at[1 - k]) < 0.1 && o.low < wall.high && o.high > wall.low)
+        .sort((a, b) => Math.abs(Math.abs(a.at[k] - wall.at[k]) - a.size[k] / 2) - Math.abs(Math.abs(b.at[k] - wall.at[k]) - b.size[k] / 2))[0];
+      assert.ok(roof, `${kind}: a gable without a roof at ${wall.at}`);
+      gables++;
+      const beyond = Math.abs(wall.at[k] - roof.at[k]) + (wall.size[k] - roof.size[k]) / 2;
+      assert.ok(beyond > 0.03 && beyond < 0.3, `${kind}: a gable ${beyond.toFixed(2)} m before the end of its roof at ${wall.at}`);
+      assert.ok(wall.size[1 - k] < roof.size[1 - k], "the edge of the tiles shows around it");
+    }
+  }
+  assert.ok(gables >= 11, `${gables} gables`);
 });

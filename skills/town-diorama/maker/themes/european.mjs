@@ -11,7 +11,7 @@ const blocks = { lanes: { size: 3700, kinds: ["minor", "minor"], bend: 5 }, broa
 const between = (low, high, rand) => low + (high - low) * rand();
 /**
  * An old European town, see rows.mjs: houses wall to wall with shops around the square, the same with homes, and
- * cottages in their gardens. `shops` are the shares of houses that have one, at a main street or a square and elsewhere.
+ * cottages in their gardens, and chalets on a meadow. `shops` are the shares of houses that have one, at a main street or a square and elsewhere.
  * What lies around the town is told by the same names as anywhere.
  */
 export const zones = {
@@ -21,6 +21,11 @@ export const zones = {
   cottage: {
     area: "residential", lots: { wide: 19, deep: 22 }, lanes: { size: 4600, kinds: ["minor", "minor"], bend: 6 }, bare: 0.05, plain: true,
     house: (rand) => ({ sizes: [[8, 12.5], [7, 9.5]], front: between(2.5, 5, rand), side: between(2, 3.2, rand), h: pick([3, 4, 6, 6], rand), type: 0 }),
+  },
+  // Houses of wood far apart on the meadows of the high mountains, see european-chalets.js. No lane divides such a meadow.
+  chalet: {
+    area: "grass", lots: { wide: 34, deep: 34 }, bare: 0.12, plain: true,
+    house: (rand) => ({ sizes: [[8.5, 11], [11.5, 13.5]], front: between(3.5, 9, rand), side: between(5, 7, rand), h: 6, type: 0 }),
   },
 };
 

@@ -6,17 +6,19 @@
 /** The numbers are those of FAMILY in building-types.js, which the shader knows. */
 const PLASTER = 1,
   TIMBER = 2,
+  CHALET = 3,
   BARN = 6;
 
 export const familyWalls = [
   null,
   ["#ecdcb8", "#e6c98f", "#dfae7c", "#efe6d2", "#d9b8a0", "#c9cfb4", "#e2c4b0", "#cfd3cf", "#d99b7a"],
   ["#efe8d8", "#f2ecdf", "#e9dcc0", "#ecd9ae", "#e4d8c8"],
-  null, null, null,
+  ["#8a5a38", "#744a2e", "#9a6a42", "#6a4630"], // the boards of chalets, whose ground floor is white
+  null, null,
   ["#8a6a4c", "#77604a", "#94785a"],
   null,
 ];
-export const familyFor = ({ type, n }) => (type === 3 ? BARN : type === 1 ? 0 : n < 0.46 ? TIMBER : PLASTER);
+export const familyFor = ({ type, n, chalet }) => (chalet ? CHALET : type === 3 ? BARN : type === 1 ? 0 : n < 0.46 ? TIMBER : PLASTER);
 
 /**
  * As familyGrid of building-types.js. Walls are measured in steps of 10 cm, and the shader rounds their length by the
@@ -28,6 +30,7 @@ export const familyGrid = `
           vec3 relief=vec3(1.,0.,0.);
           bool masonry=form>.5&&form<2.5;
           if(form>5.5){size=vec2(5.003,7.003);low=vec2(.3,.6);high=vec2(.7,.78);}
+          else if(form>2.5){size=vec2(2.903,2.903);low=vec2(.31,.34);high=vec2(.69,.78);glass=vec3(.05,.08,.1);}
           else if(form>1.5){
             size=vec2(look<1.5?2.203:2.603,2.803);low=vec2(look<1.5?.27:.3,.34);high=vec2(look<1.5?.73:.7,.82);glass=vec3(.05,.08,.1);
           }else if(form>.5){
@@ -105,6 +108,30 @@ export const familyDetail = `
             paint*=mix(vec3(.8,.82,.86),vec3(1.),smoothstep(0.,2.,y));
             // The eaves throw their shade on the top of the wall.
             paint*=1.-.32*facadeStrip(tall-.75,tall+9.,bayMetres.y,w.y);
+          }else if(form>2.5&&form<3.5){
+            // Chalets: a ground floor of white plaster on stone, boards that lie on each other above it, and shutters.
+            vec2 m=f*cell,a=low*cell,b=high*cell,w=bayWidth;
+            float above=step(lowest,bayMetres.y)*sharp,y=bayMetres.y-rise,across=facadeStrip(a.x,b.x,m.x,w.x),up=facadeStrip(a.y,b.y,m.y,w.y);
+            float kindOf=fract(seed*41.7),floorAt=cell.y;
+            float plaster=1.-smoothstep(-.5,.5,(y-floorAt)/max(w.y,.02));
+            float joint=facadeStrip(0.,.045,fract(y/.24)*.24,w.y)*(1.-smoothstep(.1,.24,w.y));
+            float board=fract(sin(floor(y/.24)*12.9898+seed*78.233)*43758.5453);
+            paint*=1.+(.16*(board-.5))*(1.-smoothstep(.1,.24,w.y));
+            paint*=1.-.45*joint;
+            float edge=min(bayMetres.x,wide-bayMetres.x);
+            paint=mix(paint,paint*.62,facadeStrip(-9.,.24,edge,w.x));
+            paint=mix(paint,vec3(.83,.79,.69),plaster);
+            paint=mix(paint,vec3(.1,.055,.03),facadeStrip(floorAt-.12,floorAt+.14,y,w.y));
+            float casing=facadeStrip(a.x-.12,b.x+.12,m.x,w.x)*facadeStrip(a.y-.1,b.y+.12,m.y,w.y);
+            paint=mix(paint,vec3(.8,.76,.66),max(casing-across*up,0.)*above*.9);
+            float bars=max(facadeStrip(-.035,.035,m.x-mix(a.x,b.x,.5),w.x)*up,facadeStrip(-.035,.035,m.y-mix(a.y,b.y,.6),w.y)*across);
+            pane*=1.-.85*bars*above;
+            paint=mix(paint,vec3(.82,.79,.72),bars*above*.9);
+            vec3 coat=kindOf<.45?vec3(.05,.15,.075):kindOf<.75?vec3(.26,.045,.03):vec3(.17,.1,.05);
+            float open=(facadeStrip(a.x-.62,a.x-.14,m.x,w.x)+facadeStrip(b.x+.14,b.x+.62,m.x,w.x))*up*above;
+            paint=mix(paint,coat*(1.-.3*facadeStrip(0.,.05,fract(m.y/.16)*.16,w.y)*(1.-smoothstep(.04,.14,w.y))),open*.95);
+            paint=mix(paint,vec3(.33,.31,.28)*(.8+.4*fract(sin(dot(floor(vec2(bayMetres.x/.55+.5*step(.5,fract(y/.6)),y/.3)),vec2(39.3468,11.135)))*24634.63)),(1.-smoothstep(-.5,.5,(y-.7)/w.y))*.9);
+            paint*=1.-.42*facadeStrip(tall-1.1,tall+9.,bayMetres.y,w.y);
           }else if(form>5.5){
             // Barns: upright boards, and a wide gate in every other bay.
             float board=fract(bayMetres.x/.28);

@@ -373,7 +373,7 @@ export function foreignFaults(plan, areas) {
   if (plan.theme !== "european") return [];
   const zones = [...new Set(areas.map(({ zone }) => zone))].filter((zone) => FOREIGN.has(zone));
   return [
-    ...zones.map((zone) => `zoneAt() tells "${zone}", whose houses are Korean ones. A European town takes "burgher", "row" and "cottage".`),
+    ...zones.map((zone) => `zoneAt() tells "${zone}", whose houses are Korean ones. A European town takes "burgher", "row", "cottage" and "chalet".`),
     ...plan.sites.flatMap(({ known, keep }) => (known ? [`"${known[0]}" at ${at(middleOf(keep))} is \`known\`, and would be a Korean building. Take one of the \`landmarks\` instead: a "square" has the stalls of a market, and a "townhall", "church" or "chapel" stands for other public buildings.`] : [])),
     ...plan.areas.flatMap(({ kind, ring }) => (kind === "cemetery" ? [`The cemetery at ${at(middleOf(ring))} would have the mounds of Korean graves. A \`church\` of the \`landmarks\` has a churchyard. Leave the cemetery out.`] : [])),
   ];

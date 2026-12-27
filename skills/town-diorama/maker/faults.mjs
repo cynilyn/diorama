@@ -138,7 +138,7 @@ export function bendingOf(plan, areas) {
 }
 
 const ASHORE = new Set(["seaside", "waterfront", "beach", "jetty"]), // zones in strips along the water that look alike where they meet
-  OLD = [new Set(["burgher", "row", "cottage"]), new Set(["farm", "meadow"])]; // and those of a European town: nobody misses a few houses of the other kind, or a strip of grass
+  OLD = [new Set(["burgher", "row", "cottage", "chalet"]), new Set(["farm", "meadow"])]; // and those of a European town: nobody misses a few houses of the other kind, or a strip of grass
 const LAWN = { reach: 32, share: 0.25, least: 4000, block: 2700 }; // metres to the next home, the share of an estate and square metres that lie further off, and what a block of flats takes
 /** The estates that have far too few homes, with a place in the middle of the empty ground and how many `more` it takes. */
 export function lawnsOf(plan, areas) {
@@ -163,7 +163,7 @@ export function lawnsOf(plan, areas) {
   });
 }
 /** Zones with houses and those of open country, and how much of the ground told for the first may become the second. */
-const HOMES = new Set(["old", "village", "centre", "villa", "hill", "waterfront", "yard", "burgher", "row", "cottage"]),
+const HOMES = new Set(["old", "village", "centre", "villa", "hill", "waterfront", "yard", "burgher", "row", "cottage", "chalet"]),
   COUNTRY = new Set(["farm", "wood", "meadow"]),
   LOST = { step: 10, share: 0.25, least: 3000, cell: 60 };
 /** The ground told for houses that became open country as a whole, although each block has only a little of it, or null. */

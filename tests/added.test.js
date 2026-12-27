@@ -13,7 +13,7 @@ test("nothing that the engine adds lies where it cannot", { concurrency: true },
   await Promise.all([...names, ...helpers].map((name) => t.test(name, async () => {
     const { touched, bays, stands, bridges, beside, clear, houses, parts, all, seen, found: { "car on parking": parked = [], ...wrong } } = await drawn(name);
     assert.equal(parts, all, "every part was looked at");
-    const few = name === "islet"; // a fishing village with one short street
+    const few = ["islet", "gruenwyl"].includes(name); // a fishing village with one short street, and one in the mountains
     assert.ok(seen.tree > 40 && seen.car > (few ? 3 : quiet.includes(name) ? 20 : 40) && seen.person > (few ? 2 : 12) && seen.way > 1000, JSON.stringify(seen));
     if (![...helpers, ...quiet].includes(name)) {
       assert.ok(bays > 5 && stands > 1, `${bays} pairs of bays, ${stands} things at barriers`);

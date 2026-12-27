@@ -54,6 +54,24 @@ function arched(b, x, y, z, wide, high, yaw = 0) {
     b.box(x + ox * 0.09, y + high / 2 + (up * wide) / 2 - 0.1, z + oz * 0.09, wide * part, 0.2, 0.1, DARK, yaw, true, true);
   });
 }
+const darker = (color, by) => [16, 8, 0].reduce((sum, bits) => sum + (Math.round(((color >> bits) & 255) * by) << bits), 0);
+/**
+ * A tiled roof over a rectangle, with its ridge along x or, `along` "z", along z. Its ends show the `wall` below their tiles,
+ * and a row of round tiles lies on the ridge. `ends` are those that can be seen, -1 west or north and 1 east or south.
+ */
+function gabled(b, x, y, z, wide, high, deep, color, wall, { along = "x", ends = [-1, 1] } = {}) {
+  const way = along === "x",
+    [long, across] = way ? [wide, deep] : [deep, wide],
+    on = (t) => (way ? [x + t, z] : [x, z + t]);
+  b.roof(x, y, z, wide, high, deep, color, { top: way ? [wide, 0] : [0, deep], tiled: true });
+  // It lies on the end of the roof. What is drawn further in would be hidden by that.
+  const part = 1 - 1.1 / across;
+  for (const end of ends) {
+    const [gx, gz] = on(end * (long / 2 + 0.01));
+    b.roof(gx, y - (high * (1 - part)) / 2, gz, way ? 0.12 : across * part, high * part, way ? across * part : 0.12, wall, { top: way ? [0.12, 0] : [0, 0.12] });
+  }
+  b.beam(x, y + high / 2, z, way ? long + 0.1 : 0.5, 0.22, way ? 0.5 : long + 0.1, darker(color, 0.72));
+}
 /** A lantern on an iron post. */
 function lantern(b, x, z) {
   b.cylinder(x, 0.25, z, 0.14, 0.22, 0.5, IRON, 8);
@@ -322,8 +340,14 @@ const townHall = {
         b.box(s, y - 0.64, 6.82, 1.5, 0.26, 0.4, i % 2 ? 0xb8433a : 0xcf6a78, 0, true);
       }
     // The roof with a gable in its middle that holds the clock, and a turret on the ridge.
-    b.roof(0, 13.4, 0.2, 19.4, 6.2, 13.8, CLAY, { top: [19.4, 0], tiled: true });
-    for (const side of [-1, 1]) b.roof(side * 9.06, 13.3, 0.2, 0.3, 5.8, 12.4, PLASTER, { top: [0.3, 0] });
+    gabled(b, 0, 13.4, 0.2, 19.4, 6.2, 13.8, CLAY, PLASTER);
+    for (const side of [-1, 1]) {
+      const x = side * 9.79;
+      for (const [y, deep] of [[10.5, 12], [12.7, 7]]) b.box(x, y, 0.2, 0.1, 0.24, deep, FRAME, 0, true);
+      for (const t of [-3.6, -1.2, 1.2, 3.6]) b.box(x, 11.6, 0.2 + t, 0.1, 2.1, 0.22, FRAME, 0, true);
+      b.box(x, 14.1, 0.2, 0.1, 2.7, 0.22, FRAME, 0, true);
+      for (const t of [-2.4, 0, 2.4]) b.box(x, 11.6, 0.2 + t, 0.12, 1.2, 0.9, DARK, 0, true, t !== 0);
+    }
     b.beam(0, 11.2, 5.4, 6, 2.2, 3.6, PLASTER);
     b.roof(0, 14, 4, 7, 3.7, 6.2, CLAY, { top: [0, 6.2], tiled: true });
     b.roof(0, 13.8, 7.12, 5.9, 3.1, 0.2, PLASTER, { top: [0, 0.2] });
@@ -353,8 +377,7 @@ const church = {
     b.box(4, 0.2, 0, 32, 0.6, 14, STONE);
     b.box(4, 4.4, 0, 27, 8.6, 12, WALL);
     b.box(4, 0.8, 0, 27.4, 1.4, 12.4, FOOT);
-    b.roof(4.4, 12.4, 0, 28.6, 7.6, 13.4, TILES, { top: [28.6, 0], tiled: true });
-    b.roof(17.4, 12.3, 0, 0.3, 7.2, 12, WALL, { top: [0.3, 0] });
+    gabled(b, 4.4, 12.4, 0, 28.6, 7.6, 13.4, TILES, WALL, { ends: [1] });
     b.cylinder(17.5, 3.7, 0, 4.4, 4.4, 7.4, WALL, 8);
     b.cylinder(17.5, 0.8, 0, 4.6, 4.7, 1.4, FOOT, 8);
     b.cylinder(17.5, 9.5, 0, 0.1, 5, 4.4, TILES, 8, false, false, true);
@@ -610,14 +633,13 @@ const chapel = {
     b.box(0, 0.15, -1.4, 6.8, 0.5, 9.8, STONE);
     b.box(0, 2.6, -1.4, 6, 5, 9, WHITE);
     b.box(0, 0.7, -1.4, 6.3, 1.1, 9.3, SAND);
-    b.roof(0, 6.9, -1.4, 7, 3.8, 9.8, CLAY, { top: [0, 9.8], tiled: true });
-    for (const z of [3.12, -5.92]) b.roof(0, 6.8, z, 6, 3.5, 0.16, WHITE, { top: [0, 0.16] });
+    gabled(b, 0, 6.9, -1.4, 7, 3.8, 9.8, CLAY, WHITE, { along: "z" });
     b.cylinder(0, 3, -6, 2.3, 2.3, 5.8, WHITE, 8);
     b.cylinder(0, 7, -6, 0.1, 2.7, 2.4, CLAY, 8, false, false, true);
     for (const side of [-1, 1]) for (const z of [-4, -1, 1.6]) arched(b, side * 3.04, 2.9, z, 0.8, 1.6, (side * Math.PI) / 2);
     b.box(0, 1.5, 3.14, 1.9, 2.9, 0.12, STONE, 0, true);
     b.box(0, 1.4, 3.22, 1.4, 2.5, 0.12, WOOD, 0, true);
-    b.cylinder(0, 5.3, 3.12, 0.55, 0.55, 0.1, DARK, 10, true);
+    b.box(0, 6, 3.6, 0.8, 0.9, 0.1, DARK, 0, true, true);
     // The turret rides on the ridge above the door.
     b.box(0, 9.2, 1.6, 1.5, 2.6, 1.5, WHITE);
     for (const yaw of [0, Math.PI / 2]) b.box(0, 9.6, 1.6, 0.6, 1, 1.56, DARK, yaw, true);
@@ -649,8 +671,7 @@ const farmstead = {
     b.box(hx, 1.7, hz, 8.8, 3.4, 15, PLASTER);
     b.box(hx, 0.4, hz, 9.1, 0.8, 15.3, SAND);
     b.beam(hx, 4.5, hz, 9.1, 2.4, 15.2, PLASTER);
-    b.roof(hx, 8.5, hz, 10.4, 5.8, 16.2, CLAY, { top: [0, 16.2], tiled: true });
-    for (const z of [8.06, -8.06]) b.roof(hx, 8.1, hz + z, 9.4, 5, 0.12, PLASTER, { top: [0, 0.12] });
+    gabled(b, hx, 8.5, hz, 10.4, 5.8, 16.2, CLAY, PLASTER, { along: "z" });
     for (const side of [-1, 1]) {
       for (const [y, wide] of [[3.4, 9.1], [5.6, 9.1], [7.7, 5.2]]) b.box(hx, y, hz + side * (y > 6 ? 8.14 : 7.66), wide, 0.22, 0.12, TIMBER, 0, true);
       for (const s of [-4.4, -2.2, 0, 2.2, 4.4]) b.box(hx + s, 4.5, hz + side * 7.66, 0.22, 2.2, 0.12, TIMBER, 0, true);
@@ -672,14 +693,15 @@ const farmstead = {
     const [bx, bz] = [6.2, -9.6];
     b.box(bx, 2.9, bz, 19.6, 5.8, 9.4, BOARDS);
     b.box(bx, 0.5, bz, 19.9, 1, 9.7, SAND);
-    b.roof(bx, 8.8, bz, 21, 6, 11, THATCH, { top: [21, 0], tiled: true });
-    for (const side of [-1, 1]) b.roof(bx + side * 9.74, 8.4, bz, 0.12, 5.2, 9.4, BOARDS, { top: [0.12, 0] });
+    gabled(b, bx, 8.8, bz, 21, 6, 11, THATCH, BOARDS);
     for (let s = -9.4; s <= 9.5; s += 1.88) for (const side of [-1, 1]) b.box(bx + s, 3.4, bz + side * 4.74, 0.18, 4.8, 0.1, TIMBER, 0, true);
     for (const side of [-1, 1]) {
       for (let t = -4; t <= 4.1; t += 2) b.box(bx + side * 9.86, 3.4, bz + t, 0.1, 4.8, 0.18, TIMBER, 0, true);
       b.box(bx + side * 9.86, 5.7, bz, 0.12, 0.26, 9.5, TIMBER, 0, true);
       b.box(bx, 5.7, bz + side * 4.76, 19.6, 0.26, 0.12, TIMBER, 0, true);
-      b.box(bx + side * 9.86, 7.6, bz, 0.12, 1.3, 1.3, DARK, 0, true);
+      // Boards and the hatch of the hay loft, on the gable.
+      for (let t = -4; t <= 4.1; t += 1) b.box(bx + side * 10.58, 5.9 + (4.6 - Math.abs(t)) * 0.49, bz + t, 0.08, (4.6 - Math.abs(t)) * 0.98, 0.14, TIMBER, 0, true);
+      b.box(bx + side * 10.64, 7.3, bz, 0.1, 1.5, 1.4, DARK, 0, true);
     }
     for (const s of [-6.6, 0.9, 6.8]) b.box(bx + s, 2.6, bz - 4.8, 1.2, 1, 0.12, DARK, 0, true);
     b.box(bx + 0.9, 2.3, bz + 4.8, 4.2, 4.4, 0.14, DARK, 0, true);
@@ -688,7 +710,7 @@ const farmstead = {
     for (const s of [-3.4, 5.2]) b.box(bx + s, 4.6, bz + 4.8, 0.9, 0.9, 0.12, DARK, 0, true);
     // Sties along the eastern side, lower than the rest.
     b.box(14.4, 1.3, 2.4, 4.4, 2.6, 9.6, PLASTER);
-    b.roof(14.4, 3.7, 2.4, 5.4, 2.2, 10.6, CLAY, { top: [0, 10.6], tiled: true });
+    gabled(b, 14.4, 3.7, 2.4, 5.4, 2.2, 10.6, CLAY, PLASTER, { along: "z" });
     for (const z of [-0.6, 2.4, 5.4]) b.box(12.16, 1, z, 0.12, 1.7, 1.1, TIMBER, 0, true);
     // A dung heap, a trough and a hay wagon in the yard.
     b.roof(8.6, 0.6, 6.4, 4.2, 1.2, 3.2, 0x6a5238, { top: [2.6, 1.8] });
@@ -793,7 +815,7 @@ const castle = {
     }
     // Stables and a shed lean on the eastern wall, and a well stands in the court.
     b.box(15.4, 1.8, 3.4, 5, 3.6, 10, 0xa57f58);
-    b.roof(15.4, 4.7, 3.4, 5.6, 2.2, 10.6, CLAY, { top: [0, 10.6], tiled: true });
+    gabled(b, 15.4, 4.7, 3.4, 5.6, 2.2, 10.6, CLAY, 0xa57f58, { along: "z" });
     for (const z of [0.4, 3.4, 6.4]) b.box(12.84, 1.4, z, 1.7, 2.4, 0.12, TIMBER, Math.PI / 2, true);
     b.cylinder(0, 0.5, 0, 1.3, 1.3, 1, STONE, 12);
     b.cylinder(0, 0.96, 0, 1, 1, 0.12, DARK, 12, true);

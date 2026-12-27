@@ -4,7 +4,7 @@
 // power tiller and a scarecrow at the edge of the fields. All of it is invented and keeps clear of what
 // the map has. The fields of a European town have things of their own, see european-fields.js. It joins the mesh of a chunk. Lengths are in metres, points in map units.
 
-import { european } from "./theme.js";
+import { alpine, european } from "./theme.js";
 import { Color } from "three";
 import { addBar } from "./bars.js";
 import { inside } from "./block-paving.js";
@@ -62,6 +62,20 @@ const boxes = paint(["#8d4a3c", "#3f6880", "#5d7a62", "#b0703f", "#8f9698", "#c9
     "#9b7a52", "#9aa1a1", "#454c4f", "#26292b", "#eceee8", "#dfe5da", "#c2a868", "#d0873a", "#a8483a", "#566c78", "#5b7f6a", "#5f7f92"]);
 const [roll, roll2] = european ? paint(["#e8cf83", "#dcbf6e"]) : [film, film2];
 const ROLL = european ? 0.85 : 0.62; // metres from the middle to the rim of one out on the field
+const ALP = [46, 40], // metres from one pasture between chalets to the next
+  GRAZED = 0.6, // of the places for one, where there is room
+  ALPS = [[15, 11], [11, 8.5]], // half of its size: the first that fits
+  GATE = 2, // metres from one fence to the next, at least
+  HILLY = 0.45; // metres that such a pasture rises on each metre, at most
+/** Whether two of the stock are less than some metres apart, by their true outlines. `half`, u and v are as in planStock(). */
+export function crowd(a, b, unit, metres = 0) {
+  const [dx, dz] = [(b.x - a.x) * unit, (b.z - a.z) * unit];
+  // Two rectangles are apart if a line along one of their sides has them on both sides.
+  return [[a.u, a.v], [-a.v, a.u], [b.u, b.v], [-b.v, b.u]].every(([s, t]) => {
+    const reach = ({ u, v, half: [along, across] }) => along * Math.abs(u * s + v * t) + across * Math.abs(u * t - v * s);
+    return Math.abs(dx * s + dz * t) < reach(a) + reach(b) + metres;
+  });
+}
 const hash = (x, z, salt) => {
   const n = Math.sin(x * 157.31 + z * 269.77 + salt * 41.13) * 43758.5453;
   return n - Math.floor(n);
@@ -69,6 +83,15 @@ const hash = (x, z, salt) => {
 function choose(kinds, n) {
   let left = n * Object.values(kinds).reduce((sum, [, , share]) => sum + share, 0);
   return Object.keys(kinds).find((kind) => (left -= kinds[kind][2]) < 0) ?? Object.keys(kinds)[0];
+}
+
+/** Tells for an area of `areas` whether a point is on its ground and not on another area that is drawn on it. */
+export function ownGround(areas) {
+  const others = areas.filter(({ kind }) => !stocked.has(kind));
+  return ({ rings, box: [x0, x1, z0, z1] }) => {
+    const above = others.filter(({ box: b }) => b[0] < x1 && b[1] > x0 && b[2] < z1 && b[3] > z0).map((o) => o.rings).filter((o) => o !== rings);
+    return (q) => inside(rings, q) && !above.some((o) => inside(o, q));
+  };
 }
 
 /**
@@ -79,12 +102,7 @@ function choose(kinds, n) {
  */
 export function planStock(areas, roads, { unit, vertical, ground, angleOf, free, wetOf = () => () => false, markets = [] }) {
   const stock = [],
-    others = areas.filter(({ kind }) => !stocked.has(kind)),
-    /** Whether a point is on the ground of an area and not on another one that is drawn on it. */
-    ownGround = ({ rings, box: [x0, x1, z0, z1] }) => {
-      const above = others.filter(({ box: b }) => b[0] < x1 && b[1] > x0 && b[2] < z1 && b[3] > z0).map((o) => o.rings);
-      return (q) => inside(rings, q) && !above.some((o) => inside(o, q));
-    };
+    groundOf = ownGround(areas);
   /** `planned` ones have a plot for themselves, which they fill, and follow the ground. */
   function put(kind, [along, across], x, z, u, v, within, planned = false) {
     const at = (s, t) => [x + (u * s - v * t) / unit, z + (v * s + u * t) / unit],
@@ -135,7 +153,7 @@ export function planStock(areas, roads, { unit, vertical, ground, angleOf, free,
   for (const area of areas) {
     const { kind, rings, box: [x0, x1, z0, z1] } = area;
     if (kind !== "industrial") continue;
-    const own = ownGround(area),
+    const own = groundOf(area),
       angle = angleOf(rings),
       [u, v] = [Math.cos(angle), Math.sin(angle)],
       within = (list) => list.every(own),
@@ -155,7 +173,7 @@ export function planStock(areas, roads, { unit, vertical, ground, angleOf, free,
   const fields = areas.filter(({ kind }) => kind === "farmland");
   for (const field of fields) {
     const { rings, box: [x0, x1, z0, z1] } = field,
-      own = ownGround(field),
+      own = groundOf(field),
       wet = wetOf(rings),
       angle = angleOf(rings),
       [u, v] = [Math.cos(angle), Math.sin(angle)];
@@ -179,8 +197,26 @@ export function planStock(areas, roads, { unit, vertical, ground, angleOf, free,
         put(name, PLOTS[name], ((i + 0.3 + 0.4 * hash(i, j, 13)) * PLOT[0]) / unit, ((j + 0.3 + 0.4 * hash(i, j, 14)) * PLOT[1]) / unit, u, v, (list) => list.every((q) => own(q) && (name === "herons" || !wet(q))));
       }
   }
+  // In the high mountains the cattle graze between the houses.
+  if (alpine) for (const area of areas) {
+    const { kind, rings, box: [x0, x1, z0, z1] } = area;
+    if (kind !== "grass") continue;
+    const own = groundOf(area);
+    for (let i = Math.floor((x0 * unit) / ALP[0]); i * ALP[0] < x1 * unit; i++) for (let j = Math.floor((z0 * unit) / ALP[1]); j * ALP[1] < z1 * unit; j++) {
+      if (hash(i, j, 61) > GRAZED) continue;
+      const turn = 0.9 * (hash(i, j, 64) - 0.5),
+        x = ((i + 0.3 + 0.4 * hash(i, j, 62)) * ALP[0]) / unit,
+        z = ((j + 0.3 + 0.4 * hash(i, j, 63)) * ALP[1]) / unit;
+      const [u, v] = [Math.cos(turn), Math.sin(turn)];
+      ALPS.some((half) => {
+        const levels = [-1, 1].flatMap((s) => [-1, 1].map((t) => ground(x + (s * half[0] * u - t * half[1] * v) / unit, z + (s * half[0] * v + t * half[1] * u) / unit))),
+          steep = Math.max(...levels) - Math.min(...levels) > HILLY * 2 * Math.hypot(...half) * vertical;
+        return !steep && !stock.some((o) => crowd(o, { x, z, u, v, half }, unit, GATE)) && put("herd", half, x, z, u, v, (list) => list.every(own), true);
+      });
+    }
+  }
   const grounds = new Map(fields.map((field) => {
-    const [own, wet] = [ownGround(field), wetOf(field.rings)];
+    const [own, wet] = [groundOf(field), wetOf(field.rings)];
     return [field, (q) => own(q) && !wet(q)];
   }));
   if (fields.length)

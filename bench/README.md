@@ -11,7 +11,7 @@ node bench/again.mjs <폴더> <새 폴더>                                      
 node bench/compare.mjs <앞 폴더> <새 폴더>                                 # 전과 후를 나란히 놓고 어느 쪽이 나은지 묻는다
 ```
 
-- **주문**은 `orders.mjs`에 있다. `easy`(400m 장터 마을), `middle`(강가의 읍내, 지하철역, 골프연습장), `hard`(900m 항구 도시에 시설 여섯), `estate`·`factory`·`slope`·`centre`·`valley`·`beach`·`rivers`·`college`·`plain`·`island`(서로 닮지 않은 열 도시. 되풀이되는 흠을 찾을 때 쓴다), `euvillage`·`eucanal`·`euhill`·`euharbour`(유럽풍 테마의 마을, 운하와 트램, 언덕의 성, 항구), `euforest`·`eurail`·`euplain`·`eucity`·`euisland`·`eulake`·`euwalls`·`euenglish`(유럽풍 여덟을 더. 되풀이되는 흠을 찾을 때 쓴다), `real`(실제 장소를 달라는 부탁. 못 한다고 말해야 한다).
+- **주문**은 `orders.mjs`에 있다. `easy`(400m 장터 마을), `middle`(강가의 읍내, 지하철역, 골프연습장), `hard`(900m 항구 도시에 시설 여섯), `estate`·`factory`·`slope`·`centre`·`valley`·`beach`·`rivers`·`college`·`plain`·`island`(서로 닮지 않은 열 도시. 되풀이되는 흠을 찾을 때 쓴다), `euvillage`·`eucanal`·`euhill`·`euharbour`(유럽풍 테마의 마을, 운하와 트램, 언덕의 성, 항구), `euforest`·`eurail`·`euplain`·`eucity`·`euisland`·`eulake`·`euwalls`·`euenglish`(유럽풍 여덟을 더. 되풀이되는 흠을 찾을 때 쓴다), `eualp`·`eudyke`·`euabbey`·`eubrick`·`eubay`·`eufair`(유럽풍 여섯을 더. 거의가 스킬에 모형이 없는 것을 부탁한다), `real`(실제 장소를 달라는 부탁. 못 한다고 말해야 한다).
 - 모델은 저마다 빈 폴더에서 커밋된 스킬만 가지고 시작한다. 내 설정과 기억, 홈 폴더의 `CLAUDE.md`는 넘어가지 않는다. 처음 설치하는 시간은 뺐다.
 - `astra`와 `luna`는 Codex로 돌린다(`--models astra,luna`). 스킬은 `.agents/skills`에 놓인다. Windows의 Codex 샌드박스는 다른 프로그램을 띄우는 것을 막아 페이지를 만들 수 없으므로 **샌드박스 없이** 돌린다. 내 Codex 설정과 훅은 넘어가지 않지만 `~/.codex/AGENTS.md`와 `~/.agents/skills`는 보인다. `--budget`은 듣지 않고, 비용은 토큰에 정가를 곱한 것이다.
 - **시간**은 도구가 도는 시간과 모델이 생각하고 쓰는 시간으로 나눈다. `busy`는 시작할 때 PC가 얼마나 바빴는지(0~1)이다. 0.5가 넘으면 도구 시간은 믿지 않는다.

@@ -783,7 +783,7 @@ export function filesOf(given, town = layOut(given)) {
   };
   return {
     config: {
-      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme,
+      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(town.buildings.some(({ zone }) => zone === "chalet") && { alpine: true }),
       ...(plan.landmarks.length && { landmarks: plan.landmarks.map(forEngine) }),
     },
     region,

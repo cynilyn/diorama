@@ -19,16 +19,19 @@ const plans = await Promise.all(names.map(async (name) => (await import(pathToFi
 const faults = (plan) => faultsOf(complete(plan), layOut(plan));
 
 test("whatever a plan can name is drawn in one of the towns", async () => {
-  const all = plans.map(complete),
+  // Chalets make the whole country alpine, so they have a village of their own.
+  const { plan: alpine } = await import(pathToFileURL(`${example("gruenwyl")}plan.mjs`).href),
+    drawn = [...plans, alpine],
+    all = drawn.map(complete),
     used = {
       known: all.flatMap(({ sites }) => sites.flatMap(({ known }) => (known ? [known[1]] : []))),
       tall: all.flatMap(({ tall }) => tall.map(([kind]) => kind)),
       sport: all.flatMap(({ pitches }) => pitches.map(([, , sport]) => sport)),
       street: all.flatMap(({ streets }) => streets.map(({ kind }) => kind)),
       water: all.flatMap(({ streams }) => streams.map(({ kind }) => kind)),
-      area: [...all.flatMap(({ areas }) => areas.map(({ kind }) => kind)), ...plans.flatMap((plan) => layOut(plan).areas.map(({ kind, zone }) => kind ?? ZONES[zone].area))],
+      area: [...all.flatMap(({ areas }) => areas.map(({ kind }) => kind)), ...drawn.flatMap((plan) => layOut(plan).areas.map(({ kind, zone }) => kind ?? ZONES[zone].area))],
       look: all.flatMap(({ sites }) => sites.flatMap(({ known }) => (known?.[2] ? [known[2]] : []))),
-      zone: plans.flatMap((plan) => layOut(plan).areas.map(({ zone }) => zone)),
+      zone: drawn.flatMap((plan) => layOut(plan).areas.map(({ zone }) => zone)),
       landmark: all.flatMap(({ landmarks }) => landmarks.map(({ kind }) => kind)),
       theme: plans.map(({ theme }) => theme ?? "korean"),
     },

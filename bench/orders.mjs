@@ -3,7 +3,7 @@
 /** What every European town needs: the theme, houses of its own and nothing that would be drawn as a Korean building. */
 const european = {
   "유럽풍 테마": (o) => o.theme === "european",
-  "유럽풍 구역만 쓴다": (o) => ["burgher", "row", "cottage"].some((zone) => o.zones.has(zone)) && !["old", "village", "centre", "villa", "hill", "waterfront", "yard"].some((zone) => o.zones.has(zone)),
+  "유럽풍 구역만 쓴다": (o) => ["burgher", "row", "cottage", "chalet"].some((zone) => o.zones.has(zone)) && !["old", "village", "centre", "villa", "hill", "waterfront", "yard"].some((zone) => o.zones.has(zone)),
   "한국 건물이 없다": (o) => !o.known.size,
 };
 /** The sea of an island is told by the island alone. */
@@ -77,6 +77,31 @@ export const orders = {
   euenglish: {
     theme: "european", text: "A small European wine town on a hillside above a river, 500 m, with an old ruin, a market square and a stone bridge.",
     has: { ...european, "500m": (o) => o.size === 500, 강: (o) => o.streams.has("river"), 다리: (o) => o.bridges >= 1, 언덕: (o) => o.high >= 15, 폐허: (o) => o.landmarks.has("ruin") || o.landmarks.has("castle"), 광장: (o) => o.landmarks.has("square"), 포도밭: (o) => o.landmarks.has("vineyard") },
+  },
+  // Six more, written after the skill had been mended with those above. Most ask for something that it has no model of.
+  eualp: {
+    theme: "european", text: "높은 산 아래 풀밭에 집이 띄엄띄엄 있는 알프스풍 산마을. 소와 양이 풀을 뜯고 작은 교회와 개울, 목조 다리가 있어.",
+    has: { ...european, 산: (o) => o.high >= 25, "풀밭이 넓다": (o) => o.share("farmland") + o.share("meadow") + o.share("chalet") > 0.2, 교회: (o) => o.landmarks.has("church") || o.landmarks.has("chapel"), 개울: (o) => o.streams.size > 0, 다리: (o) => o.bridges >= 1 },
+  },
+  eudyke: {
+    theme: "european", text: "네덜란드풍 물가 마을. 평평한 땅에 운하가 여러 갈래로 지나고 둑 위에 풍차가 서 있어. 배가 많았으면 좋겠어.",
+    has: { ...european, 평지: (o) => o.high < 12, "물길 둘": (o) => o.streams.has("river") && o.keys.has("quays"), 풍차: (o) => o.landmarks.has("windmill") },
+  },
+  euabbey: {
+    theme: "european", text: "강이 굽이도는 곳에 큰 수도원이 있는 유럽풍 마을. 수도원에는 안뜰과 약초밭이 있고 둘레는 포도밭이야.",
+    has: { ...european, 강: (o) => o.streams.has("river"), 수도원: (o) => o.places || called(o, /수도원/), 포도밭: (o) => o.landmarks.has("vineyard") },
+  },
+  eubrick: {
+    theme: "european", text: "백 년 전 유럽의 작은 공업 도시. 강가에 굴뚝이 있는 벽돌 공장과 제재소가 있고, 일꾼들의 줄집 동네와 기차역이 붙어 있어.",
+    has: { ...european, 강: (o) => o.streams.has("river"), 공장: (o) => o.places || called(o, /공장|제재소/), 줄집: (o) => o.zones.has("row"), 역: (o) => o.keys.has("stations") },
+  },
+  eubay: {
+    theme: "european", text: "가파른 비탈이 바다로 떨어지는 작은 만의 어촌. 알록달록한 집이 층층이 있고 방파제 안에 고깃배가 있어. 유럽풍으로.",
+    has: { ...european, 바다: (o) => o.keys.has("sea"), 비탈: (o) => o.high >= 20, 항구: (o) => o.keys.has("quays") || o.keys.has("piers") },
+  },
+  eufair: {
+    theme: "european", text: "가을 축제가 열린 유럽풍 마을. 마을 옆 풀밭에 회전목마와 천막, 긴 식탁이 있고 광장에는 장이 섰어. 500m.",
+    has: { ...european, "500m": (o) => o.size === 500, 광장: (o) => o.landmarks.has("square"), 회전목마: (o) => o.places || called(o, /회전목마|축제/) },
   },
   // Five that have little in common, to find what goes wrong again and again: `--orders estate,factory,slope,centre,valley`.
   estate: {

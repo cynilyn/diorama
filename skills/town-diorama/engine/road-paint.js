@@ -324,7 +324,7 @@ export function layRoad(index, seg, crossings, compact, draw) {
   // Kerbs stop wherever another carriageway begins, and pavements at its kerb: two
   // tones on one spot would flicker.
   if (deck || ramp || kind === "motorway") return;
-  const mouths = (margin) => (sides) =>
+  const open = (margin) => (sides) =>
     others.flatMap((other) => {
       const { kind, w } = other.o;
       const r = (kind === "rail" ? Math.max(4.5, w / 2) : w / 2) + margin;
@@ -333,9 +333,9 @@ export function layRoad(index, seg, crossings, compact, draw) {
   if (lane) {
     // On the last layer, so that a full chunk gives these up before anything else.
     const ends = [[-Infinity, stretch[0]], [stretch[1], Infinity]],
-      open = mouths(0);
+      mouths = open(0);
     for (const t of [-(w + KERB) / 2, (w + KERB) / 2])
-      strip(LANE_KERB, KERBSTONE, underPavement, [t, t], KERB / 2, (sides) => [...ends, ...open(sides)]);
+      strip(LANE_KERB, KERBSTONE, underPavement, [t, t], KERB / 2, (sides) => [...ends, ...mouths(sides)]);
     return;
   }
 
@@ -366,7 +366,10 @@ export function layRoad(index, seg, crossings, compact, draw) {
       const r = Math.max(other.o.kind === "rail" ? 4.5 : 0, other.o.w / 2) + SLOPES;
       return [w / 2, w / 2 + pavement].map((t) => covers(other, side * t, r, true)).filter(Boolean);
     });
-    const raised = { side, ranges: [...level, ...ranges], stones };
+    // Grass takes the place of both in the open country.
+    const verges = (seg.road?.verges?.[side] ?? []).map((run) => run.map((s) => s - seg.from)).filter(([s0, s1]) => s1 > 0 && s0 < l);
+    const raised = { side, ranges: [...level, ...ranges, ...verges.flat().map((s) => [s - SLOPES, s + SLOPES])], stones };
+    const mouths = (margin) => (sides) => [...open(margin)(sides), ...verges.map(([s0, s1]) => [s0 <= 0 ? -Infinity : s0, s1 >= l ? Infinity : s1])];
     // The pavement behind the kerb, as strip() will leave it.
     let behind = null;
     if (paved) {
