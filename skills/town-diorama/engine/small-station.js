@@ -5,6 +5,7 @@
 // forecourt to the south of it. `turn` turns all of it, in radians counterclockwise. maker/stations.mjs chooses
 // it, and keeps the ground free: 138 m along the line, from 12 m behind it to 56 m before it.
 
+import { canopy, footbridge, gardenSide, goodsSide, oldForecourt, oldHouse, oldLamps, PLATFORM_LAMPS } from "./european-station.js";
 import { european } from "./theme.js";
 
 const WHITE = 0xf1ede2,
@@ -16,8 +17,8 @@ const WHITE = 0xf1ede2,
   GLASS = 0x86aeb8,
   GLASS_DARK = 0x4d6a76,
   ROOF = 0x9a5240,
-  CANOPY = european ? 0x55604f : 0x557f86,
-  TOWER = european ? 0xa5694c : 0x86aeb8, // of the footbridge: brick in an old town, glass elsewhere
+  CANOPY = 0x557f86,
+  TOWER = 0x86aeb8, // of the footbridge
   YELLOW = 0xe3bd52,
   WOOD = 0x9b7452,
   RIDGE = 0x7c3f31,
@@ -35,19 +36,23 @@ const PLATFORM = 6.5, // metres from the middle of the line to that of a platfor
 function platform(b, side, name) {
   const z = side * PLATFORM;
   b.box(0, 0.55, z, LONG, 1.1, WIDE, STONE);
-  b.box(0, 1.14, z - side * (WIDE / 2 - 0.7), LONG - 1, 0.08, 0.35, YELLOW, 0, true);
-  // A long canopy at the house, a short one opposite.
-  const [from, to] = side > 0 ? [-32, 26] : [-20, 20],
+  if (!european) b.box(0, 1.14, z - side * (WIDE / 2 - 0.7), LONG - 1, 0.08, 0.35, YELLOW, 0, true);
+  // A long canopy at the house, a short one opposite. The posts of the old one leave the stairs of the footbridge free.
+  const [from, to] = side > 0 ? [-32, european ? 20 : 26] : [-20, 20],
     [m, l] = [(from + to) / 2, to - from];
-  b.box(m, 4.5, z, l, 0.25, WIDE - 0.4, WHITE);
-  b.roof(m, 4.95, z, l, 0.65, WIDE - 0.2, CANOPY, { top: [l, 1] });
-  for (const x of spread(l / 2 - 2, Math.round(l / 7))) b.box(m + x, 2.8, z, 0.3, 3.4, 0.3, STEEL, 0, true);
+  if (european) canopy(b, from, to, z);
+  else {
+    b.box(m, 4.5, z, l, 0.25, WIDE - 0.4, WHITE);
+    b.roof(m, 4.95, z, l, 0.65, WIDE - 0.2, CANOPY, { top: [l, 1] });
+  }
+  if (!european) for (const x of spread(l / 2 - 2, Math.round(l / 7))) b.box(m + x, 2.8, z, 0.3, 3.4, 0.3, STEEL, 0, true);
   for (const x of spread(l / 2 - 8, 4)) b.box(m + x, 1.55, z + side * 0.9, 2.6, 0.3, 0.7, WOOD, 0, true);
   for (const x of [-52, 48]) {
     b.box(x, 2.3, z + side * 1.4, 0.15, 2.4, 0.15, STEEL, 0, true);
     b.sign(x, 3.1, z + side * 1.25, 3.6, 0.9, name, side > 0 ? Math.PI : 0);
   }
-  for (const x of spread(LONG / 2 - 4, 9)) b.box(x, 3.2, z + side * 2.1, 0.14, 4.2, 0.14, STEEL, 0, true);
+  if (european) for (const x of PLATFORM_LAMPS) lamp(b, x, 1.1, z + side * 1.9);
+  else for (const x of spread(LONG / 2 - 4, 9)) b.box(x, 3.2, z + side * 2.1, 0.14, 4.2, 0.14, STEEL, 0, true);
   for (const [x, turn] of [[-26, 0.4], [-9, 2.2], [3, 1.2], [14, 5]]) b.person(x + side * 3, 1.1, z + side * 0.6, turn);
 }
 
@@ -288,7 +293,7 @@ function turnedBy(b, turn) {
       return b[kind](u, y, v, ...rest);
     };
   return {
-    box: angled("box", 4), beam: angled("beam", 4), paving: angled("paving", 3), sign: angled("sign", 3), person: angled("person", 0), car: angled("car", 0), tree: put("tree"), shrub: put("shrub"),
+    seated: angled("seated", 0), box: angled("box", 4), beam: angled("beam", 4), paving: angled("paving", 3), sign: angled("sign", 3), person: angled("person", 0), car: angled("car", 0), tree: put("tree"), shrub: put("shrub"),
     roof(x, y, z, width, height, depth, color, more = {}) {
       put("roof")(x, y, z, width, height, depth, color, { ...more, yaw: (more.yaw ?? 0) + turn });
     },
@@ -314,10 +319,19 @@ export const station = (told, [x, z], turn = 0) => {
   clearance: LIFT,
   box: [...ends(0), ...ends(1)],
   lot: ground,
+  lamps: european ? oldLamps(PLATFORM + 1.9).map(([u, v]) => [u * c + v * s, v * c - u * s]) : [],
   draw(to) {
     const b = turn ? turnedBy(to, turn) : to;
     platform(b, 1, name);
     platform(b, -1, name);
+    if (european) {
+      footbridge(b, BRIDGE, PLATFORM + 0.4);
+      oldHouse(b, name, clock);
+      oldForecourt(b, COURT);
+      goodsSide(b, -50, COURT);
+      gardenSide(b, COURT);
+      return;
+    }
     bridge(b);
     house(b, name);
     forecourt(b);

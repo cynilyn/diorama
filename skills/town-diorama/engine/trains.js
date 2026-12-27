@@ -2,6 +2,8 @@
 // edge of the map. All of it follows from the clock alone, so a town that is paused keeps its trains.
 
 import * as T from "three";
+import { drawCarriage, drawEngine } from "./european-trains.js";
+import { european } from "./theme.js";
 import { CONTACT } from "./rail-tracks.js";
 import { sunReach } from "./soft-shade.js";
 
@@ -216,7 +218,7 @@ export function createTrains(rails, stations, { unit, vertical, bounds, level, n
     const cars = Array.from({ length: CARS }, (_, i) => {
       const batch = newBatch(),
         // The first car leads.
-        front = drawCar(batch, i === 0 ? 1 : i === CARS - 1 ? -1 : 0, C.band[k % C.band.length]);
+        front = european ? (i ? drawCarriage(batch, k, i === CARS - 1) : drawEngine(batch)) : drawCar(batch, i === 0 ? 1 : i === CARS - 1 ? -1 : 0, C.band[k % C.band.length]);
       if (front) for (const t of [-0.95, 0.95]) front(1.35, 1.7, t - 0.24, t + 0.24, i ? C.tail : C.lamp, LIT);
       const own = Float32Array.from(batch.position), // in metres
         mesh = batch.mesh(material);

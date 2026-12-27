@@ -103,6 +103,7 @@ export const glow = {
 // the paving and white cars out.
 if (european) {
   glow.streets = [[158, 119, 58], [154, 119, 64], [150, 119, 70]];
+  glow.station = [92, 70, 40];
   glow.shops = [[146, 112, 60], [142, 112, 66], [136, 112, 74]];
 }
 // Side streets keep the warmer lamps, wide roads have the whiter ones. The classes

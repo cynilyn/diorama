@@ -141,7 +141,7 @@ import { CABIN, planRopes, SWATH } from "./cable-line.js";
 import { addGraves, paintGraves, planGraves } from "./graves.js";
 import { addOldYards, paintOldYards, planOldYards } from "./old-yards.js";
 import { addPiers, addSeaWalls, addTetrapods, paintBreakwaters, planBreakwaters } from "./harbour.js";
-import { addFishingBoat, addQuays, moor, paintQuays, planQuays, quayGuests } from "./quays.js";
+import { addFishingBoat, addQuays, moor, paintQuays, planQuays, quayHeights, quayGuests } from "./quays.js";
 import { addPierGear, moorAtPiers } from "./pier-gear.js";
 import { addRange, inRange, isRange, paintRanges, planRanges, rangeNets } from "./driving-range.js";
 import { cutYards, paintBeds, planBeds, YARD_DENSITY } from "./yard-beds.js";
@@ -1315,7 +1315,7 @@ export function addRegion(scene, invalidate = () => {}) {
   const plan = texture(overview.canvas);
   protectOverview(plan, overview.canvas, compact);
   plan.anisotropy = tiles.anisotropy;
-  layLamps({ map: lights, on: darkness, box, heights, cols, rows, spacing, vertical });
+  layLamps({ map: lights, on: darkness, box, heights: european ? quayHeights(heights, [...map.quays, ...map.moles], { cols, spacing, x0: X0, z0: Z0 }, { ground, unit, vertical }) : heights, cols, rows, spacing, vertical });
   const cover = plantingMask(map, models.clearings, { context: canvasContext, unit, bounds: [X0, X1, Z0, Z1] });
   const mirror = hasWater(map) && createMirror({
     box, overview: overview.canvas, heights, cols, rows, spacing, vertical, unit, compact,

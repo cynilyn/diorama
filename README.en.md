@@ -6,15 +6,17 @@ A skill for Claude Code and Codex that makes a small 3D town from one sentence. 
 
 [![Noeulpo, a town with a mountain, a railway and a harbour](https://cynilyn.github.io/diorama/noeulpo.jpg)](https://cynilyn.github.io/diorama/en.html)
 
-You can open five towns in the [demo](https://cynilyn.github.io/diorama/en.html) without installing anything.
+You can open six towns in the [demo](https://cynilyn.github.io/diorama/en.html) without installing anything.
 
 | [![Solyeoul](https://cynilyn.github.io/diorama/solyeoul.jpg)](https://cynilyn.github.io/diorama/solyeoul.html?lang=en) | [![Deulmaru](https://cynilyn.github.io/diorama/deulmaru.jpg)](https://cynilyn.github.io/diorama/deulmaru.html?lang=en) |
 |---|---|
 | Solyeoul, a mountain town in a river bend | Deulmaru, a market village among rice fields |
-| [![Fellenbruck](https://cynilyn.github.io/diorama/fellenbruck.jpg)](https://cynilyn.github.io/diorama/fellenbruck.html?lang=en) | [![Wanhoi](https://cynilyn.github.io/diorama/wanhoi.jpg)](https://cynilyn.github.io/diorama/wanhoi.html?lang=en) |
-| Fellenbruck, an old European town | Wanhoi, a city centre in the style of Hong Kong |
+| [![Fellenbruck](https://cynilyn.github.io/diorama/fellenbruck.jpg)](https://cynilyn.github.io/diorama/fellenbruck.html?lang=en) | [![Portolume](https://cynilyn.github.io/diorama/portolume.jpg)](https://cynilyn.github.io/diorama/portolume.html?lang=en) |
+| Fellenbruck, an old European town | Portolume, a harbour of the European south |
+| [![Wanhoi](https://cynilyn.github.io/diorama/wanhoi.jpg)](https://cynilyn.github.io/diorama/wanhoi.html?lang=en) | |
+| Wanhoi, a city centre in the style of Hong Kong | |
 
-You can write your request in English, and the AI answers in English. The buttons and place names in a town are in English too, unless your browser is set to Korean. The skill itself is written in Korean, though. There are three styles: Korean (the default), old European and Hong Kong. Other styles are not built in. Shop signs are in Korean, German or Chinese, depending on the style. The buttons are explained [below](#looking-around).
+You can write your request in English, and the AI answers in English. The buttons and place names in a town are in English too, unless your browser is set to Korean. The skill itself is written in Korean, though. There are three styles: Korean (the default), old European and Hong Kong. Other styles are not built in. Shop signs are in Korean, German, Italian or Chinese, depending on the style. The buttons are explained [below](#looking-around).
 
 ## Install
 

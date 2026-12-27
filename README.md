@@ -10,13 +10,15 @@
 
 [![노을포, 산과 철길과 항구가 있는 도시](https://cynilyn.github.io/diorama/noeulpo.jpg)](https://cynilyn.github.io/diorama/)
 
-설치하지 않아도 [데모](https://cynilyn.github.io/diorama/)에서 도시 다섯 개를 열어 볼 수 있다.
+설치하지 않아도 [데모](https://cynilyn.github.io/diorama/)에서 도시 여섯 개를 열어 볼 수 있다.
 
 | [![솔여울](https://cynilyn.github.io/diorama/solyeoul.jpg)](https://cynilyn.github.io/diorama/solyeoul.html) | [![들마루](https://cynilyn.github.io/diorama/deulmaru.jpg)](https://cynilyn.github.io/diorama/deulmaru.html) |
 |---|---|
 | 솔여울, 강이 휘감은 산골 | 들마루, 들 가운데의 장터 |
-| [![펠렌브루크](https://cynilyn.github.io/diorama/fellenbruck.jpg)](https://cynilyn.github.io/diorama/fellenbruck.html) | [![완호이](https://cynilyn.github.io/diorama/wanhoi.jpg)](https://cynilyn.github.io/diorama/wanhoi.html) |
-| 펠렌브루크, 유럽풍 마을 | 완호이, 홍콩풍 도심 |
+| [![펠렌브루크](https://cynilyn.github.io/diorama/fellenbruck.jpg)](https://cynilyn.github.io/diorama/fellenbruck.html) | [![포르톨루메](https://cynilyn.github.io/diorama/portolume.jpg)](https://cynilyn.github.io/diorama/portolume.html) |
+| 펠렌브루크, 유럽풍 마을 | 포르톨루메, 남유럽풍 항구 |
+| [![완호이](https://cynilyn.github.io/diorama/wanhoi.jpg)](https://cynilyn.github.io/diorama/wanhoi.html) | |
+| 완호이, 홍콩풍 도심 | |
 
 ## 설치
 

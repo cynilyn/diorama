@@ -1,4 +1,4 @@
-// Small harbours: breakwaters of concrete with tetrapods on their slopes, floating piers and the boats
+// Small harbours: breakwaters of concrete with tetrapods on their slopes, or of boulders in an old European town, floating piers and the boats
 // that lie there. The plan tells where lighthouses and piers are. A narrow strip of land between two
 // waters that leads to a lighthouse is a breakwater. The rules choose the boats.
 
@@ -6,6 +6,7 @@ import * as T from "three";
 import { addBar } from "./bars.js";
 import { inside } from "./block-paving.js";
 import { isJetty } from "./pier-gear.js";
+import { european } from "./theme.js";
 
 const REACH = 900, // metres from a lighthouse that its breakwater is followed at most
   LEADS = 450, // metres from it that some of every piece of its breakwater is within
@@ -23,8 +24,8 @@ const REACH = 900, // metres from a lighthouse that its breakwater is followed a
   LEAST = 50, // metres of a breakwater
   QUAY = 8; // metres of concrete that one walks on
 const LEGS = [[0, 1, 0], ...[0, 1, 2].map((i) => [0.943 * Math.cos((i * 2 * Math.PI) / 3), -1 / 3, 0.943 * Math.sin((i * 2 * Math.PI) / 3)])]; // of a tetrapod
-const tones = { rock: "#8f938d", block: "#b3b5ac", gap: "#5f645f", quay: "#c3c4bd", joint: "#abaca4" };
-const concrete = ["#b4b5ad", "#a3a59d", "#c0c0b8"].map((hex) => new T.Color(hex)),
+const tones = european ? { rock: "#8d8775", block: "#a9a28f", gap: "#625e52", quay: "#b8ae99", joint: "#a2977f" } : { rock: "#8f938d", block: "#b3b5ac", gap: "#5f645f", quay: "#c3c4bd", joint: "#abaca4" };
+const concrete = (european ? ["#a8a08c", "#958d7b", "#b6ae9b"] : ["#b4b5ad", "#a3a59d", "#c0c0b8"]).map((hex) => new T.Color(hex)),
   deck = new T.Color("#d5cfc0"),
   hulls = ["#f2f1ea", "#f2f1ea", "#e3e8ea", "#2f4f6d", "#3f7f86"].map((hex) => new T.Color(hex)),
   cabin = new T.Color("#dfe4e4"),
@@ -229,13 +230,52 @@ export function paintBreakwaters(ctx, list, [x, z, w, d], { unit, detailed }) {
   }
 }
 
-/** The blocks of concrete on their slopes in a rectangle, each four legs from one middle. */
+/** How far x, z is from the line between two points. */
+function gap([ax, az], [bx, bz], x, z) {
+  const [u, v] = [bx - ax, bz - az],
+    t = Math.max(0, Math.min(1, ((x - ax) * u + (z - az) * v) / (u * u + v * v || 1)));
+  return Math.hypot(ax + u * t - x, az + v * t - z);
+}
+
+/** A rough boulder with flat faces that rests at `y`. */
+function addBoulder(batch, [x, y, z], reach, turn, tone) {
+  const ring = (n, h, wide, salt) => Array.from({ length: n }, (_, i) => {
+      const a = turn + salt + (i * 2 * Math.PI) / n,
+        r = reach * wide * (0.8 + 0.4 * pick(x + i, z, salt));
+      return [x + r * Math.cos(a), y + reach * (h + 0.25 * (pick(x, z + i, salt) - 0.5)), z + r * Math.sin(a)];
+    }),
+    [low, high] = [ring(6, -0.45, 0.9, 1), ring(6, 0.35, 0.72, 1.4)],
+    top = [x + reach * 0.2 * (pick(x, z, 7) - 0.5), y + reach * 0.72, z];
+  const face = (a, b, c) => {
+    const [u, v] = [b, c].map((q) => q.map((n, k) => n - a[k])),
+      n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+      l = Math.hypot(...n) || 1,
+      k = [a, b, c].map((q) => batch.push(...q, ...n.map((m) => m / l), tone, 0, 0, -1))[0];
+    batch.index.push(k, k + 1, k + 2);
+  };
+  low.forEach((a, i) => {
+    const j = (i + 1) % 6;
+    face(a, high[i], low[j]);
+    face(low[j], high[i], high[j]);
+    face(high[i], top, high[j]);
+  });
+}
+
+/** The blocks of concrete on their slopes in a rectangle, each four legs from one middle, or boulders. */
 export function addTetrapods(batch, list, [x, z, w, d], { ground, unit }) {
   // They keep their shape instead of growing upwards like all else on the map.
   const metre = 1 / unit;
-  for (const { blocks } of list)
+  for (const { blocks, wall = [] } of list)
     for (const { x: a, z: c, size, turn, lie, up } of blocks) {
       if (a < x || a >= x + w || c < z || c >= z + d) continue;
+      if (european) {
+        // None is so large that it lies through the wall.
+        const room = wall.slice(1).reduce((least, q, i) => Math.min(least, gap(wall[i], q, a, c)), Infinity) - 0.4 * metre,
+          reach = Math.min(size * (0.4 + 0.24 * lie) * metre, room / 1.1);
+        if (reach < 0.5 * metre) continue;
+        addBoulder(batch, [a, ground(a, c) + (size * 0.18 + up * 0.7) * metre, c], reach, turn, concrete[Math.floor(pick(a, c, 3) * concrete.length)]);
+        continue;
+      }
       const tone = concrete[Math.floor(pick(a, c, 3) * concrete.length)],
         middle = [a, ground(a, c) + (size * 0.25 + up) * metre, c],
         // Half of them stand on three legs, the others were tipped over.

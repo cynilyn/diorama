@@ -2,6 +2,7 @@ import { Color } from "three";
 import { addBar } from "./bars.js";
 import { indexBoxes } from "./box-index.js";
 import { CONTACT } from "./rail-tracks.js";
+import { european } from "./theme.js";
 import { measured, pointAt } from "./trains.js";
 
 // The wires above a railway: masts of steel beside the tracks, with an arm over each of them that holds
@@ -30,6 +31,7 @@ const C = { steel: new Color("#8b9794"), arm: new Color("#6f7b79"), cup: new Col
  * `free(x, z, metres)` tells where a mast can stand, and `roofed(x, z)` where a street or a house is above the track.
  */
 export function planCatenary(tracks, { unit, level, free, roofed = () => false }) {
+  if (european) return { masts: [], spans: [], covers: () => false }; // trains run under steam there
   const masts = [],
     spans = [];
   const foot = (x, z, p) => Math.min(...p.slice(1).map((q, i) => {

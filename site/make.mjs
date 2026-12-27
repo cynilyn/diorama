@@ -24,6 +24,7 @@ export const TOWNS = [
   { id: "solyeoul", name: "솔여울", about: "600m, 강이 휘감은 산골", en: { name: "Solyeoul", about: "600 m, a mountain town in a river bend" } },
   { id: "deulmaru", name: "들마루", about: "400m, 들 가운데의 장터", en: { name: "Deulmaru", about: "400 m, a market village among rice fields" } },
   { id: "fellenbruck", name: "펠렌브루크", about: "600m, 광장과 운하가 있는 유럽풍 마을", en: { name: "Fellenbruck", about: "600 m, an old European town with a square and a canal" } },
+  { id: "portolume", name: "포르톨루메", about: "480m, 비탈에 층층이 선 남유럽풍 항구", en: { name: "Portolume", about: "480 m, a harbour of the European south on a slope" } },
   { id: "wanhoi", name: "灣海 · 완호이", about: "480m, 산과 부두 사이의 홍콩풍 도심", en: { name: "Wanhoi", about: "480 m, a city centre in the style of Hong Kong" } },
 ];
 

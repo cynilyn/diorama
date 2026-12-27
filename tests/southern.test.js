@@ -17,7 +17,8 @@ const { plan } = await import(pathToFileURL(`${example("portolume")}plan.mjs`).h
   { iconOf } = await import("#engine/sign-icons.js"),
   { addTall } = await import("#engine/tall-things.js"),
   { YARD } = await import("#engine/yard-stock.js"),
-  { moor } = await import("#engine/quays.js");
+  { moor, planQuays, quayHeights } = await import("#engine/quays.js"),
+  { addTetrapods } = await import("#engine/harbour.js");
 const n = (k) => (Math.abs(Math.sin(k * 12.9898)) * 43758.5453) % 1;
 
 test("a plan tells that its town lies in the south, and only a European one can", () => {
@@ -91,4 +92,46 @@ test("works of old have goods that nobody drives, and a chimney of brick with a 
 test("fishing boats lie at the quay, longer than the rowing boats of a canal", () => {
   const boats = moor([{ p: [[0, 0], [1, 0]] }], [], () => true, 150);
   assert.ok(boats.length > 3 && boats.every(({ long }) => long >= 9));
+});
+
+test("the light of lanterns falls on the slab of a quay, though the ground slopes away below it", () => {
+  // Land in the north, 3 m high, that falls to the water between z = -8 m and z = 0.
+  const unit = 150,
+    vertical = 1.65 / unit,
+    height = (z) => 3 * Math.max(0, Math.min(1, (-z * unit) / 8)) * vertical,
+    [cols, rows, spacing, x0, z0] = [41, 21, 5 / unit, -100 / unit, -50 / unit],
+    heights = Float32Array.from({ length: cols * rows }, (_, n) => height(z0 + Math.floor(n / cols) * spacing)),
+    before = heights.slice(),
+    quays = planQuays([{ p: [[-40 / unit, 0.5 / unit], [40 / unit, 0.5 / unit]], wide: 12 }], (x, z) => z > 0, unit, (o) => o),
+    raised = quayHeights(heights, quays, { cols, spacing, x0, z0 }, { ground: (x, z) => height(z), unit, vertical }),
+    at = (list, x, z) => list[Math.round((z / unit - z0) / spacing) * cols + Math.round((x / unit - x0) / spacing)] / vertical;
+  assert.deepEqual(heights, before, "the ground itself stays");
+  for (const x of [-35, 0, 35]) for (const z of [-5, 0]) assert.ok(at(raised, x, z) > 2.9 && at(raised, x, z) < 3.3, `${at(raised, x, z)} m at ${x}, ${z}`);
+  for (const [x, z] of [[0, 20], [0, -40], [80, -5], [-80, 0]]) assert.equal(at(raised, x, z), at(heights, x, z), `far from it, ${x}, ${z}`);
+});
+
+test("a mole of old lies behind boulders whose faces look outwards", () => {
+  const points = [], normals = [], index = [];
+  const blocks = Array.from({ length: 30 }, (_, i) => ({ x: i * 0.03, z: 0.01 * i, size: 3.3, turn: n(i) * 7, lie: n(i + 40), up: i % 3 ? 0 : 1.5 }));
+  addTetrapods({ index, push: (...o) => (normals.push(o.slice(3, 6)), points.push(o.slice(0, 3)) - 1) }, [{ blocks }], [-1, -1, 3, 3], { ground: () => 0, unit: 150 });
+  assert.equal(index.length, blocks.length * 6 * 3 * 3, "18 faces each, where a block of concrete has more");
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = index.slice(i, i + 3).map((k) => points[k]),
+      { x, z } = blocks[Math.floor(i / 54)],
+      middle = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3),
+      [u, v] = [b, c].map((p) => p.map((m, k) => m - a[k])),
+      across = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    assert.ok(Math.hypot(...normals[index[i]]) > 0.99);
+    assert.ok(across[0] * (middle[0] - x) + across[2] * (middle[2] - z) + across[1] * 0.003 > 0, `face ${i / 3} looks into its boulder`);
+    assert.ok(Math.hypot(middle[0] - x, middle[2] - z) * 150 < 3, "near its place");
+  }
+});
+
+test("no boulder lies through the wall of its mole", () => {
+  const points = [],
+    wall = [[0, 0], [1, 0]],
+    blocks = Array.from({ length: 30 }, (_, i) => ({ x: i / 30, z: (1.5 + (i % 3)) / 150, size: 3.3, turn: n(i) * 7, lie: n(i + 40), up: 0 }));
+  addTetrapods({ index: [], push: (...o) => points.push(o.slice(0, 3)) - 1 }, [{ blocks, wall }], [-1, -1, 3, 3], { ground: () => 0, unit: 150 });
+  assert.ok(points.length > 20 * 54, "most of them are there");
+  assert.ok(Math.min(...points.map(([, , z]) => z)) * 150 > 0.3, "all of them before it");
 });

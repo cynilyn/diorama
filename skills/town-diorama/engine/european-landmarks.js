@@ -74,14 +74,14 @@ function gabled(b, x, y, z, wide, high, deep, color, wall, { along = "x", ends =
   b.beam(x, y + high / 2, z, way ? long + 0.1 : 0.5, 0.22, way ? 0.5 : long + 0.1, darker(color, 0.72));
 }
 /** A lantern on an iron post. */
-function lantern(b, x, z) {
+export function lantern(b, x, z) {
   b.cylinder(x, 0.25, z, 0.14, 0.22, 0.5, IRON, 8);
   b.cylinder(x, 1.9, z, 0.05, 0.07, 3, IRON, 8, true);
   b.box(x, 3.6, z, 0.34, 0.5, 0.34, LAMP, 0, false, true);
   b.roof(x, 4, z, 0.52, 0.34, 0.52, IRON, { top: [0, 0] });
 }
 /** A round table with chairs, and an umbrella over every other one. */
-function table(b, x, z, cloth, people, turn = 0) {
+export function table(b, x, z, cloth, people, turn = 0) {
   b.cylinder(x, 0.72, z, 0.42, 0.42, 0.06, WHITE, 12, true);
   b.cylinder(x, 0.36, z, 0.04, 0.05, 0.7, IRON, 6, true);
   for (let k = 0; k < 3; k++) {
@@ -152,7 +152,7 @@ const insert = ([x, z], y) => [x, y, z];
  * is up, the coachman waits on the box, and a horse that stands for long has a blanket. After photographs in the public
  * domain of cab ranks around 1900. Heights are drawn 1.65 times as large, so that they are 0.8 of real ones here.
  */
-function cab(b, x, z, yaw, coat, paint, blanket) {
+export function cab(b, x, z, yaw, coat, paint, blanket) {
   const [c, s] = [Math.cos(yaw), Math.sin(yaw)],
     at = (along, y, across) => [x + along * c + across * s, y, z - along * s + across * c],
     block = (along, y, across, long, high, wide, tone) => b.box(...at(along, y, across), long, high, wide, tone, yaw, true),

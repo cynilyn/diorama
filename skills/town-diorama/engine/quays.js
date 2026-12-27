@@ -115,6 +115,32 @@ function frameOf([a, b, , d], unit) {
   };
 }
 
+/**
+ * The `heights` of the ground, `cols` in a row from `x0`, `z0` on, with those below the slabs of `quays` raised to
+ * their tops. The ground falls away below a slab at the water, where light of lamps would not reach that high.
+ */
+export function quayHeights(heights, quays, { cols, spacing, x0, z0 }, kit) {
+  const raised = Array.from(heights),
+    rows = heights.length / cols,
+    more = spacing * kit.unit; // so that a slab has raised ground at all corners around it
+  for (const { pieces } of quays)
+    for (const piece of pieces) {
+      const top = topOf(piece, kit),
+        [a] = piece,
+        { way: [u, v], metres, deepest } = frameOf(piece, kit.unit),
+        range = (k, from, count) => [Math.min, Math.max].map((most, i) => Math.max(0, Math.min(count - 1, Math.round((most(...piece.map((q) => q[k])) - from) / spacing) + (i ? 2 : -2)))),
+        [i0, i1] = range(0, x0, cols),
+        [j0, j1] = range(1, z0, rows);
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          const [x, z] = [(x0 + i * spacing - a[0]) * kit.unit, (z0 + j * spacing - a[1]) * kit.unit],
+            [s, t] = [x * u + z * v, z * u - x * v];
+          if (s > -more && s < metres + more && t > -more && t < deepest + more) raised[j * cols + i] = Math.max(raised[j * cols + i], top);
+        }
+    }
+  return raised;
+}
+
 /** Who sits on the slabs whose middle is `own(x, z)`. The quays of a Korean town are for work. */
 export const quayGuests = (quays, kit, own) => (european ? quays : []).flatMap(({ pieces }) => pieces.flatMap((piece) => {
   const [a, , c] = piece;

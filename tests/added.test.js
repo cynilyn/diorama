@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { helpers, names } from "./examples.mjs";
 
 /** Villages without car parks, and with fewer cars. */
-const quiet = ["fellenbruck", "markenau"];
+const quiet = ["fellenbruck", "markenau", "portolume"];
 const drawn = (...args) => promisify(execFile)(process.execPath, [fileURLToPath(new URL("added.mjs", import.meta.url)), ...args]).then(({ stdout }) => JSON.parse(stdout));
 test("nothing that the engine adds lies where it cannot", { concurrency: true }, async (t) => {
   await Promise.all([...names, ...helpers].map((name) => t.test(name, async () => {

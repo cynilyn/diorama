@@ -38,6 +38,7 @@ const { steepRoof } = await import("#engine/european-roofs.js");
 const { planRoof } = await import("#engine/roof-detail.js");
 const { iconOf } = await import("#engine/sign-icons.js");
 const { createStreetIndex } = await import("#engine/regional-streets.js");
+const { lightByLamps } = await import("#engine/lamp-light.js");
 const { addQuays, moor, planQuays, quayGuests } = await import("#engine/quays.js");
 const { quayLamps, wideOf } = await import("#engine/european-quays.js");
 const { archesOf, bridgeDetails, survey, waterBridges } = await import("#engine/bridge-detail.js");
@@ -918,6 +919,15 @@ test("phones draw the lanterns and guests of the quays as well", () => {
         Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, m), [m.elements[12], m.elements[14]])));
     const seen = guests.filter(({ x, z }) => drawn.some((q) => gap(q, [x, z]) * UNIT < 0.05));
     assert.ok(seen.length > 15, `${seen.length} of ${guests.length} guests`);
+    // The light of lamps rises from the slabs, and not from the slope below them.
+    const given = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+    lightByLamps(given);
+    const { uniforms } = given,
+      [land, { x: ox, y: oy, z: sx, w: sy }] = [uniforms.lampsGround.value.image, uniforms.lampsGroundFrame.value];
+    for (const [x, z] of quayLamps(map.quays, UNIT)) {
+      const height = T.DataUtils.fromHalfFloat(land.data[Math.round((z * sy + oy) * land.height - 0.5) * land.width + Math.round((x * sx + ox) * land.width - 0.5)]);
+      assert.ok(height > ground(x, z) + 0.05 * (1.65 / UNIT), `dark at ${x * UNIT}, ${z * UNIT}`);
+    }
     // The bulbs of the lanterns, which the shader knows by the code -3.
     const bulbs = [];
     group.traverse(({ geometry }) => {

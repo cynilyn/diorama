@@ -49,7 +49,7 @@ for (const name of ["noeulpo", "deulmaru", "solyeoul"]) {
   for (const seed of [plan.seed, 5, 6]) towns[`${name}, seed ${seed}`] = { ...plan, seed };
 }
 // The other styles. The rules of before may not have them yet.
-for (const name of ["fellenbruck", "wanhoi"]) if (existsSync(join(skill, `examples/${name}/plan.mjs`))) towns[name] = (await load(`examples/${name}/plan.mjs`)).plan;
+for (const name of ["fellenbruck", "portolume", "wanhoi"]) if (existsSync(join(skill, `examples/${name}/plan.mjs`))) towns[name] = (await load(`examples/${name}/plan.mjs`)).plan;
 towns.moeum = (await import(new URL("./towns/moeum/plan.mjs", import.meta.url).href)).plan;
 for (let n = 1; n <= 16; n++) towns[`by chance ${n}`] = free(byChance(n));
 
