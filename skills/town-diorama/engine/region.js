@@ -1289,6 +1289,7 @@ export function addRegion(scene, invalidate = () => {}) {
   protectOverview(plan, overview.canvas, compact);
   plan.anisotropy = tiles.anisotropy;
   layLamps({ map: lights, on: darkness, box, heights, cols, rows, spacing, vertical });
+  const cover = plantingMask(map, models.clearings, { context: canvasContext, unit, bounds: [X0, X1, Z0, Z1] });
   const mirror = hasWater(map) && createMirror({
     box, overview: overview.canvas, heights, cols, rows, spacing, vertical, unit, compact,
     context: canvasContext,
@@ -1303,7 +1304,7 @@ export function addRegion(scene, invalidate = () => {}) {
       }),
     ],
     woods: map.areas.filter(({ kind }) => kind === "wood").map(({ rings }) => rings),
-    trees: map.planted,
+    trees: map.planted, cover,
     water: { areas: map.areas.filter(({ kind }) => kind === "water").map(({ rings }) => rings), streams: map.streams },
   });
   const surface = terrainMaterial(plan, lights, mirror, compact);
@@ -1343,7 +1344,6 @@ export function addRegion(scene, invalidate = () => {}) {
   const tradeAt = createTrades(map, unit);
   const nobody = together([]),
     livesIn = ({ x, z }) => lives.get(`${x} ${z}`) ?? nobody;
-  const cover = plantingMask(map, models.clearings, { context: canvasContext, unit, bounds: [X0, X1, Z0, Z1] });
   const areasNear = indexBoxes(map.areas),
     onHole = (x, z) => map.golf.list.some(({ p }) => inside([p], [x, z])),
     GREEN = new Set(["park", "grass"]),

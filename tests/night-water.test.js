@@ -26,9 +26,14 @@ function context(wide, deep) {
     for (let k = 0; k < 3; k++) pixels[i + k] = ctx.globalCompositeOperation === "lighten" ? Math.max(pixels[i + k], tone[k]) : tone[k];
     pixels[i + 3] = 255;
   };
-  const each = (visit) => {
-    for (let y = 0; y < deep; y++) for (let x = 0; x < wide; x++) visit(x, y, (y * wide + x) * 4);
+  const each = (visit, [x0, x1, y0, y1] = [0, wide, 0, deep]) => {
+    for (let y = Math.max(0, y0); y < Math.min(deep, y1); y++) for (let x = Math.max(0, x0); x < Math.min(wide, x1); x++) visit(x, y, (y * wide + x) * 4);
   };
+  /** The pixels that an outline may reach. */
+  const around = () => [[0, a, e], [1, d, f]].flatMap(([k, by, more]) => {
+    const all = rings.flat().map((q) => q[k] * by + more);
+    return [Math.floor(Math.min(...all)), Math.ceil(Math.max(...all)) + 1];
+  });
   const ctx = {
     canvas: { width: wide, height: deep, pixels },
     lineWidth: 0,
@@ -37,8 +42,9 @@ function context(wide, deep) {
     beginPath: () => (rings = []),
     moveTo: (...q) => rings.push([q]),
     lineTo: (...q) => rings.at(-1).push(q),
+    arc: (x, z, r) => rings.push(Array.from({ length: 16 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 8), z + r * Math.sin((i * Math.PI) / 8)])),
     closePath() {},
-    fill: () => each((x, y, i) => rings.filter((p) => inside(p, [(x + 0.5 - e) / a, (y + 0.5 - f) / d])).length % 2 && lay(i, colour(ctx.fillStyle))),
+    fill: () => each((x, y, i) => rings.filter((p) => inside(p, [(x + 0.5 - e) / a, (y + 0.5 - f) / d])).length % 2 && lay(i, colour(ctx.fillStyle)), around()),
     // As far as the middles of the line, which is enough here.
     stroke: () => each((x, y, i) => toLine(rings[0], [(x + 0.5 - e) / a, (y + 0.5 - f) / d]).d < ctx.lineWidth / 2 && lay(i, [0, 0, 0])),
     fillRect: () => each((x, y, i) => lay(i, colour(ctx.fillStyle))),
@@ -71,6 +77,7 @@ test("the map for the water holds the height and the colour of what stands at a 
     heights: new Float32Array(cols * rows).fill(land),
     // A tower on a wider base, told in the wrong order.
     things: [{ p: square(-1, -1, 0.2), top: 60 * metre, tone: "#c08040" }, { p: square(-1, -1, 0.6), top: 20 * metre, tone: "#4060c0" }],
+    cover: (x, z) => [z < 0 && x < 1 ? 0 : 1],
     woods: [[square(1, -1, 0.5)], [square(-1, 1, 0.5)]], trees: [[1.7, 1.7]],
     water: { areas: [[square(-1.3, 1, 0.3)]], streams: [{ p: [[-2, 1.4], [0, 1.4]], w: 0.2 * 150 }] },
   });
@@ -85,18 +92,29 @@ test("the map for the water holds the height and the colour of what stands at a 
   assert.deepEqual([...at(-1, -1).slice(0, 3)], [0xc0, 0x80, 0x40]);
   near(metres(-1.4, -1), 20, 0.3, "its base");
   assert.deepEqual([...at(-1.4, -1).slice(0, 3)], [0x40, 0x60, 0xc0]);
-  near(metres(1, -1), 14, 0.3, "a wood on the ground");
+  // Bushes and crowns of all heights, where the planting mask lets trees grow, and bushes alone elsewhere.
+  const heights = (x, z, r) => Array.from({ length: 400 }, (_, i) => metres(x + r * ((i % 20) / 9.5 - 1), z + r * (Math.floor(i / 20) / 9.5 - 1)) - 6),
+    crowns = heights(1.24, -1, 0.22);
+  assert.ok(Math.min(...crowns) > 1 && Math.min(...crowns) < 4 && Math.max(...crowns) > 9 && Math.max(...crowns) < 11.3, `${Math.min(...crowns)} to ${Math.max(...crowns)} m`);
+  assert.ok(Math.max(...heights(0.75, -1, 0.2)) < 2.2, "a bay in the wood");
   near(metres(1, 1), 6, 0.3, "the open ground");
   assert.deepEqual([...at(1, 1).slice(0, 3)], [0x87, 0x9d, 0x5d]);
   assert.equal(map.colorSpace, T.SRGBColorSpace);
   // A wood drawn across a lake and a stream grows beside them.
-  near(metres(-0.7, 1), 14, 0.3, "the wood at the lake");
+  assert.ok(Math.max(...heights(-0.75, 1, 0.2)) > 7, "the wood at the lake");
   near(metres(-1.3, 1), 6, 0.3, "the lake");
   near(metres(-0.7, 1.4), 6, 0.3, "the stream");
   near(metres(1.7, 1.7), 12, 0.3, "a tree");
   // Only buildings have windows, whatever colour they or the ground have.
   const built = (x, z) => walls.image.data[Math.floor((z * frame.w + frame.y) * side) * side + Math.floor((x * frame.z + frame.x) * side)];
   assert.deepEqual([[-1, -1], [-1.4, -1], [1, -1], [1, 1], [-1.3, 1]].map(([x, z]) => built(x, z)), [255, 255, 0, 0, 0]);
+});
+
+test("the image of a thing fades away from the shore, further out for a flat view and at night", () => {
+  const [, reach] = mirrorFragment(false).match(/float reach=(.+?);/),
+    metres = (climb, darkness = 0) => 150 * new Function("climb", "darkness", "clamp", `return ${reach}`)(climb, darkness, (n, a, b) => Math.min(b, Math.max(a, n)));
+  assert.ok(metres(0.84) > 25 && metres(0.84) < 45, `${metres(0.84)} m at 40 degrees`);
+  assert.ok(metres(0.36) > 2 * metres(0.84) && metres(0.84, 1) > 1.8 * metres(0.84));
 });
 
 test("only a town with water looks into it, and phones with fewer steps", () => {

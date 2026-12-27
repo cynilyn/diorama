@@ -17,10 +17,10 @@ for (const { name, order, model, town: own, page, what } of JSON.parse(readFileS
   const town = join(to, name);
   mkdirSync(town, { recursive: true });
   for (const file of readdirSync(own)) if (code.test(file) || file === "models") cpSync(join(own, file), join(town, file), { recursive: true });
-  // They name the copy of the skill that they were made with.
+  // They name the copy of the skill that they were made with, which was called diorama until 2026-12-27.
   for (const file of readdirSync(town)) if (code.test(file)) {
     const text = readFileSync(join(town, file), "utf8");
-    writeFileSync(join(town, file), text.replace(/"[^"]*skills\/town-diorama\/maker\//g, '"#maker/').replace(/"[^"]*\.(claude|agents)\/skills\/town-diorama\//g, `"${skill.replaceAll("\\", "/")}/`));
+    writeFileSync(join(town, file), text.replace(/"[^"]*skills\/(?:town-)?diorama\/maker\//g, '"#maker/').replace(/"[^"]*\.(claude|agents)\/skills\/(?:town-)?diorama\//g, `"${skill.replaceAll("\\", "/")}/`));
   }
   const { status, stdout, stderr } = spawnSync(process.execPath, [join(skill, "tools/build.mjs"), town], { encoding: "utf8" });
   console.log(`${name}: ${(status ? stderr || stdout : stdout).trim().split("\n").slice(1).join(" ")}`);

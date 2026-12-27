@@ -5,8 +5,13 @@ import { DataTexture, LinearFilter, RedFormat, SRGBColorSpace, Vector4 } from "t
 // stands at each place, and the water follows its reflected line of sight over this map until it
 // meets something. Only pixels of water pay for it, and a town without water makes no map.
 
-const TREES = 8, // metres of a wood, and of a single tree
-  SINGLE = 6;
+const TREES = 11, // metres of the highest tree of a wood, and of a single one
+  SINGLE = 6,
+  BUSHES = 0.16, // how high the bushes between the trees of a wood are, as a share of its highest one
+  CROWN = { apart: 5.5, least: 0.42, r: [2.4, 4.4] }; // metres from one tree to the next, how high the lowest one is, and the radii of their crowns
+// How far from the shore the image of what stands there reaches, in units, the first half of it clearly, for a view at 45 degrees.
+// A longer one ends as a hard edge in the middle of a river, and that of a tower behind other houses floats there by itself.
+const FADE = 0.22;
 
 /** Whether a town has any water to look into. */
 export const hasWater = ({ areas, streams }) => streams.length > 0 || areas.some(({ kind }) => kind === "water");
@@ -14,9 +19,10 @@ export const hasWater = ({ areas, streams }) => streams.length > 0 || areas.some
 /**
  * The uniforms of the shader below. `overview` is the painted ground of `box`, `things` are
  * outlines { p, top, tone }, `top` in units, `woods` have `rings`, `trees` are places [x, z], and
- * `water` { areas, streams } is where none of them grow. `context(w, h)` makes a canvas.
+ * `water` { areas, streams } is where none of them grow. `cover(x, z)` tells first how much of a wood stands at a
+ * place, see planting-mask.js. `context(w, h)` makes a canvas.
  */
-export function createMirror({ box: [x, z, w, d], overview, things, woods, trees, water, heights, cols, rows, spacing, vertical, unit, context, compact }) {
+export function createMirror({ box: [x, z, w, d], overview, things, woods, trees, water, cover = () => [1], heights, cols, rows, spacing, vertical, unit, context, compact }) {
   const long = compact ? 512 : 1024,
     [wide, deep] = [w, d].map((n) => Math.round((long * n) / Math.max(w, d))),
     high = things.reduce((most, { top }) => Math.max(most, top), heights.reduce((a, b) => Math.max(a, b), 0) + TREES * vertical),
@@ -49,7 +55,27 @@ export function createMirror({ box: [x, z, w, d], overview, things, woods, trees
     }
   };
   const [wood, tree] = [TREES, SINGLE].map((n) => byte(n * vertical));
-  for (const rings of woods) fill(rings, [green, `rgb(0,${wood},0)`]);
+  // Crowns of their own, and not one slab: its image had straight edges.
+  green.globalCompositeOperation = "lighten";
+  for (const rings of woods) {
+    fill(rings, [green, `rgb(0,${Math.round(wood * BUSHES)},0)`]);
+    const [us, vs] = [0, 1].map((k) => rings[0].map((q) => q[k])),
+      step = CROWN.apart / unit;
+    for (let u = Math.max(x, Math.min(...us)); u < Math.min(x + w, Math.max(...us)); u += step)
+      for (let v = Math.max(z, Math.min(...vs)); v < Math.min(z + d, Math.max(...vs)); v += step) {
+        const [a, b, c] = [1, 2, 3].map((k) => { const n = Math.sin(u * 127.1 * k + v * 311.7) * 43758.5453; return n - Math.floor(n); }),
+          at = [u + a * step, v + b * step];
+        if (cover(...at)[0] <= 0.6) continue;
+        const r = (CROWN.r[0] + (CROWN.r[1] - CROWN.r[0]) * c) / unit;
+        // Highest in its middle.
+        for (const [share, wide] of [[0.62, 1], [0.86, 0.72], [1, 0.4]]) {
+          green.fillStyle = `rgb(0,${Math.round(wood * (CROWN.least + (1 - CROWN.least) * c) * share)},0)`;
+          green.beginPath();
+          green.arc(...at, r * wide, 0, 7);
+          green.fill();
+        }
+      }
+  }
   const r = 2.4 / unit;
   for (const [u, v] of trees) fill([[0, 1, 2, 3, 4, 5].map((k) => [u + r * Math.cos(k * 1.047), v + r * Math.sin(k * 1.047)])], [green, `rgb(0,${tree},0)`]);
   // A wood may be drawn across a lake or a stream, but it does not grow there.
@@ -71,7 +97,7 @@ export function createMirror({ box: [x, z, w, d], overview, things, woods, trees
     const leaves = grown[i + 3] > 127 ? grown[i + 1] : 0,
       land = level[i + 2] + leaves;
     if (level[i] > land) walls[i / 4] = 255;
-    else if (leaves) image.set(leaves * 2 > wood + tree ? [0x3f, 0x6a, 0x35] : [0x4d, 0x7d, 0x3c], i);
+    else if (leaves) image.set(leaves > tree ? [0x34, 0x59, 0x2e] : [0x3f, 0x6a, 0x35], i); // the side towards the water lies in the shade
     image[i + 3] = Math.max(level[i], land);
   }
   // Phones free their pixels late otherwise.
@@ -147,14 +173,17 @@ export const mirrorFragment = (compact) => `
       float built=step(.5,textureLod(mirrorWalls,(vPlan+course*(to+.01))*mirrorFrame.zw+mirrorFrame.xy,0.).r);
       // Rows of windows, as dark bands by day. After dark some of them are lit.
       float row=smoothstep(.25,.4,fract(up/3.3))*built;
-      seen=met.rgb*(above+directionalLights[0].color*.5)*RECIPROCAL_PI*(1.-.3*row);
+      vec3 image=met.rgb*(above+directionalLights[0].color*.5)*RECIPROCAL_PI*(1.-.3*row);
       if(darkness>0.){
         vec2 pane=floor(vec2(dot(spot,vec2(-course.y,course.x))/3.4,up/3.3));
         vec3 n=fract(pane.xyx*vec3(.1031,.1030,.0973));
         n+=dot(n,n.yzx+33.33);
         float lit=step(.6,fract((n.x+n.y)*n.z));
-        seen+=mix(vec3(1.,.72,.4),vec3(.85,.9,1.),step(.75,fract(n.x*7.)))*row*(.12+.24*smoothstep(.25,.7,foot)+.6*lit*(1.-smoothstep(.25,.7,foot)))*darkness;
+        image+=mix(vec3(1.,.72,.4),vec3(.85,.9,1.),step(.75,fract(n.x*7.)))*row*(.12+.24*smoothstep(.25,.7,foot)+.6*lit*(1.-smoothstep(.25,.7,foot)))*darkness;
       }
+      // The flatter the view, the further an image reaches, and lights after dark reach further than walls.
+      float reach=${FADE.toFixed(2)}/clamp(climb,.25,1.4)*(1.+darkness);
+      seen=mix(image,seen,smoothstep(.35*reach,reach,to));
     }
     // Water mirrors more the flatter it is looked at.
     float sheen=wet*(.24+.6*pow(1.-clamp(-look.y,0.,1.),2.));

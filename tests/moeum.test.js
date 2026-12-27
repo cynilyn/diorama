@@ -192,7 +192,7 @@ test("an outline grows by as much on every side, and has no spikes", () => {
   assert.deepEqual(complete(plain({ ranges: [[...ring, ring[0]]] })).ranges, [ring]);
 });
 
-test("a power line hangs on pylons that stand free, and goes on beyond the town", () => {
+test("a power line hangs on pylons that stand free, the last ones at the edge of the town", () => {
   const { pylons, spans } = map.wires,
     [{ p }] = plan.powerLines;
   assert.equal(pylons.length, p.length);
@@ -207,6 +207,22 @@ test("a power line hangs on pylons that stand free, and goes on beyond the town"
   assert.match(told([[-250, 60], [-60, 60], [250, 60]], { playgrounds: [[-60, 60]] }), /pylon at \[-60, 60\] lies on a playground/);
   assert.throws(() => told([[-250, 60], [250, 60]]), /500 m apart. It takes 60 to 450/);
   assert.throws(() => complete(plain({ powerLines: [{ p: [[0, 0], [200, 0]], kv: 100 }] })), /154 or 345/);
+  // No wire ends in the air, whichever way the line leads out, and completing the plan again changes nothing.
+  const lines = (line, size = 500) => {
+    const it = complete(plain({ size, powerLines: [{ p: line }], zoneAt: () => "farm", streets: [{ kind: "minor", p: [[0, -250], [0, 250]] }] }));
+    assert.deepEqual(complete(it).powerLines, it.powerLines);
+    return it.powerLines.map(({ p }) => p);
+  };
+  const edge = (q) => 250 - Math.max(...q.map(Math.abs));
+  for (const line of [[[-400, 60], [-60, 60], [350, 60]], [[-400, 100], [-200, 100], [-20, 100], [180, 300]], [[-290, 40], [-60, -290]], [[-300, 0], [-100, 90], [100, 90], [205, 90], [300, 90]]]) {
+    const [p, ...more] = lines(line);
+    assert.equal(more.length, 0);
+    for (const q of [p[0], p.at(-1)]) assert.ok(edge(q) > 9 && edge(q) < 50, `${q} of ${JSON.stringify(line)}`);
+    p.forEach((q, i) => i && assert.ok(Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) >= 60));
+  }
+  for (const line of [[[220, 120], [550, 120]], [[300, 0], [300, 200]]]) assert.throws(() => lines(line), /no two pylons in the town/);
+  assert.equal(lines([[150, 120], [550, 120]])[0].length, 2);
+  assert.deepEqual(lines([[-150, 60], [150, 60]]), [[[-150, 60], [150, 60]]], "one that stays in the town is left alone");
   const { buildings } = layOut(plain({ powerLines: [{ p: [[-250, 60], [-60, 60], [250, 60]] }] }));
   assert.ok(buildings.length > 20);
   for (const { p: ring } of buildings) assert.ok(!inside(ring, [-60, 60]) && ring.every((q) => Math.hypot(q[0] + 60, q[1] - 60) > 3.2));

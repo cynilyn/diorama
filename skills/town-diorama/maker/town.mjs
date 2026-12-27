@@ -19,7 +19,7 @@ import { hilled, withHills } from "./hills.mjs";
 import { idleGround } from "./idle.mjs";
 import { infill } from "./infill.mjs";
 import { lotsOf, roomOn, shaped } from "./lots.mjs";
-import { withHalls, withRangeParks } from "./annexes.mjs";
+import { withHalls, withLastPylons, withRangeParks } from "./annexes.mjs";
 import { rowsOf } from "./rows.mjs";
 import { alongStreets, greensOf, ledOn } from "./settle.mjs";
 import { steepParts, TILLED } from "./slopes.mjs";
@@ -282,7 +282,7 @@ export function complete(plan) {
   all.streets = all.streets.map((street) => (isInner(street, all.zoneAt) ? { ...street, straight: true } : street));
   const laid = ledOn(withStations(all));
   settleLandmarks(laid);
-  const made = withHalls(withRangeParks(alongStreets(hilled(graded(withHills(laid))))));
+  const made = withHalls(withRangeParks(withLastPylons(alongStreets(hilled(graded(withHills(laid)))))));
   completed.add(made);
   return made;
 }

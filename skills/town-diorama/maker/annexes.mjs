@@ -1,15 +1,18 @@
 // What belongs to a place although nobody thinks of telling it. A subway station is four stairs beside a
 // street, which nobody finds from above, so a hall with a small square stands beside it. And whoever plays at
-// a driving range comes by car, so it has a car park at a street.
+// a driving range comes by car, so it has a car park at a street. A power line that leads out of the town ends
+// at its edge, and there it hangs on a last pylon instead of in the air.
 import { pavementOf, ROAD_METRES } from "../engine/road-metres.js";
-import { along, between, curve, gap, inside, lengthOf, meet, middleOf, toLine } from "./geometry.mjs";
+import { along, between, curve, gap, inside, lengthOf, meet, middleOf, rectangle, toLine, withinSquare } from "./geometry.mjs";
 import { lightsOf } from "./stops.mjs";
-import { called, hallOf, thingsOf } from "./taken.mjs";
+import { called, hallOf, PYLON_ROOM, thingsOf } from "./taken.mjs";
 import { carParkWays } from "./ways-in.mjs";
 
 const HALL = { sizes: [[26, 14, 8], [18, 11, 6], [14, 10, 4]], beside: 2, high: 6, reach: 96, step: 6, rise: 1.6, less: 24, away: 36 }; // metres: along and away from the street and before it, to the next, up, and along the street from the station. Then how much further off it may lie to be of the next larger size, and to show its front
 const SEEN = [0.42, 0.91]; // where a town is looked at from at first, so that a hall with its back there shows neither its doors nor its name
 const PARK = { sizes: [[34, 17], [24, 17]], off: 12.5, near: 30, step: 6, street: 22, rise: 2.5, lane: { most: 90, w: 5.5, steep: 0.14 } }; // `lane` leads to one that lies further off
+const LAST = { in: 2, step: 4, aside: [0, -8, 8, -16, 16, -24, 24], span: [60, 450], most: 0.6, rise: 9, near: 20 }; // metres of the last pylon of a power line: from its ground to the edge, between two places to try along the line and beside it, to the next pylon, what share of the way there it may move in, how much its feet differ in height, and how close to the edge a pylon is the last one itself
+const FIELDS = new Set(["wood", "farmland", "park"]); // areas that a pylon may stand in
 const BUILT = new Set(["old", "village", "centre", "villa", "hill", "waterfront", "station", "yard"]); // zones that have room for a hall between their houses
 const NONE = new Set(["wood", "estate", "school"]); // and those without room for a car park of others
 
@@ -18,9 +21,9 @@ const drawn = ({ straight, p }) => (straight ? p : curve(p));
 const streetsOf = (plan) => plan.streets.map((street) => ({ ...street, p: drawn(street), w: street.w ?? ROAD_METRES[street.kind], room: (street.w ?? ROAD_METRES[street.kind]) / 2 + pavementOf(street) }));
 
 /** Tells for outlines whether nothing else of a plan lies there and the ground is level but for `rise` metres. */
-function freeIn(plan, streets) {
+function freeIn(plan, streets, soft = new Set()) {
   const things = thingsOf(plan, streets),
-    areas = plan.areas.filter(({ kind }) => !["grass", "residential", "commercial"].includes(kind)).map(({ ring }) => ring),
+    areas = plan.areas.filter(({ kind }) => !["grass", "residential", "commercial"].includes(kind) && !soft.has(kind)).map(({ ring }) => ring),
     half = plan.size / 2 - 3;
   return (ring, rise) => {
     if (!ring.every((q) => q.every((n) => Math.abs(n) < half))) return false;
@@ -70,6 +73,61 @@ export function withHalls(plan) {
     if (best) sites.push(best.site);
   }
   return sites.length > plan.sites.length ? { ...plan, sites } : plan;
+}
+
+/**
+ * The plan with its `powerLines` as far as they lie in the town. Where one leads out of it a last pylon stands at the
+ * edge. If the pylon before is too close to it that one moves there, and if there is no room the line ends at it.
+ */
+export function withLastPylons(plan) {
+  const half = plan.size / 2,
+    beyond = (q) => q.some((n) => Math.abs(n) > half);
+  if (!plan.powerLines.some(({ p }) => p.some(beyond))) return plan;
+  const streets = streetsOf(plan),
+    powerLines = [];
+  for (const [n, line] of plan.powerLines.entries()) {
+    if (!line.p.some(beyond)) {
+      powerLines.push(line);
+      continue;
+    }
+    const before = powerLines.length,
+      room = PYLON_ROOM[line.kv ?? 154],
+      parts = withinSquare(line.p, half),
+      others = [...powerLines, ...plan.powerLines.slice(n + 1), { ...line, p: line.p.filter((q) => !beyond(q)) }],
+      free = freeIn({ ...plan, powerLines: others.filter(({ p }) => p.length) }, streets, FIELDS),
+      own = (q) => line.p.some((o) => gap(o, q) < 0.01);
+    /** The pylon for the end `q` of a part towards `next`, as close to the edge as there is room, or null. `far` is the one that it is linked to. */
+    const last = (q, next, far = next) => {
+      const l = gap(q, next),
+        u = [0, 1].map((k) => (next[k] - q[k]) / l);
+      for (let s = LAST.in; s <= Math.max(LAST.in, l * LAST.most); s += LAST.step)
+        for (const t of LAST.aside) {
+          const at = [0, 1].map((k) => {
+            const m = q[k] + u[k] * s + [-u[1], u[0]][k] * t, most = half - 3 - room / 2 - 0.1;
+            return Math.round(Math.max(-most, Math.min(most, m)) * 10) / 10;
+          });
+          if (gap(at, far) < LAST.span[0] || gap(at, far) > LAST.span[1] || !free(rectangle(...at, room, room), LAST.rise)) continue;
+          return at;
+        }
+      return null;
+    };
+    /** A part whose first place gets its pylon. */
+    const ended = ([q, ...p]) => {
+      if (own(q)) return [q, ...p];
+      const at = last(q, p[0]);
+      if (at) return [at, ...p];
+      const moved = p.length > 1 && gap(q, p[0]) > LAST.near && gap(q, p[0]) < LAST.span[0] + LAST.near && last(q, p[0], p[1]);
+      return moved ? [moved, ...p.slice(1)] : p;
+    };
+    for (const part of parts) {
+      const p = ended(part);
+      if (p.length < 2) continue;
+      const q = ended(p.reverse()).reverse();
+      if (q.length > 1) powerLines.push({ ...line, p: q });
+    }
+    if (powerLines.length === before) throw new Error(`The power line from [${line.p[0].map(Math.round).join(", ")}] has no two pylons in the town, which reaches ${half} m from its middle to each side, so that no wire can hang there. Lead it across a corner or along a side of the town, with a pylon ${LAST.span[0] + LAST.near} m or more within the edge.`);
+  }
+  return { ...plan, powerLines };
 }
 
 /** The plan with a car park for each of its `ranges` that has none beside it. */
