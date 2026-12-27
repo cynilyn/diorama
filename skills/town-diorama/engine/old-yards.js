@@ -144,6 +144,11 @@ export function planOldYards({ buildings, roads }, { unit, vertical, ground, wet
         const k = far.indexOf(Math.min(...far));
         gates.push({ side: Math.max(0, k), s: sides[Math.max(0, k)].l / 2, wide: OPEN, way: false });
       }
+      // One goes into a temple through the gate that is closest to a street.
+      if (main.known.tag === "temple") {
+        const away = ({ side, s }) => Math.min(1e5, ...streets.map(({ p }) => foot(p, ...on(sides[side], s, 2))));
+        gates.sort((a, b) => away(a) - away(b));
+      }
       const inYard = (x, z, metres) => group.every(({ p }) => !inside([p], [x, z]) && foot([...p, p[0]], x, z) * unit > metres),
         toGates = (q) => Math.min(...gates.map(({ side, s }) => Math.hypot(...on(sides[side], s).map((v, i) => v - q[i]))));
       const corners = [[s0 + 2.2, t0 + 1.7], [s1 - 2.2, t0 + 1.7], [s1 - 2.2, t1 - 1.7], [s0 + 2.2, t1 - 1.7]].map((q) => at(...q))
@@ -254,7 +259,7 @@ export function addOldYards(batch, yards, { ground, unit, vertical, compact = fa
   function stonePagoda(q, way) {
     const base = levelAt(q, 1.1),
       put = (wide, low, high, color = C.granite) => box(q, way, wide, wide, base, low, high, color);
-    put(2.2, -0.6, 0.2, C.shade);
+    put(2.2, -1, 0.2, C.shade); // deep enough for a yard on a steep slope
     put(1.8, 0.2, 0.75);
     put(2, 0.75, 0.88, C.shade);
     put(1.45, 0.88, 1.5);

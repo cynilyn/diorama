@@ -10,7 +10,7 @@ const known = [
   ["공설운동장", "arena", 2, 18, 88, 72, "open"], ["버스터미널", "terminal", 2, 12, 70, 40], ["모음대학", "campus", 2, 20, 56, 30],
   ["민속마을", "hanok", 0, 5, 12, 9, "straw"], ["모음병원", "hospital", 2, 34, 56, 36],
 ];
-/** The smaller places, which share their blocks: name, kind, middle, height, width and depth, and the ground that is kept, by its middle. */
+/** The smaller places, which share their blocks: name, kind, middle, height, width and depth, the ground that is kept, by its middle, and the look. */
 const small = [
   ["모음소방서", "fire", [262, -26], [11, 30, 14], [262, -29, 42, 34]], ["모음주차타워", "parkingtower", [222, -27], [30, 8, 16], [222, -30, 24, 34]],
   ["새싹어린이집", "kindergarten", [270, 208], [7, 26, 11], [270, 202, 34, 28]], ["모음탕", "bath", [231, 203], [10, 17, 13], [231, 200, 26, 24]],
@@ -18,6 +18,7 @@ const small = [
   ["모음공영주차장", "parkingdeck", [82, 205], [9.3, 26, 16], [82, 202, 30, 28]],
   ["모음우체국", "post", [238, 76], [7, 15, 10], [238, 74, 26, 21]], ["모음지구대", "police", [268, 76], [7, 15, 10], [268, 74, 26, 21]],
   ["모음마을회관", "hall", [262, 42], [4, 16, 9], [262, 45, 28, 24]],
+  ["모음객사", "hanok", [226, 12], [5, 14, 8], [226, 12, 28, 24], "house"],
   ["모음빌딩 신축", "construction", [240, 146], [24, 34, 28], [240, 149, 44, 42]],
 ];
 /** sport, width, depth. Several small courts share a block. */
@@ -59,7 +60,7 @@ export const plan = {
       keep: rectangle(x, z, 94, 86), known: look ? [name, kind, look] : [name, kind],
       buildings: (look === "straw" ? homes : [[0, 0]]).map(([a, b]) => ({ p: rectangle(x + a, z + b, wide, deep), h, type })),
     };
-  }), ...small.map(([name, kind, at, [h, wide, deep], keep]) => ({ keep: rectangle(...keep), known: [name, kind], buildings: [{ p: rectangle(...at, wide, deep), h, type: 2 }] }))],
+  }), ...small.map(([name, kind, at, [h, wide, deep], keep, look]) => ({ keep: rectangle(...keep), known: look ? [name, kind, look] : [name, kind], buildings: [{ p: rectangle(...at, wide, deep), h, type: kind === "hanok" ? 0 : 2 }] }))],
   pitches: fields.flatMap((courts, i) => courts.map(([sport, wide, deep, a, b]) => { const [x, z] = block(at + i); return [x + a, z + b, sport, wide, deep, 0]; })),
   tall: [["chimney", 13, 0, 45], ["silo", 14, 0, 20], ["watertower", 17, 0, 24]].map(([kind, i, ...size]) => [kind, ...block(i), ...size]),
   areas: [{ kind: "cemetery", ring: rectangle(...block(18), 70, 56) }, { kind: "hospital", ring: rectangle(...block(7), 94, 86) }],

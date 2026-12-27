@@ -90,7 +90,7 @@ test("a plan is refused if a part is missing, unknown, or of a kind that nobody 
   refused({ river: [] }, /`river`, which means nothing/);
   refused({ size: 200 }, /300 to 1500/);
   refused({ sites: [{ known: ["큰집", "castle"], keep: [], buildings: [] }] }, /"castle".*"store"/);
-  refused({ sites: [{ known: ["큰집", "market", "straw"], keep: [], buildings: [] }] }, /"straw" is no look of the kind "market".*"straw" or "temple" for "hanok"/);
+  refused({ sites: [{ known: ["큰집", "market", "straw"], keep: [], buildings: [] }] }, /"straw" is no look of the kind "market".*"straw" or "temple" or "house" for "hanok"/);
   for (const known of [[undefined, "church"], [119, "church"]]) refused({ sites: [{ known, keep: [], buildings: [] }] }, /`known` of a site is \["name", "kind"\].*not \[(null|119),"church"\]/);
   refused({ sites: [{ known: ["church"], keep: [], buildings: [] }] }, /a known of the kind "undefined"/);
   refused({ sites: [{ known: [119, "church"], keep: [], buildings: [] }] }, /its name is written on the building/);

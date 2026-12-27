@@ -29,17 +29,18 @@ export function createOffices({ C, unit, vertical, ground, compact, levelOf, way
     band(t, front, mark);
     girdle(t, t.tall - 0.3, t.tall + 0.05, 0.12, parts.trim, { top: t.b.tones.roof });
     // The fin is what one looks for from the end of the street.
-    t.block(side, end - 0.9, end + 0.9, -0.6, 0.55, -0.4, t.tall + 2.4, mark);
+    t.block(side, end - 0.9, end + 0.9, -0.6, 0.55, t.deep, t.tall + 2.4, mark); // down to the lowest ground
     t.block(side, end - 0.55, end + 0.55, 0.5, 0.62, t.tall + 0.5, t.tall + 1.6, C.white);
   }
   function postNear(t, front, shrubs) {
     const { side, s, length, free } = front,
-      { mark } = t.b.tones,
-      base = wayIn(t, { ...front, free: Math.min(free, 4.5) }, { half: Math.min(2.2, length / 2 - 2.4), tall: 2.65, deep: 1.7, posts: 0, color: t.b.tones.parts.trim });
+      { mark } = t.b.tones;
+    wayIn(t, { ...front, free: Math.min(free, 4.5) }, { half: Math.min(2.2, length / 2 - 2.4), tall: 2.65, deep: 1.7, posts: 0, color: t.b.tones.parts.trim });
     // Letter boxes for this town and for the others.
     if (free > 2.2) for (const m of [3.5, 4.2]) {
       const at = s + (t.seed < 0.5 ? 1 : -1) * m;
       if (at < 0.5 || at > side.l * unit - 0.5) continue;
+      const base = level(t, side, at, 0.95);
       t.block(side, at - 0.27, at + 0.27, 0.7, 1.2, -0.3, 1.25, mark, { base });
       if (!compact) t.block(side, at - 0.2, at + 0.2, 1.18, 1.23, 0.88, 0.98, C.dark, { base });
     }
@@ -89,7 +90,9 @@ export function createOffices({ C, unit, vertical, ground, compact, levelOf, way
       eave = eaveOf(t),
       across = Math.min(...t.sides.map((o) => o.l)) * unit;
     t.batch.add(t.b.p, t.foot, t.up(eave), (t.up(eave) - t.foot) / vertical, wall, roof, SOLID, { finish: FINISH.clad, style: t.b.clad });
-    gable(t, { eave, rise: Math.min(3.2, across * 0.26), over: 0.8, clad: t.b.clad });
+    // A gable spans a rectangle only. Over any other outline the roof is flat.
+    if (t.b.p.length === 4) gable(t, { eave, rise: Math.min(3.2, across * 0.26), over: 0.8, clad: t.b.clad });
+    else girdle(t, eave - 0.25, eave + 0.1, 0.3, parts.trim, { top: roof });
     for (const o of t.sides) {
       const l = o.l * unit,
         count = Math.max(1, Math.floor((l - 1.2) / (compact ? 5.6 : 3.4)));
@@ -100,7 +103,7 @@ export function createOffices({ C, unit, vertical, ground, compact, levelOf, way
       }
     }
     // The mast with its horns stands at the end of the front. Whoever comes to the village hears of it.
-    const end = t.seed < 0.5 ? 0.6 : side.l * unit - 0.6,
+    const end = front.start + (t.seed < 0.5 ? 0.6 : front.length - 0.6),
       out = 1.5,
       top = 9;
     if (front.free < 2.6) return;

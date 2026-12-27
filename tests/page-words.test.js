@@ -47,7 +47,7 @@ test("the address keeps the language and the view beside each other", () => {
 });
 
 test("places have English names without a word in the plan", () => {
-  const places = { 광장: "Square", "시장 광장": "Market square", 남문: "South gate", "영주의 성": "Lord's castle", "역 앞 광장": "Station square", "학교 앞": "By the school", 강다리: "River bridge", 은행나무길: "Ginkgo tree road", 소나무: "Pine tree", 국제공항: "International airport", "성 니콜라스 성당": "St Nikollaseu church", "교회와 여관": "Church and inn", "언덕 위 교회": "Church above the hill", "역 뒤": "Behind the station", "학교 옆": "Beside the school", 회의: "Hoeui", 한마음아파트: "Hanmaeum apartments" };
+  const places = { 광장: "Square", "시장 광장": "Market square", 남문: "South gate", "영주의 성": "Lord's castle", "역 앞 광장": "Station square", "학교 앞": "By the school", 강다리: "River bridge", 은행나무길: "Ginkgo tree road", 금산사: "Geumsansa", 산사: "Mountain temple", 우체국: "Post office", 파출소: "Police box", 소나무: "Pine tree", 국제공항: "International airport", "성 니콜라스 성당": "St Nikollaseu church", "교회와 여관": "Church and inn", "언덕 위 교회": "Church above the hill", "역 뒤": "Behind the station", "학교 옆": "Beside the school", 회의: "Hoeui", 한마음아파트: "Hanmaeum apartments" };
   assert.deepEqual(named("가", "a", Object.keys(places)).places, Object.values(places));
   for (const { name } of Object.values(LANDMARKS)) assert.doesNotMatch(named("가", "a", [name]).places[0], /Gwang|Yebae|Pung/, name);
 });

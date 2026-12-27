@@ -83,10 +83,10 @@ function sound({ position, normal, facade, span, index }, what) {
   assert.equal(away, 0, `${what}: ${away} triangles face away`);
 }
 /** Everything that is drawn of a map of a few buildings: what shows from afar and close up. */
-function draw(map, { ground = () => 0, compact = false } = {}) {
+function draw(map, { ground = () => 0, compact = false, told } = {}) {
   const f = createFacades({ ground, ...metre });
   dressKnown(map.buildings);
-  const known = createKnown(map, { ground, ...metre, seat: f.seat, sidesOf: f.sidesOf, compact }),
+  const known = createKnown(map, { ground, ...metre, seat: f.seat, sidesOf: f.sidesOf, compact, names: told }),
     [far, near] = [newBatch(), newBatch()],
     whole = map.buildings.filter((b) => known.seen(b) && known.shape(far, b));
   return { known, far, near, whole, ...known.near(near, map.buildings) };
@@ -557,6 +557,23 @@ test("a post office, a police box and a village hall are told apart from afar, a
   const red = small("post", [15, 10], 7),
     mark = red.b.tones.marks?.[0] ?? red.b.tones.mark;
   assert.ok(red.seen.some(({ y, color }) => y > red.b.h + 2 && color === mark.getHexString()), "a red fin over the roof");
+  assert.deepEqual([...new Set(red.close.filter(({ y, z, color }) => color === mark.getHexString() && y > 0.8 && y < 1.4 && z > red.front + 0.6 && z < red.front + 1.3).map(({ x }) => Math.round(Math.abs(x) * 10)))].sort(), [32, 38, 39, 45], "two letter boxes");
+  for (const kind of ["post", "police", "hall"]) {
+    const own = [house(lay(block(16, 10)), 7)],
+      { names } = draw(mapOf(own, [placeOf(kind, own, [0])], [road([[-300, 27], [300, 27]], "secondary", 12)]), { told: ["들마루"] });
+    assert.ok(names.length === 1 && names[0].word === "들마루" && names[0].wide > 4 && names[0].y > 2.5 && names[0].y < 4, `${kind}: its name ${JSON.stringify(names.map(({ word, wide, y }) => [word, wide, y]))}`);
+  }
+  assert.ok(red.seen.some(({ y, z, color }) => color === mark.getHexString() && y > 4 && y < 4.5 && z > red.front && z < red.front + 0.3), "on a red band");
+  // On a slope along its front the fin and the boxes reach the ground.
+  for (const tilt of [-0.1, 0.1]) {
+    const ground = (x) => tilt * x * UNIT * VERTICAL,
+      hill = small("post", [15, 10], 7, { ground }),
+      over = ({ x, y }) => y - tilt * x,
+      own = (list, z0, z1) => list.filter(({ z, color }) => color === mark.getHexString() && z > hill.front + z0 && z < hill.front + z1);
+    const columns = new Map();
+    for (const o of [...own(hill.seen, 0.5, 0.6), ...own(hill.close, 1.15, 1.25)]) columns.set(o.x.toFixed(2), Math.min(columns.get(o.x.toFixed(2)) ?? Infinity, over(o)));
+    assert.ok(columns.size >= 6 && [...columns.values()].every((y) => y < 0), `${tilt}: ${[...columns]}`);
+  }
   const box = small("police", [15, 10], 7),
     mast = box.seen.filter(({ y }) => y > box.b.h + 5);
   assert.ok(mast.length && mast.every(({ z }) => z < 0), "a mast at the back");
@@ -565,6 +582,16 @@ test("a post office, a police box and a village hall are told apart from afar, a
     horns = home.seen.filter(({ y }) => y > 8);
   assert.ok(horns.length && horns.every(({ z }) => z > home.front), "loudspeakers on a mast before the front");
   assert.ok(home.close.some(({ y, z, color }) => color === home.b.tones.parts.deck.getHexString() && y < 0.6 && z > home.front + 1), "a deck to sit on");
+  // Its mast stays within the forecourt of a wide one, and the roof of one with a corner cut out covers no more than it.
+  const mastOf = (o) => o.seen.filter(({ y }) => y > 8).map(({ x }) => Math.abs(x));
+  assert.ok(Math.max(...mastOf(small("hall", [40, 9], 4))) < 11);
+  const cut = [house(lay([[-10, -8], [10, -8], [10, 8], [0, 8], [0, 0], [-10, 0]]), 4)],
+    { far: roofs } = draw(mapOf(cut, [placeOf("hall", cut, [0])], [road([[-300, 30], [300, 30]], "secondary", 12)]));
+  sound(roofs, "a hall with a corner cut out");
+  for (let i = 0; i < roofs.position.length; i += 3) {
+    const [x, y, z] = [roofs.position[i] * UNIT, roofs.position[i + 1] / VERTICAL, roofs.position[i + 2] * UNIT];
+    assert.ok(!(x < -1 && z > 1 && y > 3 && y < 7), `${x}, ${y}, ${z}: over the corner`);
+  }
   for (const kind of ["post", "police", "hall"]) {
     assert.ok(!small(kind, [15, 10], 7).known.drives(0, (5 + 3) / UNIT), `${kind}: people walk there`);
     for (const size of [[7, 7], [10, 16], [24, 12]]) for (const high of [3, 4, 7, 10]) for (const compact of [false, true]) {

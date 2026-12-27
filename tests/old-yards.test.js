@@ -65,8 +65,32 @@ test("a temple has a pagoda and a lantern in its yard, clear of its halls, its w
     }
     const tallest = (yards) => Math.max(...draw(yards).map(({ top }) => top));
     assert.ok(tallest([yard]) > 5 && tallest([plainYard]) < 3.5);
+    // Each of them is there: the pagoda in its place, the lantern in its own, and the roof over the first gate.
+    const { side, s } = yard.gates[0],
+      topAt = (q, compact) => Math.max(0, ...draw([yard], { compact }).filter(({ p }) => Math.hypot(...[0, 1].map((k) => (p[0][k] + p[2][k]) / 2 - q[k])) < 0.1).map(({ top }) => top));
+    for (const compact of [false, true]) {
+      assert.ok(topAt(pagoda, compact) > 5.2, "a pagoda");
+      assert.ok(topAt(lantern, compact) > 2 && topAt(lantern, compact) < 3, "a lantern");
+      assert.ok(topAt(metres(yard.on(yard.sides[side], s)), compact) > 5, "a gate under a heavy roof");
+    }
     for (const { foot, top } of draw([yard], { compact: true })) assert.ok(top > foot);
   }
+});
+
+test("the gate on two pillars is the one closest to a street, and the pagoda stands on the ground of a steep yard", () => {
+  // A path that crosses the yard from the back to the front.
+  const hall = house(0, 0, 16, 10, { tag: "temple" });
+  for (const line of [[[12, -60], [12, 38]], [[12, 38], [12, -60]]]) {
+    const [yard] = plan([hall], [{ ...street, p: m([[-200, 40], [200, 40]]) }, { kind: "path", w: 2, p: m(line) }]);
+    assert.equal(yard.gates.length, 2);
+    const [z, back] = yard.gates.map(({ side, s }) => metres(yard.on(yard.sides[side], s))[1]);
+    assert.ok(z > 0 && back < 0, `${z}, ${back}`);
+  }
+  const slope = (x) => 0.29 * x * UNIT * VERTICAL,
+    [yard] = plan([hall], [{ ...street, p: m([[-200, 70], [200, 70]]) }], { ground: slope }),
+    [q] = yard.stones.map(metres),
+    low = Math.min(...draw([yard], { ground: slope }).filter(({ p }) => Math.hypot(...[0, 1].map((k) => (p[0][k] + p[2][k]) / 2 - q[k])) < 0.1).map(({ foot }) => foot));
+  assert.ok(low < 0.29 * (q[0] - 1.1), "no gap below its base");
 });
 
 test("the wall goes around the houses at any angle, with a gate towards the street", () => {

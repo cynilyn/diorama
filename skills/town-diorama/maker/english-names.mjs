@@ -27,7 +27,7 @@ const WORDS = {
   산: "mountain", 뒷산: "hill behind the town", 앞산: "hill", 언덕: "hill", 비탈: "slope", 고개: "pass", 골짜기: "valley", 계곡: "valley", 숲: "wood", 솔숲: "pine wood", 공원: "park", 중앙공원: "central park", 풀밭: "meadow", 초원: "meadow", 빈터: "clearing", 놀이터: "playground",
   // What Korean towns have
   학교: "school", 초등학교: "primary school", 중학교: "middle school", 고등학교: "high school", 대학교: "university", 대학: "college", 유치원: "kindergarten", 캠퍼스: "campus", 도서관: "library", 박물관: "museum", 미술관: "art museum", 극장: "theatre", 영화관: "cinema", 문화회관: "culture hall", 마을회관: "village hall", 경로당: "senior centre", 문화센터: "culture centre", 회관: "hall",
-  병원: "hospital", 의료원: "medical centre", 보건소: "health centre", 소방서: "fire station", 경찰서: "police station", 파출소: "police station", 지구대: "police box", 우체국: "post office", 은행: "bank", 법원: "court", 목욕탕: "bathhouse", 온천: "hot spring", 호텔: "hotel", 모텔: "motel", 백화점: "department store", 마트: "supermarket", 주유소: "petrol station",
+  병원: "hospital", 의료원: "medical centre", 보건소: "health centre", 소방서: "fire station", 경찰서: "police station", 파출소: "police box", 지구대: "police box", 우체국: "post office", 은행: "bank", 법원: "court", 목욕탕: "bathhouse", 온천: "hot spring", 호텔: "hotel", 모텔: "motel", 백화점: "department store", 마트: "supermarket", 주유소: "petrol station",
   경기장: "stadium", 운동장: "sports ground", 체육관: "gymnasium", 야구장: "baseball ground", 축구장: "football ground", 테니스장: "tennis courts", 골프장: "golf course", 골프연습장: "driving range", 수영장: "swimming pool",
   공장: "factory", 공단: "industrial estate", 공업단지: "industrial estate", 물류센터: "logistics centre", 발전소: "power station", 굴뚝: "chimney", 급수탑: "water tower", 사일로: "silo", 공사장: "building site", 송전탑: "pylons",
   절: "temple", 산사: "mountain temple", 사찰: "temple", 정자: "pavilion", 향교: "Confucian school", 서원: "Confucian academy", 당산나무: "old village tree", 느티나무: "zelkova tree", 은행나무: "ginkgo tree", 소나무: "pine tree", 벚나무: "cherry tree", 배나무: "pear tree", 사과나무: "apple tree", 참나무: "oak tree", 버드나무: "willow tree", 나무숲: "wood",
@@ -37,8 +37,8 @@ const WORDS = {
 };
 /** Words of a single letter that may end a longer one, as others are too often a part of a name. */
 const SHORT = new Set(["역", "산", "강", "섬", "성", "항", "길"]);
-/** Words that only tell which one, and so end no longer word, as 나무 in the name of a tree. */
-const TELLING = new Set(["나무", "가운데", "중앙", "중심", "아래", "국립", "시립", "공공", "종합", "석조", "목조", "초록", "전망", "남쪽", "북쪽", "동쪽", "서쪽"]);
+/** Words that only tell which one, and so end no longer word, as 나무 in the name of a tree, and 산사, as in the temple 금산사. */
+const TELLING = new Set(["나무", "산사", "가운데", "중앙", "중심", "아래", "국립", "시립", "공공", "종합", "석조", "목조", "초록", "전망", "남쪽", "북쪽", "동쪽", "서쪽"]);
 /** What stands behind a place in Korean and before it in English. */
 const BESIDE = { 앞: "by", 옆: "beside", 뒤: "behind", 위: "above", 아래: "below", 너머: "beyond", 건너편: "across from", 근처: "near", 사이: "between" };
 

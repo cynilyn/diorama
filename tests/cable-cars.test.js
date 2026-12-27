@@ -199,6 +199,10 @@ test("pylons that stand too far apart, too close to a hill or in the wrong place
   const lorry = complete(wood([[-100, 0], [100, 0]], { height: ([x]) => (x > -84 && x < -76 ? 9 : 0) }));
   assert.deepEqual(faultsOf(lorry, layOut(lorry)).filter((text) => /cable car/.test(text)), []);
   assert.ok(lorry.cableCars[0].high > 21 || lorry.cableCars[0].p[0][0] !== -100);
+  // It does so as well if the only place for a pylon is too close to it.
+  const park = complete(wood([[-81.7, 0], [81.7, 0]], { parking: [rectangle(6, 0, 128, 28)] }));
+  assert.deepEqual(faultsOf(park, layOut(park)).filter((text) => /cable car/.test(text)), []);
+  assert.ok(park.cableCars[0].p.length === 3 && park.cableCars[0].p[0][0] < -90, `${park.cableCars[0].p}`);
   const [tall, usual] = [36, undefined].map((high) => planRopes([{ p, high }], { ground: hill, unit, vertical })[0].stands.map((o) => o.high));
   assert.deepEqual([tall[1], tall[0]], [36, usual[0]], "a station is as high as ever");
   // Two stations are enough however far apart they are, and what complete() has made is a plan as well.

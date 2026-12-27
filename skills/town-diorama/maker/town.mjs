@@ -72,7 +72,7 @@ const optional = {
 export const KINDS = {
   theme: ["korean", "european"],
   known: ["store", "bigbox", "hospital", "culture", "arena", "civic", "market", "terminal", "campus", "school", "hotel", "hanok", "fire", "bath", "church", "kindergarten", "parkingtower", "parkingdeck", "inn", "construction", "metro", "post", "police", "hall"],
-  look: { hanok: ["straw", "temple"], culture: ["theatre"], arena: ["open"] },
+  look: { hanok: ["straw", "temple", "house"], culture: ["theatre"], arena: ["open"] },
   tall: ["chimney", "mast", "lighthouse", "silo", "tank", "watertower", "lookout"],
   landmark: Object.keys(LANDMARKS),
   sport: ["", "soccer", "basketball", "tennis", "badminton", "volleyball", "jokgu", "baseball", "running", "skateboard", "gateball"],
@@ -701,8 +701,14 @@ function railOf(plan, streams) {
 /** All files of the town, by their names. `town` is what layOut() has made of the plan. */
 /** Who is on the ground of a school with these known buildings: children, even beside a college, or students alone. */
 export const levelOf = (kinds) => (kinds.includes("campus") && !kinds.some((kind) => kind === "school" || kind === "kindergarten") ? "u" : "1");
-/** Names of temples, such as 해조암 and 솔바람사, which have a pagoda in their yard. */
-const TEMPLE = /[가-힣]{2}(사|암|사찰|암자)$|^(절|사찰|산사)$/;
+/** Whether an old hall is a temple by the last word of its name, such as 해조암, 솔바람사 and 숲속 산사, and so has a pagoda in its yard. */
+const TEMPLE = /[가-힣]{2}(사|암|사찰|암자)$|^(절|큰절|사찰|산사|암자)$/,
+  // Guest houses, dwellings of officials, dormitories, shrines of heroes and firms end in the same letter.
+  OTHERWISE = /(객사|관사|기숙사|역사|회사|공사|사진사|여행사|현충사|충렬사|창렬사|의열사)$/;
+export function isTemple(name) {
+  const last = name.trim().split(/\s+/).at(-1);
+  return TEMPLE.test(last) && !OTHERWISE.test(last);
+}
 export function filesOf(given, town = layOut(given)) {
   const plan = complete(given),
     ground = groundOf(plan),
@@ -769,7 +775,7 @@ export function filesOf(given, town = layOut(given)) {
       if (!told) return [];
       const own = buildings.flatMap((b, i) => (b.site === n ? [[i, outlineHash(rounded(b.p), PRECISION)]] : [])),
         [x, z] = middleOf(plan.sites[n].keep);
-      return [{ name: told[0], kind: told[1], score: 9, x: point(x), z: point(z), id: `plan/${n}`, why: { tag: told[2] ?? (told[1] === "metro" ? plan.metro : told[1] === "hanok" && TEMPLE.test(told[0]) ? "temple" : undefined) }, buildings: own }];
+      return [{ name: told[0], kind: told[1], score: 9, x: point(x), z: point(z), id: `plan/${n}`, why: { tag: told[2] ?? (told[1] === "metro" ? plan.metro : told[1] === "hanok" && isTemple(told[0]) ? "temple" : undefined) }, buildings: own }];
     }),
     ...(plan.cityStyle === "hong-kong" && {
       estates: buildings.flatMap((b, i) => plan.sites[b.site]?.estate ? [i] : []),

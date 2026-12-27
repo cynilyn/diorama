@@ -131,7 +131,8 @@ export function rowsBeside(plan) {
   const rings = [...plan.pitches.map(([x, z, , wide, deep, turn]) => rectangle(x, z, wide, deep, turn)), ...plan.playgrounds.map((q) => rectangle(...q, PLAY.wide, PLAY.wide)), ...plan.ranges, ...plan.parking],
     drowned = (q) => plan.sea.length > 0 && inside(plan.sea, q),
     met = (q) => drowned(q) || rings.some((ring) => inside(ring, q) && toLine(ring, q, true).d > 0.3);
-  const solid = plan.sea.length ? solidOf(plan).filter(({ kind }) => kind !== "sea") : [],
+  // Trees may stand in the open ground of a site and on an apron, but not in a building.
+  const solid = plan.sea.length ? [...solidOf(plan).filter(({ kind }) => !["sea", "site", "apron"].includes(kind)), ...plan.sites.flatMap(({ buildings }) => buildings.map(({ p }) => ({ ring: p })))] : [],
     streets = plan.streets.map((street) => ({ p: drawn(street), half: (street.w ?? ROAD_METRES[street.kind]) / 2 })),
     /** Whether a row would run along a street or through something for several metres. */
     blocked = (list) => list.filter((q) => solid.some(({ ring, p, room }) => (ring ? inside(ring, q) : toLine(p, q).d < room)) || streets.some(({ p, half }) => toLine(p, q).d < half + 0.5)).length > list.length / 10;

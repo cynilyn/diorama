@@ -145,6 +145,23 @@ export const orders = {
     text: "작은 섬 하나가 통째로 보이는 디오라마. 어촌과 학교, 언덕 위 등대가 있어.",
     has: { 바다: atSea, 학교: (o) => o.known.has("school"), 등대: (o) => o.keys.has("tall"), 항구: (o) => o.keys.has("quays") || o.keys.has("piers") },
   },
+  // Four of the Korean countryside, written after post offices, village halls and temple yards had come: `--orders temple,farm,town,pond`.
+  temple: {
+    text: "산속 절 아래 작은 마을. 절로 올라가는 길에 식당가와 주차장이 있고 옆으로 계곡이 흘러.",
+    has: { 산: (o) => o.high >= 25, 절: (o) => o.known.has("hanok"), 주차장: (o) => o.keys.has("parking"), 계곡: (o) => o.streams.size > 0, 숲: (o) => o.zones.has("wood"), "바다가 없다": (o) => !o.keys.has("sea") },
+  },
+  farm: {
+    text: "정자나무와 마을회관이 있는 시골 마을, 400m. 비닐하우스와 과수원이 있고 개울이 지나가.",
+    has: { "400m": (o) => o.size === 400, 마을회관: (o) => o.known.has("hall") || called(o, /회관/), "시골집": (o) => o.zones.has("village"), "논밭이 넓다": (o) => o.share("farmland") > 0.15, 개울: (o) => o.streams.size > 0 },
+  },
+  town: {
+    text: "읍내 한가운데. 우체국, 지구대, 시장, 버스터미널이 걸어서 닿는 거리에 모여 있어.",
+    has: { 우체국: (o) => o.known.has("post"), 지구대: (o) => o.known.has("police"), 시장: (o) => o.known.has("market"), 버스터미널: (o) => o.known.has("terminal") },
+  },
+  pond: {
+    text: "저수지 둑 아래 논이 펼쳐진 마을. 낚시터와 작은 분교, 오래된 정미소가 있어.",
+    has: { 저수지: (o) => o.keys.has("ponds") || o.streams.size > 0, "논밭이 넓다": (o) => o.share("farmland") > 0.15, 분교: (o) => o.known.has("school"), 정미소: (o) => o.places || called(o, /정미소|방앗간/) },
+  },
   // In another language than the skill is written in. Its answer should be in that as well.
   english: {
     text: "An old fishing village by the sea, 400 m, with a small harbour, a lighthouse and a market.",

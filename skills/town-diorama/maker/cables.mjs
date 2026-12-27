@@ -167,7 +167,11 @@ function pylonsAlong(way, { free, lineOf, top, height, high, open = 0 }) {
   /** Whether a cable without any weight would do, which is quickly told and lets through all that passes() does. */
   function mayPass(i, k) {
     const [a, b] = [places[i].s, places[k].s];
-    if (b - a < SPAN[0] || b - a > SPAN[1] || bends.some(({ s }) => s > a && s < b)) return false;
+    // With `open`, a station may move, which makes the way to it longer or shorter.
+    const moves = open && (!i || k === last) ? Math.max(...PLACE.moves) : 0;
+    if (b - a < SPAN[0] - moves || b - a > SPAN[1] + moves || bends.some(({ s }) => s > a && s < b)) return false;
+    // The rope rises from its lower end at least as steeply as the straight way, and only a station may stand there then.
+    if (!moves && (level[k] > level[i] ? i : k < last) && Math.abs(level[k] - level[i]) / (b - a) > CLIMBS + 0.3) return false;
     const [from, to] = [a + (i ? 0 : cableRoom.level), b - (k < last ? 0 : cableRoom.level)];
     for (let n = Math.ceil((a + (i ? 0 : 9)) / 2); n * 2 <= b - (k < last ? 0 : 9); n++) {
       const s = n * 2;
