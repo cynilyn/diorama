@@ -2,7 +2,7 @@
 // It is kept plain: one flat ground, ordinary links, and nothing that moves by itself. The towns are what there is to see.
 
 /** The title of the site and what it is about. */
-export const TITLE = "도시 한 조각",
+export const TITLE = "도시 디오라마",
   ABOUT = "한 문장으로 작은 3D 도시를 만드는 Claude Code·Codex용 스킬";
 /** Letters as if cut out with a knife, as on old shop signs, for the title, and plain ones for the rest. Until they are there the page has those of the computer. */
 const FONTS = ["do-hyeon@5/index", "ibm-plex-sans-kr@5/400", "ibm-plex-sans-kr@5/600"].map((file) => `https://cdn.jsdelivr.net/npm/@fontsource/${file}.css`);
