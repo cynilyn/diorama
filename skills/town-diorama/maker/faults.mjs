@@ -230,11 +230,12 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
   ];
   for (const [name, ring] of [...spots, ...plan.tall.map(([kind, x, z]) => [`The ${kind}`, [[x, z]]]), ...plan.sites3d.map(([name, x, z]) => [`"${name}" of \`sites3d\``, [[x, z]]])])
     if (ring.some((q) => q.some((n) => Math.abs(n) > half))) faults.push(`${name} at ${at(ring[0])} lies beyond the town.`);
-  for (const [n, { p, level, low, rise, told }] of pondsOf(plan).entries()) {
+  for (const [n, { p, level, low, rise, told, bed }] of pondsOf(plan).entries()) {
     const from = `The pond around ${at(middleOf(p))}`;
     if (p.some((q) => q.some((n) => Math.abs(n) > half - POND.bank))) faults.push(`${from} reaches beyond the town. Its water would run over the edge, so end it ${POND.bank} m before that.`);
     if (level > low - 0.2) faults.push(told ? `The water of the pond around ${at(middleOf(p))} stands at ${level} m, but the ground at its shore only at ${low.toFixed(1)} m. Leave out \`level\`, or raise height() there.`
       : `The ground around the pond at ${at(middleOf(p))} lies only ${low.toFixed(1)} m high, and no water lies below 0. Let height() be 1 m or more there.`);
+    else if (told && level > bed + 0.5) faults.push(`The water of the pond around ${at(middleOf(p))} stands at ${level} m, but the brook that comes there lies at ${bed.toFixed(1)} m and would flow uphill. Leave out \`level\`, or tell ${Math.max(0, bed).toFixed(1)}.`);
     else if (low - level > POND.deep) faults.push(`The water of the pond around ${at(middleOf(p))} lies ${(low - level).toFixed(1)} m below its shore, and its bank would be a cliff. Leave out \`level\`, or tell one from ${Math.max(0, low - POND.deep).toFixed(1)} m on.`);
     else if (rise > POND.rise) faults.push(`The ground rises by ${rise.toFixed(1)} m around the pond at ${at(middleOf(p))}, and water is level. Let height() be nearly the same all along its outline, ${POND.rise} m apart at most, and rise or fall behind that.`);
     const next = pondsOf(plan).slice(n + 1).find(({ p: other }) => overlap(p, other) || between(closed(p), other) < 2 * POND.bank);

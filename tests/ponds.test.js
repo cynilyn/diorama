@@ -107,6 +107,15 @@ test("a brook flows down into a pond", () => {
   assert.deepEqual(faultsOf(told, layOut(told)), []);
 });
 
+test("a brook through a pond, below its dam or told too low for it", () => {
+  const with_ = (p, height, more) => complete(square(more, { height, streams: [{ kind: "stream", p }] })), levelOf = (told) => Math.round(pondsOf(told)[0].level * 100) / 100;
+  assert.equal(levelOf(with_([[70, 150], [70, 10]], () => 3)), 1.4, "right through");
+  const dam = ([, z]) => 9 - 4 * Math.max(0, Math.min(1, (z - 97) / 6));
+  assert.equal(levelOf(with_([[70, 103], [70, 150]], dam)), 7.4, "from the foot of the dam");
+  const high = with_([[70, 150], [70, 90]], () => 4, { level: 3.4 });
+  assert.ok(faultsOf(high, layOut(high)).some((fault) => /flow uphill.*or tell 2\.4/.test(fault)));
+});
+
 test("the hut stands at the end over the water, whichever way its pier is drawn", () => {
   const pier = (p) => filesOf(complete(square({}, { piers: [[1.6, p]] }))).known.outdoors ?? filesOf(complete(square({}, { piers: [[1.6, p]] }))).outdoors,
     [land, water] = [[70, 97], [70, 80]];

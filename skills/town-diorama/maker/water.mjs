@@ -25,7 +25,7 @@ export const POND = { bank: 9, edge: 1.2, below: 0.6, deep: 4, rise: 5 };
 /**
  * A pond of a plan as { p, level, rise }: its outline without sharp corners, how high its water stands, and how much the
  * ground rises from the lowest place of that outline to the highest. `height(q)` is the ground before the pond. Of the `streams` of
- * the plan those that end here flow in or out, so the water stands no higher than their beds.
+ * the plan those that come here flow in or out, so the water stands no higher than their beds, `bed` metres.
  */
 export function pondOf({ p, level }, height, streams = []) {
   let ring = p;
@@ -40,8 +40,9 @@ export function pondOf({ p, level }, height, streams = []) {
   const around = [...ring, ring[0]],
     grounds = Array.from({ length: Math.ceil(lengthOf(around) / 4) }, (_, i) => height(along(around, i * 4))),
     low = Math.min(...grounds),
-    beds = streams.flatMap(({ kind, p: line, deep = WATER[kind].deep }) => [line[0], line.at(-1)].filter((q) => inside(ring, q) || toLine(ring, q, true).d < POND.bank).map((q) => Math.min(low, height(q)) - deep));
-  return { p: ring, level: level ?? Math.max(0, low - POND.deep, Math.min(low - POND.below, ...beds)), told: level !== undefined, low, rise: Math.max(...grounds) - low };
+    // Counted from the shore, as a brook below a dam begins far under it.
+    bed = Math.min(Infinity, ...streams.filter(({ p: line }) => crossesPond(curve(line), ring) || [line[0], line.at(-1)].some((q) => toLine(ring, q, true).d < POND.bank)).map(({ kind, deep = WATER[kind].deep }) => low - deep));
+  return { p: ring, level: level ?? Math.max(0, low - POND.deep, Math.min(low - POND.below, bed)), told: level !== undefined, bed, low, rise: Math.max(...grounds) - low };
 }
 const ponds = new WeakMap();
 /** Those of a complete() plan, which are asked for again and again. */
