@@ -1,6 +1,7 @@
 import * as T from "three";
 import config from "#town/config.json";
 import { alpine, european } from "./theme.js";
+import { HIGH, cragFragment, cragHead, cragVertex, createTreeLine } from "./crags.js";
 import { quayLamps } from "./european-quays.js";
 import { levelLots, shopLots, stationPlaces, subways } from "#town/places.js";
 import data from "#town/region.json";
@@ -9,7 +10,7 @@ import outdoorFacts from "#town/outdoors.json";
 import knownPlaces from "#town/known.json";
 import flow from "#town/road-flow.json";
 import streets from "#town/streets.json";
-import { waterBridges } from "./bridge-detail.js";
+import { TIMBER, waterBridges, wooden } from "./bridge-detail.js";
 import { paveBridges, seatLowBridges } from "./deck-ends.js";
 import { planDeckEdges } from "./deck-edges.js";
 import { PARAPET, planParapets, RIM, sideOf } from "./deck-parapets.js";
@@ -859,6 +860,8 @@ const groundDetail = `
               +smoothstep(.04,.1,green)*close*mown;
           }
         }`;
+// Where the snow of the Alps begins, set once the ground is known.
+const snowLine = { value: 0 };
 // The crisp crop of near views, see focus-ground.js.
 const crop = focusUniforms();
 /** `mirror` holds the uniforms of water-mirror.js, if the town has any water. */
@@ -873,18 +876,18 @@ function terrainMaterial(map, lights, mirror, compact) {
   material.extensions = { derivatives: true }; // fwidth on WebGL 1
   material.onBeforeCompile = (shader) => {
     shader.uniforms.clock = clock;
-    Object.assign(shader.uniforms, crop, mirror, { darkness });
+    Object.assign(shader.uniforms, crop, mirror, { darkness }, alpine && { snowLine });
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vPlan;varying float vRise;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlan=position.xz;vRise=position.y;");
+      .replace("#include <common>", "#include <common>\nvarying vec2 vPlan;varying float vRise;" + (alpine ? "varying float vSteep;" : ""))
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlan=position.xz;vRise=position.y;" + (alpine ? cragVertex : ""));
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec2 vPlan;uniform float clock,darkness;" + focusHead + (mirror ? mirrorHead : ""),
+        "#include <common>\nvarying vec2 vPlan;uniform float clock,darkness;" + focusHead + (mirror ? mirrorHead : alpine ? "varying float vRise;" : "") + (alpine ? cragHead : ""),
       )
       .replace(
         "#include <map_fragment>",
-        "#include <map_fragment>" + focusFragment + groundDetail,
+        "#include <map_fragment>" + focusFragment + groundDetail + (alpine ? cragFragment : ""),
       )
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         // Pale ground throws back more of the light of the lamps than asphalt.
@@ -1196,7 +1199,10 @@ export function addRegion(scene, invalidate = () => {}) {
   map.masts = masts;
   const onGreen = smallGreens(map, unit),
     idle = idleGround();
-  const stock = planStock(map.areas, map.roads, { unit, vertical, ground, angleOf: (rings) => fieldFrame(rings, map.tunnelYards).angle, wetOf: (rings) => wetPlots(rings, map.tunnelYards), free: (x, z, metres) => idle(x, z, metres) && !onGreen(x, z, metres),
+  // Above it nothing grows, and nobody drives the cattle there.
+  const treeless = alpine ? createTreeLine({ heights, ground, vertical, unit }) : null;
+  if (alpine) snowLine.value = heights.reduce((low, h) => Math.min(low, h), Infinity) + HIGH.snow * vertical;
+  const stock = planStock(map.areas, map.roads, { unit, vertical, ground, angleOf: (rings) => fieldFrame(rings, map.tunnelYards).angle, wetOf: (rings) => wetPlots(rings, map.tunnelYards), free: (x, z, metres) => idle(x, z, metres) && !onGreen(x, z, metres) && !treeless?.(x, z),
     markets: map.buildings.filter((b) => b.known?.kind === "market" && b.front).map((b) => ({ sides: facades.sidesOf(b.p).sides, front: b.front.side })) }),
     stocked = stockCover(stock, unit);
   map.stock = [...stock]; // what the beds and courts below join
@@ -1381,7 +1387,7 @@ export function addRegion(scene, invalidate = () => {}) {
     RURAL = new Set(["golf", "farmland", "military", "sand"]); // without cherries along its streams
   const yards = indexBoxes(map.areas.filter(({ kind }) => kind === "school")),
     onSchool = (x, z) => yards([x, x, z, z]).some(({ rings }) => inside(rings, [x, z]));
-  const greens = createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept, meadows: european, schools: european || hongKong ? null : onSchool });
+  const greens = createGreens({ treeless, map, cover, ground, unit, size: [CW, CD], compact, kept, meadows: european, schools: european || hongKong ? null : onSchool });
   const yardCover = createYardCover({
     context: canvasContext,
     lots(ctx, rect) {
@@ -1448,6 +1454,7 @@ export function addRegion(scene, invalidate = () => {}) {
         chance = rand(),
         size = rand(),
         tint = rand();
+      if (treeless?.(u, v)) continue;
       if (w > 0.6) {
         const r = wood[0] + size * wood[1];
         list.push(sunk ? [u, v, r, tint, undefined, ground(u, v) - r * sunk] : [u, v, r, tint]);
@@ -1711,11 +1718,10 @@ export function addRegion(scene, invalidate = () => {}) {
   function addBridges() {
     const LOFTY = 0.16; // units above the ground from which on a deck has nothing of its shading
     const deck = new Prisms();
-    const sides = new T.Color("#d9d7ca"),
-      capping = new T.Color("#e6e4d8"),
+    const stone = { sides: new T.Color("#d9d7ca"), capping: new T.Color("#e6e4d8"), paving: new T.Color(pavementTone), kerbs: new T.Color("#cfc8b8") },
+      wood = { sides: TIMBER.wall, capping: TIMBER.cap, paving: TIMBER.deck, kerbs: TIMBER.beam },
+      crossing = new Set(waterBridges(map, ground).map((o) => o.road)),
       road = new T.Color("#7a8685"),
-      paving = new T.Color(pavementTone),
-      kerbs = new T.Color("#cfc8b8"),
       trackTones = Object.fromEntries(Object.entries(deckTones).map(([k, hex]) => [k, new T.Color(hex)])),
       // Decks go on in the tone of the road that they join.
       tones = Object.fromEntries(Object.entries(asphalt).map(([k, hex]) => [k, new T.Color(hex)]));
@@ -1730,9 +1736,11 @@ export function addRegion(scene, invalidate = () => {}) {
       parapets = planParapets(decks, map.roads, ground),
       lamps = deckLamps(decks.map(({ road }) => road));
     for (const [n, { road: item, levels, across }] of decks.entries()) {
-      const { w, kind, solid, free, rims } = item;
+      const { w, kind, solid, free, rims } = item,
+        ofWood = crossing.has(item) && wooden(item),
+        { sides, capping, paving, kerbs } = ofWood ? wood : stone;
       const half = (w / 2 + PARAPET + (item.walks ?? 0)) / unit,
-        beam = solid ? EDGE_BEAM : 0.035; // from the deck to the foot of the parapet
+        beam = ofWood ? 0.006 : solid ? EDGE_BEAM : 0.035; // from the deck to the foot of the parapet
       const spine = item.warp ? lapped(item.p, levels) : item.p,
         rail = deckEdges(spine === item.p ? item : { ...item, p: spine }, levels, across, half),
         wide = rail.map(([ax, az, bx, bz]) => Math.hypot(ax - bx, az - bz)),
@@ -1743,7 +1751,7 @@ export function addRegion(scene, invalidate = () => {}) {
         deck.index.push(k, k + 1, k + 2, k, k + 2, k + 3);
       };
       // Where it comes down to the road, it takes on the light and shade of the land as well.
-      const surface = kind === "rail" ? trackTones.bed : tones[kind] ?? road,
+      const surface = ofWood ? TIMBER.deck : kind === "rail" ? trackTones.bed : tones[kind] ?? road,
         tops = rail.map(([ax, az, bx, bz, yr, yl]) =>
           [[ax, az, yr], [bx, bz, yl]].map(([x, z, y]) => reliefShade.on(surface, x, z, 1 - (y - ground(x, z)) / LOFTY)));
       for (let i = 1; i < rail.length; i++) {
@@ -2261,9 +2269,9 @@ export function addRegion(scene, invalidate = () => {}) {
       onTubs = (x, z, metres) => tubs.some(([a, b]) => Math.hypot((a[0] + b[0]) / 2 - x, (a[1] + b[1]) / 2 - z) * unit < 1.1 + metres);
     const trees = [...list, ...rows.map(({ x, z, r, tint, stand, slim, lawn }) => [x, z, r, tint, stand, lawn ? undefined : pavement(x, z), slim])];
     for (const { x, z, r, tint, stand } of plantBanks(map.streams, chunk.roads, { unit, toWall, within: here }))
-      if (!streets.scene.index.wet(x, z) && !blocked(x, z, r) && !beside.around(x, z).some((o) => Math.hypot(o.x - x, o.z - z) * unit < 6) && cover(x, z)[0] < 0.1 &&
+      if (!streets.scene.index.wet(x, z) && !blocked(x, z, r) && !beside.around(x, z).some((o) => Math.hypot(o.x - x, o.z - z) * unit < 6) && cover(x, z)[0] < 0.1 && !treeless?.(x, z) &&
         !areasNear([x, x, z, z]).some((a) => RURAL.has(a.kind) && inside(a.rings, [x, z]))) trees.push([x, z, r, tint, stand]);
-    trees.push(...hedgerows.trees.filter(([x, z, r]) => chunkAt(x, z) === chunk && !blocked(x, z, r) && !poles.wired(x, z, 1)));
+    trees.push(...hedgerows.trees.filter(([x, z, r]) => chunkAt(x, z) === chunk && !blocked(x, z, r) && !treeless?.(x, z) && !poles.wired(x, z, 1)));
     trees.push(...mapped, ...bedTrees.filter(({ x, z }) => chunkAt(x, z) === chunk).map(({ tree }) => tree));
     const grown = trees.length; // those that follow are guesses
     // Those that fill the gaps, and the low plants, also leave every modelled place alone.

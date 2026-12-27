@@ -1,6 +1,7 @@
 // What is wrong with a plan: what stands in the water or on a street, streets that end in the sea or
 // climb too steeply, ground that is not level where it has to be. Each fault names its place, in the
 // metres of the plan. tools/build.mjs prints them; a town without any is a sound one.
+import { isAlpine } from "./crags.mjs";
 import { LOFTY } from "./countryside.mjs";
 import { along, areaOf, between, boxOf, crossesOf, curve, inside, lengthOf, meet, middleOf, rectangle, toLine, withinSquare } from "./geometry.mjs";
 import { stationFaults } from "./stations.mjs";
@@ -299,9 +300,9 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
     const low = tooLow(line, topsUnder(plan, p, { streets, buildings }), metres);
     if (low?.metres > LOW) faults.push(`The cabins of ${from} come ${low.metres.toFixed(1)} m too low at ${at([low.x, low.z])}, and no pylons on its way mend that. Move the line, or give it lower ground there.`);
   }
-  // A wood on a cliff stays bare, and seen from afar that is a hole in the mountain.
+  // A wood on a cliff stays bare, and seen from afar that is a hole in the mountain. In the Alps it is a wall of rock, see engine/crags.js.
   const cliffs = [];
-  for (let x = -half + BARE.step; x < half; x += BARE.step)
+  if (!isAlpine(plan)) for (let x = -half + BARE.step; x < half; x += BARE.step)
     for (let z = -half + BARE.step; z < half; z += BARE.step) {
       const h = [[-6, 0], [6, 0], [0, -6], [0, 6]].map(([a, c]) => plan.height([x + a, z + c]));
       if ((Math.max(...h) - Math.min(...h)) / 12 > BARE.rise && plan.zoneAt([x, z]) === "wood") cliffs.push([x, z]);

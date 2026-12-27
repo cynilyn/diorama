@@ -3,7 +3,8 @@ import { beyond, indexBoxes } from "./box-index.js";
 import { opposed, RIM, sideOf } from "./deck-parapets.js";
 import { deckLevels, deckNormals, decksOf, METRES } from "./walk-path.js";
 import { walked } from "./deck-ends.js";
-import { european } from "./theme.js";
+import { alpine, european } from "./theme.js";
+import { RISE } from "./sidewalk-profile.js";
 
 // Architecture of the bridges over water: girders, piers,
 // abutments, barriers and railings. The decks themselves are drawn by addBridges() in
@@ -27,6 +28,10 @@ const CONCRETE = color(european ? "#b8ab94" : "#d0cec1"),
   RAIL = color(european ? "#2b3134" : "#667a77"),
   OPENING = color("#46534f"),
   AMBER = color("#e0a04a");
+/** Those of wood in the mountains: the boards of a deck, the gaps between them, beams, and the rails. */
+export const TIMBER = { deck: color("#a58a68"), gap: color("#6d5740"), beam: color("#5f4630"), wall: color("#83613f"), cap: color("#a07c55") };
+/** Whether a bridge over water is one of wood: in a village of chalets, unless a main road leads over it. */
+export const wooden = (road, high = alpine) => high && walked(road) && road.w <= 8;
 const MASONRY = 5; // metres from the water up to the deck of the highest bridge of stone
 const HEADROOM = 0.007; // units below the girders, from which on whole piers show
 
@@ -342,8 +347,99 @@ function masonry({ line, site, runs, compact }, ground) {
   return out;
 }
 
+/** What carries a bridge of wood: a beam below each edge, struts from the banks, posts on the outside of its boards. */
+function carpentry({ road, line, site, runs, compact }, ground) {
+  const out = new Pieces(),
+    up = (m) => (m * 1.65) / METRES,
+    DEEP = 0.55, // metres of the beams
+    LEAN = 5, // metres that a strut reaches out at most
+    BAY = 12; // metres from one trestle to the next, on a bridge too long for struts alone
+  /** `along` metres on the line, `on` beyond the edge of a side, and `down` units below the deck. */
+  const at = (s, side, on, down) => {
+      const f = line.frame(s),
+        off = side * (f.edge(side)[0] + on),
+        [x, z] = f.to(off);
+      return [x, f.y + f.bank * off - down, z];
+    },
+    rod = (a, b, metres, tone) => {
+      const d = b.map((n, k) => n - a[k]),
+        l = Math.hypot(...d),
+        flat = Math.hypot(d[0], d[2]) || 1,
+        u = flat > l * 0.02 ? [d[2] / flat, 0, -d[0] / flat] : [1, 0, 0],
+        v = [u[1] * d[2] - u[2] * d[1], u[2] * d[0] - u[0] * d[2], u[0] * d[1] - u[1] * d[0]].map((n) => n / l),
+        round = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => u.map((n, k) => (n * p + v[k] * q) * 0.7071));
+      out.bar([a, b].map((q) => round.map((n) => q.map((m, k) => m + (n[k] * metres * 1.414) / 2 / METRES))), [round, round], tone);
+    };
+  const whole = line.at;
+  out.strip(whole.map((s) => [at(s, 1, 0, up(DEEP)), at(s, -1, 0, up(DEEP))]), whole.map(() => [0, -1, 0]), SHADE);
+  for (const { side, stations } of runs) {
+    const [s0, s1] = [stations[0], stations.at(-1)],
+      all = [s0, ...line.at.filter((s) => s > s0 + 0.01 && s < s1 - 0.01), s1];
+    out.strip(all.map((s) => [at(s, side, PLATE, up(DEEP)), at(s, side, PLATE, 0.001)]), all.map((s) => {
+      const f = line.frame(s);
+      return [f.nx * side, 0, f.nz * side];
+    }), TIMBER.beam);
+    out.strip(all.map((s) => [at(s, side, 0, 0.001), at(s, side, PLATE, 0.001)]), all.map(() => [0, 1, 0]), TIMBER.beam);
+    const count = Math.max(1, Math.round((s1 - s0) / (compact ? 4 : 2)));
+    for (let k = 0; k <= count; k++) {
+      const s = s0 + 0.2 + ((s1 - s0 - 0.4) * k) / count;
+      rod(at(s, side, 0.12, up(DEEP)), at(s, side, 0.12, -RIM), 0.2, TIMBER.beam);
+    }
+    // Struts lean from the foot of each bank to the beam, where there is room for them.
+    const { deep, arches } = archesOf(line, ground, side);
+    if (!arches.length) continue;
+    const [from, to] = [arches[0].from, arches.at(-1).to],
+      reach = Math.min((to - from) * 0.32, LEAN);
+    for (const [foot, head] of [[from, from + reach], [to, to - reach]]) {
+      if (foot < s0 || foot > s1) continue;
+      const [a, b] = [foot, head].map((s) => line.frame(s).to(side * line.frame(s).edge(side)[0]));
+      if (site.obstructs(a, b, line.frame(foot).y)) continue;
+      rod(at(foot, side, -0.1, deep), at(head, side, -0.1, up(DEEP)), 0.34, TIMBER.beam);
+      rod(at(foot, side, -0.1, deep + up(0.4)), at(foot, side, -0.1, up(DEEP)), 0.34, TIMBER.beam);
+    }
+    // In pieces, as a long bridge may bend.
+    const pieces = Math.max(1, Math.ceil((to - from - 2 * reach) / 4)),
+      on = (k) => at(from + reach + ((to - from - 2 * reach) * k) / pieces, side, -0.1, up(DEEP + 0.12));
+    for (let k = 0; k < pieces; k++) rod(on(k), on(k + 1), 0.3, TIMBER.beam);
+  }
+  // Trestles stand in a river: a post below each edge, leaning out, with a beam across and a cross of boards between them.
+  const { arches: open } = archesOf(line, ground),
+    [from, to] = open.length ? [open[0].from, open.at(-1).to] : [0, 0],
+    bays = to - from > BAY * 1.3 ? Math.ceil((to - from) / BAY) : 1;
+  for (let k = 1; k < bays; k++) for (const shift of [0, 3, -3]) {
+    const s = from + ((to - from) * k) / bays + shift,
+      f = line.frame(s),
+      feet = [1, -1].map((side) => f.to(side * (f.edge(side)[0] + 0.4)));
+    if (site.obstructs(...feet, f.y)) continue;
+    const [right, left] = feet.map(([x, z]) => [x, ground(x, z) - 0.01, z]),
+      [high, low] = [1, -1].map((side) => at(s, side, -0.3, up(DEEP)));
+    rod(right, high, 0.4, TIMBER.beam);
+    rod(left, low, 0.4, TIMBER.beam);
+    rod(at(s, 1, 0.3, up(DEEP + 0.15)), at(s, -1, 0.3, up(DEEP + 0.15)), 0.36, TIMBER.beam);
+    if (!compact) for (const [a, b] of [[right, low], [left, high]]) rod(a.map((n, i) => n + (b[i] - n) * 0.35), b, 0.18, TIMBER.beam);
+    break;
+  }
+  // The gaps between the boards that one walks and drives on, wall to wall.
+  const step = compact ? 1.6 : 0.8;
+  for (let s = 0.6; s < line.length - 0.4; s += step) {
+    const f = line.frame(s),
+      half = road.w / 2;
+    for (const [a, b, lift] of [[-half, half, 0.03], [half + 0.02, f.edge(1)[0] - 0.4, RISE + 0.03], [-f.edge(-1)[0] + 0.4, -half - 0.02, RISE + 0.03]]) {
+      if (b - a < 0.3) continue;
+      const corner = (off, on) => {
+        const [x, z] = f.to(off, on);
+        return [x, line.frame(s + on).y + f.bank * off + up(lift), z];
+      };
+      out.quad([corner(a, -0.05), corner(b, -0.05), corner(b, 0.05), corner(a, 0.05)], [0, 1, 0], TIMBER.gap);
+    }
+  }
+  abutments(out, line, site, ground);
+  return out;
+}
+
 /** Girders, underside, barriers, abutments and piers. */
 function structure({ road, line, site, runs, compact }, ground) {
+  if (wooden(road)) return carpentry({ road, line, site, runs, compact }, ground);
   // Where a street passes below there is no place for walls.
   if (european && walked(road) && archesOf(line, ground).deep < (MASONRY * 1.65) / METRES) return masonry({ line, site, runs, compact }, ground);
   const out = new Pieces();
@@ -450,7 +546,8 @@ function furniture({ road, line, site, runs, compact }, ground) {
   const out = new Pieces(),
     { kind } = road;
   if (kind === "rail") return out;
-  const thick = 0.09; // metres to each side
+  const thick = 0.09, // metres to each side
+    [rail, stone] = wooden(road) ? [TIMBER.beam, TIMBER.beam] : [RAIL, LEDGES];
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   for (const { side, stations } of runs) {
     const [s0, s1] = [stations[0], stations.at(-1)];
@@ -472,7 +569,7 @@ function furniture({ road, line, site, runs, compact }, ground) {
           }),
         ),
         frames.map((f) => corners.map(([o, u]) => [f.nx * o * 0.7071, u * 0.7071, f.nz * o * 0.7071])),
-        RAIL,
+        rail,
       );
     }
     stations.forEach((s, k) => {
@@ -487,7 +584,7 @@ function furniture({ road, line, site, runs, compact }, ground) {
         out.bar(
           [RIM, 0.0157].map((up) => foot.map(([x, z]) => [x, y + up, z])),
           [round, round],
-          RAIL,
+          rail,
         );
       }
       // Reflectors sit on the barrier and face both ways along the road.
@@ -513,8 +610,8 @@ function furniture({ road, line, site, runs, compact }, ground) {
       const plan = corners.map(([o, d]) => f.to(reach + o * 0.4, on + d * 0.4));
       const low = Math.min(...plan.map((q) => ground(...q))) - 0.01;
       const top = f.y + f.bank * reach + 0.021;
-      out.walls(plan, low, top, LEDGES);
-      out.slab(plan, top, 1, LEDGES);
+      out.walls(plan, low, top, stone);
+      out.slab(plan, top, 1, stone);
     }
   }
   return out;

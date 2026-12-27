@@ -283,9 +283,10 @@ function flowers(batch, x, y, z, r, color, rand, compact) {
  * region.js knows: decks, models, plots, stops and forecourts. `kept(x, z, r)` is ground with a
  * use of its own, see yard-cover.js, which belts and thickets leave alone. With `meadows` the
  * open grass is kept short, as around an old European town, instead of growing over. `schools(x, z)` tells of a Korean town
- * where the ground of a school is, and then that and the parks are tended.
+ * where the ground of a school is, and then that and the parks are tended. `treeless(x, z, low)` tells in the Alps where it is
+ * too high or too steep, see crags.js.
  */
-export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept = () => false, meadows = false, schools = null }) {
+export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact, kept = () => false, meadows = false, schools = null, treeless = null }) {
   const free = createGuard(map, unit),
     budget = greenBudget(compact);
   const slope = (x, z, r) => {
@@ -442,7 +443,7 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
       const own = rand(), street = stand !== undefined,
         tint = street ? own : 0.6 * drift(z, x) + 0.4 * own;
       if (!gaps.room(x, z, r, share) || !free(x, z, r, false, street)) return false;
-      if (slope(x, z, 0.05).steep > STEEP.tree || blocked(x, z, r)) return false;
+      if (treeless?.(x, z) || slope(x, z, 0.05).steep > STEEP.tree || blocked(x, z, r)) return false;
       const tree = street ? [x, z, r, tint, stand] : [x, z, r, tint];
       if (sunk) tree[5] = ground(x, z) - r * sunk;
       gaps.add(tree);
@@ -537,7 +538,7 @@ export function createGreens({ map, cover, ground, unit, size: [CW, CD], compact
       if (own !== VERGE && yard?.(x, z) === PAVED) return; // a cluster may lean over flagstones, but nothing roots in them
       if (!trunks.room(x, z, r, 0.9) || (own ? free.barren(x, z, r) : !free(x, z, r, true)) || blocked(x, z, r)) return;
       const { low: y, steep } = slope(x, z, r);
-      if (steep > (own === REED ? STEEP.reed : STEEP.bush)) return;
+      if (steep > (own === REED ? STEEP.reed : STEEP.bush) || treeless?.(x, z, true)) return;
       if (draw === SHRUB) shrubs.push([x, y - r * 0.05, z, r, color, rand() * TAU, 0.85 + rand() * 0.4]);
       else draw(batch, x, y - r * 0.05, z, r, color, rand, compact);
       plants.push([x, z, r]);

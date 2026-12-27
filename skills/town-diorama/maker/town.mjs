@@ -19,6 +19,7 @@ import { farmLanes } from "./farm-lanes.mjs";
 import { graded } from "./grade.mjs";
 import { bordersOf, halvesOf } from "./halves.mjs";
 import { hilled, withHills } from "./hills.mjs";
+import { isAlpine, withCrags } from "./crags.mjs";
 import { idleGround } from "./idle.mjs";
 import { infill } from "./infill.mjs";
 import { lotsOf, roomOn, shaped, shedOn } from "./lots.mjs";
@@ -299,7 +300,7 @@ export function complete(plan) {
   all.streets = all.streets.map((street) => (isInner(street, all.zoneAt) ? { ...street, straight: true } : street));
   const laid = withFarms(offBanks(ledOn(withStations(bent(withValleys(lowered(winding(linked(alongShore(sitesAround(rowsBeside(playgroundsBeside(all)))))))))))));
   settleLandmarks(laid);
-  const made = roped(withHalls(withRangeParks(withLastPylons(alongStreets(hilled(graded(withHills(laid))))))));
+  const made = roped(withHalls(withRangeParks(withLastPylons(alongStreets(hilled(withCrags(graded(withHills(laid)))))))));
   completed.add(made);
   return made;
 }
@@ -806,7 +807,7 @@ export function filesOf(given, town = layOut(given)) {
   const elders = plan.theme === "european" || plan.cityStyle ? [] : town.areas.filter(({ pocket, zone }) => pocket && (zone === "village" || zone === "hamlet")).map(({ ring }) => middleOf(ring).map(point));
   return {
     config: {
-      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(town.buildings.some(({ zone }) => zone === "chalet") && { alpine: true }), ...(plan.south && { south: true }),
+      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(isAlpine(plan) && { alpine: true }), ...(plan.south && { south: true }),
       ...(plan.landmarks.length && { landmarks: plan.landmarks.map(forEngine) }),
     },
     region,

@@ -377,6 +377,19 @@ const townHall = {
         b.box(s + 1.64, 2, 2.9, 1.4, 2.9, 0.14, i === 2 ? WOOD : DARK, 0, true, i !== 2);
       }
     }
+    // Windows with frames of stone in its sides and its back, as people walk past them.
+    for (const [x, z, yaw] of [...[-5, -2, 1].flatMap((t) => [[8.8, t, Math.PI / 2], [-8.8, t, -Math.PI / 2]]), ...[-6.4, -3.2, 0, 3.2, 6.4].map((s) => [s, -6.8, Math.PI])]) {
+      const door = z === -2 || (x === 0 && z < -6),
+        out = (by, y, w, h, tone, lit = false) => b.box(x + Math.sin(yaw) * by, y, z + Math.cos(yaw) * by, w, h, 0.1, tone, yaw, true, lit);
+      out(door ? 0.17 : 0.04, door ? 1.75 : 2.2, 1.9, door ? 2.9 : 2, STONE);
+      out(door ? 0.23 : 0.1, door ? 1.65 : 2.2, 1.4, door ? 2.7 : 1.6, door ? WOOD : DARK, !door && x + z > 0);
+      if (!door) {
+        out(0.15, 2.2, 0.09, 1.6, WHITE);
+        out(0.15, 2.45, 1.4, 0.09, WHITE);
+      }
+    }
+    for (const x of [-8.6, 8.6]) for (const z of [-6.6, 2.6]) b.box(x, 2.3, z, 0.7, 4.6, 0.7, STONE, 0, true);
+    b.box(0, 0.75, -2, 17.9, 0.9, 9.9, STONE, 0, true);
     b.beam(0, 7.4, 0.2, 18.4, 5.6, 12.4, PLASTER);
     b.beam(0, 4.75, 0.2, 18.8, 0.34, 12.8, FRAME);
     timbered(b, 6.46, 9.05, 4.9, 10.1, 1.81, FRAME);
@@ -389,6 +402,8 @@ const townHall = {
     for (let i = 0; i < 5; i++)
       for (const y of [6.15, 8.75]) {
         const s = -7.24 + i * 3.62;
+        b.box(s, y, -6.14, 1.5, 1.5, 0.1, WHITE, 0, true);
+        for (const way of [-0.36, 0.36]) b.box(s + way, y, -6.2, 0.6, 1.3, 0.1, DARK, 0, true, i % 2 > 0);
         b.box(s, y, 6.54, 1.5, 1.5, 0.1, WHITE, 0, true);
         for (const way of [-0.36, 0.36]) b.box(s + way, y, 6.6, 0.6, 1.3, 0.1, DARK, 0, true, i % 2 === 0);
         b.box(s, y - 0.86, 6.8, 1.6, 0.24, 0.4, TIMBER, 0, true);
