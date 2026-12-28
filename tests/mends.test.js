@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { faultsOf } from "#maker/faults.mjs";
-import { between, inside, rectangle, toLine } from "#maker/geometry.mjs";
-import { alongShore, offBanks, playgroundsBeside, rowsBeside, sitesAround } from "#maker/mends.mjs";
+import { between, curve, inside, lengthOf, rectangle, toLine } from "#maker/geometry.mjs";
+import { aroundLandmarks } from "#maker/landmarks.mjs";
+import { alongShore, offBanks, offTall, playgroundsBeside, rowsBeside, sitesAround } from "#maker/mends.mjs";
 import { complete, filesOf, layOut } from "#maker/town.mjs";
 import { streamOf } from "#maker/water.mjs";
 import { plain } from "./examples.mjs";
@@ -133,4 +134,67 @@ test("the engine learns which small parks lie around the old tree of a Korean vi
   assert.equal(eldersOf({}).length, 1);
   assert.equal(eldersOf({ theme: "european" }), undefined);
   assert.equal(eldersOf({ zoneAt: (q) => (plan.zoneAt(q) === "village" ? "old" : plan.zoneAt(q)) }), undefined);
+});
+
+test("a road that ends at a lighthouse ends before it", () => {
+  const street = (p, more) => ({ kind: "minor", p, straight: true, ...more }),
+    tall = [["lighthouse", 0, 100, 0, 12]],
+    ends = (...streets) => offTall({ ...bare, tall, streets }).streets.map(({ p }) => [p[0], p.at(-1)]);
+  for (const last of [98, 108]) {
+    const [[from, to]] = ends(street([[0, 0], [0, last]]));
+    assert.deepEqual(from, [0, 0]);
+    assert.ok(to[1] < 97 && to[1] > 88, `${to}`);
+    assert.deepEqual(ends(street([[0, last], [0, 0]])), [[to, from]], "whichever end it is");
+  }
+  // One that goes on far beyond it, passes beside it, leaves the town or is met by another stays, and is told of.
+  for (const streets of [[street([[0, 0], [0, 180]])], [street([[12, 0], [12, 104]])], [street([[0, 0], [0, 98]]), street([[0, 98], [90, 98]])], [street([[0, 80], [0, 98]])], [street([[7.5, 0], [7.5, 104]])]]) {
+    const plan = { ...bare, tall, streets };
+    assert.equal(offTall(plan), plan);
+  }
+});
+
+test("a path through a church goes around it, and ends before it where there is no way around", () => {
+  const ring = rectangle(0, 0, 20, 30),
+    church = { kind: "church", x: 0, z: 0, ring },
+    led = (paths, more) => aroundLandmarks({ ...bare, ponds: [], paths, landmarks: [church], ...more }).paths,
+    clear = (p) => between(curve(p), ring) > 0.8,
+    same = (all, told) => all.every((q, i) => q.every((n, k) => Math.abs(n - told[i][k]) < 1e-6));
+  for (const p of [[[-60, 2], [60, 2]], [[60, 2], [-60, 2]], [[3, -70], [3, 70]], [[-60, -40], [0, 0], [40, 60]], [[-40, -5], [0, 5], [-40, 12]]]) {
+    const all = led([p]);
+    assert.equal(all.length, 1);
+    assert.ok(same([all[0][0], all[0].at(-1)], [p[0], p.at(-1)]));
+    assert.ok(clear(all[0]), `${JSON.stringify(all[0])} meets the church`);
+    assert.ok(lengthOf(all[0]) < lengthOf(p) + 45, "the shorter side");
+  }
+  // The shorter side is taken unless something stands there.
+  const beside = [[-60, 10], [60, 10]];
+  assert.ok(Math.max(...led([beside])[0].map(([, z]) => z)) > 15);
+  const other = led([beside], { sites: [{ keep: rectangle(0, 22, 30, 12), buildings: [] }] })[0];
+  assert.ok(Math.min(...other.map(([, z]) => z)) < -15 && clear(other));
+  const both = led([beside], { sites: [rectangle(0, 22, 30, 12), rectangle(0, -22, 30, 12)].map((keep) => ({ keep, buildings: [] })) });
+  assert.equal(both.length, 2);
+  assert.ok(both.every(clear));
+  assert.ok(same([both[0][0], both[1].at(-1)], beside));
+  // A pond is no way around, and a path that ends close behind the church keeps its end.
+  assert.ok(Math.min(...led([beside], { ponds: [{ p: rectangle(0, 34, 40, 34) }] })[0].map(([, z]) => z)) < -15);
+  assert.deepEqual(led([[[-60, 0], [17.5, 0]]])[0].at(-1), [17.5, 0]);
+  // One that comes back, or leads through it twice, keeps all that lies between.
+  for (const p of [[[-12, 0], [60, 0], [60, 60], [-12, 60], [-12, 0]], [[-60, 0], [60, 0], [60, 40], [0, 40], [0, -60]], [[-60, 0], [60, 0], [60, 60], [-60, 60], [-60, 0]]]) {
+    const [round, ...more] = led([p]);
+    assert.deepEqual(more, []);
+    assert.ok(same([round[0], round.at(-1)], [p[0], p.at(-1)]));
+    assert.ok(lengthOf(round) > lengthOf(curve(p)) - 15, `${lengthOf(round)} of ${lengthOf(curve(p))} m`);
+    assert.ok(!curve(round).some((q) => inside(ring, q)), "through the church");
+  }
+  // Through its gate one may come in.
+  for (const paths of [[[[-60, 0], [0, 0]]], [[[-60, 40], [60, 40]]]]) {
+    const plan = { ...bare, ponds: [], paths, landmarks: [church] };
+    assert.equal(aroundLandmarks(plan), plan);
+  }
+});
+
+test("a railway in a list of its own is the same railway, and two are not", () => {
+  const rail = [[-200, 150], [200, 150]];
+  assert.deepEqual(complete(plain({ rail: [rail] })).rail, complete(plain({ rail })).rail);
+  assert.throws(() => complete(plain({ rail: [rail, rail] })), /one railway/);
 });

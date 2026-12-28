@@ -4,10 +4,12 @@
 import { ROAD_METRES } from "../engine/road-metres.js";
 import { along, between, crossesOf, curve, gap, inside, lengthOf, rectangle, toLine } from "./geometry.mjs";
 import { JOIN } from "./streets.mjs";
-import { PLAY as SPOT, thingsOf } from "./taken.mjs";
+import { PLAY as SPOT, thingsOf, WIDE } from "./taken.mjs";
 import { streamOf } from "./water.mjs";
 
 const SHORT = 20, // metres that a street keeps at least
+  END = 30, // of the end of a street that are left out where a lighthouse stands on it
+  CLEAR = 1.5, // from that to the street
   BRIDGE = 45, // and that one is led on at most
   OUT = 7, // metres that a building may reach out of its site
   ROOM = 0.5, // metres of the site beyond it
@@ -62,6 +64,37 @@ export function offBanks(plan) {
     }
     return p.length === told[n].length && p.every((q, i) => q === told[n][i]) ? street : { ...street, p, straight: true };
   });
+  return streets.every((street, i) => street === plan.streets[i]) ? plan : { ...plan, streets };
+}
+
+/** The plan with streets that end before a lighthouse or another thing of `tall`, if it stood on the last metres of them. */
+export function offTall(plan) {
+  if (!plan.tall.length) return plan;
+  const lines = plan.streets.map(drawn),
+    things = plan.tall.map(([kind, x, z, wide]) => {
+      const across = wide || WIDE[kind];
+      return { q: [x, z], ring: rectangle(x, z, across, across), reach: across / Math.SQRT2 + CLEAR };
+    }),
+    streets = plan.streets.map((street, n) => {
+      let p = lines[n];
+      if (gap(p[0], p.at(-1)) < JOIN) return street;
+      const half = (street.w ?? ROAD_METRES[street.kind]) / 2,
+        met = (piece) => lines.some((line, k) => k !== n && (line.some((o) => toLine(piece, o).d < JOIN) || crossesOf(piece, line).length > 0));
+      let cut = false;
+      for (let end = 0; end < 2; end++) {
+        p = [...p].reverse(); // the last one first, and both are turned back
+        const long = lengthOf(p),
+          last = Array.from({ length: Math.floor(Math.min(END, long)) + 1 }, (_, i) => along(p, i)),
+          // Beside a street it may stand as close as it likes.
+          hit = things.filter(({ ring }) => between(last, ring) < half);
+        let s = 0;
+        for (let to = 0; to <= Math.min(END, long); to += 0.5) if (hit.some(({ q, reach }) => gap(along(p, to), q) < reach + half)) s = to + 0.5;
+        if (!s || long - s < SHORT || p[0].some((v) => Math.abs(v) > plan.size / 2 - JOIN) || met([...Array.from({ length: Math.ceil(s) }, (_, i) => along(p, i)), along(p, s)])) continue;
+        p = [along(p, s), ...p.filter((_, i) => lengthOf(p.slice(0, i + 1)) > s + 0.5)];
+        cut = true;
+      }
+      return cut ? { ...street, p, straight: true } : street;
+    });
   return streets.every((street, i) => street === plan.streets[i]) ? plan : { ...plan, streets };
 }
 

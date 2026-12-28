@@ -237,6 +237,8 @@ const tone = new T.Color();
 const shade = (color, k) =>
   tone.setRGB(Math.min(1, color.r * k), Math.min(1, color.g * k), Math.min(1, color.b * k));
 const SOLID = -1; // code of the `facade` attribute, see region.js
+/** No roof reaches so many metres to one side, so this tells the petals, which are gone in winter. See PETALS in region.js. */
+export const PETAL = -1000;
 /** Most vertices of one tuft of flowers. */
 const COST = 21;
 const METRES = 150; // in a unit
@@ -270,7 +272,7 @@ function flowers(batch, x, y, z, r, color, rand, compact) {
       u = x + Math.cos(a) * out, v = z + Math.sin(a) * out, h = y + r * (1.25 + rand() * 0.45),
       ring = [0, 1, 2, 3].map((k) =>
         batch.push(u + Math.cos(a + (k * TAU) / 4) * size, h + (k % 2) * size * 0.3, v + Math.sin(a + (k * TAU) / 4) * size,
-          0, 1, 0, shade(color, k % 2 ? 1.1 : 0.85), 0, 0, SOLID));
+          0, 1, 0, shade(color, k % 2 ? 1.1 : 0.85), PETAL, 0, SOLID));
     batch.index.push(ring[0], ring[2], ring[1], ring[0], ring[3], ring[2]);
   }
 }

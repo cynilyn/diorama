@@ -25,7 +25,7 @@ import { paintContactShade } from "./contact-shade.js";
 import { addCrossingCorners } from "./crossing-corners.js";
 import { createCutEdge } from "./cut-edge.js";
 import { addPaint, addThings, planStreets, streetWords } from "./korean-streets.js";
-import { createGreens, SUNK } from "./d-greens.js";
+import { createGreens, PETAL, SUNK } from "./d-greens.js";
 import { dressLand } from "./d-land.js";
 import { leadAround } from "./path-detours.js";
 import { EDGE_BEAM, indexDecks, layFlat, planFlyovers, spansRoad } from "./flyover-grade.js";
@@ -46,6 +46,7 @@ import { applyKnown, dressKnown } from "./known-places.js";
 import { planHedges } from "./european-hedges.js";
 import { paintVineyards } from "./vineyard-ground.js";
 import { paintVerges, planVerges } from "./country-verges.js";
+import { createSkaters, iceHead, iceShader, layIce, ponds } from "./pond-ice.js";
 import { fieldAngle, fieldFrame, landDetail, landTextures, weedShrubs, wetPlots } from "./land-detail.js";
 import { LEAFY, makeBush, SMALL_SHADOWS, THICKETS, thicket } from "./mini-bush.js";
 import { createMiniGroves } from "./mini-groves.js";
@@ -797,7 +798,7 @@ const clock = { value: 0 };
 const groundDetail = `
         vec2 plan=vPlan*150.;
         float foot=length(fwidth(plan));
-        float wet=smoothstep(.1,.18,diffuseColor.b-diffuseColor.r);
+        float wet=smoothstep(.1,.18,diffuseColor.b-diffuseColor.r);${iceShader}
         if(wet>.001){${waterDetail}
         }else{
           vec3 h=fract(floor(plan*.5).xyx*vec3(.1031,.1030,.0973));
@@ -877,14 +878,14 @@ function terrainMaterial(map, lights, mirror, compact) {
   material.extensions = { derivatives: true }; // fwidth on WebGL 1
   material.onBeforeCompile = (shader) => {
     shader.uniforms.clock = clock;
-    Object.assign(shader.uniforms, crop, mirror, { darkness }, alpine && { snowLine });
+    Object.assign(shader.uniforms, crop, mirror, { darkness, ponds }, alpine && { snowLine });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vPlan;varying float vRise;" + (alpine ? "varying float vSteep;" : ""))
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlan=position.xz;vRise=position.y;" + (alpine ? cragVertex : ""));
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec2 vPlan;uniform float clock,darkness;" + focusHead + (mirror ? mirrorHead : alpine ? "varying float vRise;" : "") + (alpine ? cragHead : ""),
+        "#include <common>\nvarying vec2 vPlan;uniform float clock,darkness;" + iceHead + focusHead + (mirror ? mirrorHead : alpine ? "varying float vRise;" : "") + (alpine ? cragHead : ""),
       )
       .replace(
         "#include <map_fragment>",
@@ -900,6 +901,11 @@ function terrainMaterial(map, lights, mirror, compact) {
 // Window bays are generated from metres along the wall and above the street.
 // They dissolve into their average tone before they could alias.
 const darkness = { value: 0 };
+/** Nothing blooms in winter. `climate`, whose w tells of it, comes from environment.js. */
+const PETALS = `
+        #ifdef CLIMATE
+        if(climate.w>.5&&vFacade.x<${PETAL}.+100.&&vFacade.z<-.5&&vFacade.z>-1.5)discard;
+        #endif`;
 function buildingMaterial() {
   const material = new T.MeshLambertMaterial({ vertexColors: true });
   material.extensions = { derivatives: true }; // fwidth on WebGL 1
@@ -923,7 +929,7 @@ function buildingMaterial() {
       )
       .replace(
         "#include <color_fragment>",
-        `#include <color_fragment>
+        `#include <color_fragment>${PETALS}
         vec3 windowLight=vec3(0.);
         vec2 bayMetres=vFacade.xy;
         vec2 bayWidth=max(fwidth(bayMetres),vec2(.002));
@@ -1342,6 +1348,7 @@ export function addRegion(scene, invalidate = () => {}) {
     trees: map.planted, cover,
     water: { areas: map.areas.filter(({ kind }) => kind === "water").map(({ rings }) => rings), streams: map.streams },
   });
+  layIce(map.areas, unit, data.bounds);
   const surface = terrainMaterial(plan, lights, mirror, compact);
   dressLand(surface, compact);
   const foliage = foliageMaterial();
@@ -1947,6 +1954,8 @@ export function addRegion(scene, invalidate = () => {}) {
     seen: { people: seen, fine: seenFine, wires: compact ? 3 : 7 },
   });
   if (trams) group.add(trams.group);
+  const skaters = european ? createSkaters(map.areas, { unit, bounds: data.bounds, vertical, ground, part: noise, figure: person, fine: finePerson, material: clothes }) : null;
+  if (skaters) group.add(skaters.mesh);
   // The streets leave their vehicles to it, and nobody drives where the trams do.
   map.moving = new Set([...lively.net.roads, ...map.roads.filter((road) => road.tram)]);
   const crossings = lively.net.zebras.map(({ x, z, seg }) => ({ x: x / unit, z: z / unit, seg })); // of the whole town
@@ -2456,6 +2465,7 @@ export function addRegion(scene, invalidate = () => {}) {
     cableCars?.update(elapsed);
     trains.update(elapsed);
     trams?.update(elapsed, flat ? span(camera) : 0, flat ? null : camera.position);
+    skaters?.update(elapsed, flat ? span(camera) : 0, { people: seen, fine: seenFine });
     lively.update(elapsed, flat ? span(camera) : 0, { people: seen, fine: seenFine, detail: carDetail }, flat ? null : camera.position, camera);
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     // Unused grounds are let go while the camera stands still.

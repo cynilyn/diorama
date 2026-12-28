@@ -11,7 +11,7 @@ import { englishNames } from "./english-names.mjs";
 import { STEEP, steepest } from "./faults.mjs";
 import * as korea from "./themes/korea.mjs";
 import * as hongKong from "./themes/hong-kong.mjs";
-import { alongShore, offBanks, playgroundsBeside, rowsBeside, sitesAround } from "./mends.mjs";
+import { alongShore, offBanks, offTall, playgroundsBeside, rowsBeside, sitesAround } from "./mends.mjs";
 import { bent, linked, lowered, winding, withValleys, withFarms } from "./countryside.mjs";
 import * as european from "./themes/european.mjs";
 import { cabinsOver, eased, HEIGHTS, roped, turnAt, TURNS } from "./cables.mjs";
@@ -36,7 +36,7 @@ import { tramLine } from "./tram-line.mjs";
 import { alongPond, bedOf, besidePond, besideWater, crossesPond, leveesOf, POND, pondsOf, shoresOf, streamOf, WATER } from "./water.mjs";
 import { carParkWays, clearAt, estateMouths, isInner } from "./ways-in.mjs";
 import { crossingsAt } from "./crossings.mjs";
-import { forEngine, settleLandmarks } from "./landmarks.mjs";
+import { aroundLandmarks, forEngine, settleLandmarks } from "./landmarks.mjs";
 import { LANDMARKS } from "../engine/landmark-kinds.js";
 import { HIGH } from "../engine/cable-line.js";
 
@@ -151,6 +151,11 @@ export function complete(plan) {
   if (plan.cityStyle !== undefined && plan.cityStyle !== "hong-kong") throw new Error("Unknown cityStyle. See docs/plan.md.");
   if (plan.cityStyle && plan.theme) throw new Error("A town has a `cityStyle` or a `theme`, not both. See docs/plan.md.");
   const all = { ...optional, ...plan };
+  // A town has one railway. As a list of one line, like the streets have it, it means the same.
+  if (Array.isArray(all.rail?.[0]?.[0])) {
+    if (all.rail.length > 1) throw new Error(`A town has one railway, and \`rail\` is its line, [[x, z], …], not a list of ${all.rail.length}. Leave the others out.`);
+    [all.rail] = all.rail;
+  }
   for (const [part, keys] of Object.entries(words))
     for (const one of all[part])
       for (const key of Object.keys(one)) if (!keys.includes(key)) throw new Error(`One of the \`${part}\` has \`${key}\`, which means nothing. It may have ${keys.map((name) => `\`${name}\``).join(", ")}.`);
@@ -314,9 +319,9 @@ export function complete(plan) {
   });
   // Bays only find room along a straight lane, so those of an estate keep the corners that the plan tells.
   all.streets = all.streets.map((street) => (isInner(street, all.zoneAt) ? { ...street, straight: true } : street));
-  const laid = withFarms(offBanks(ledOn(withStations(bent(withValleys(lowered(winding(linked(alongShore(sitesAround(rowsBeside(playgroundsBeside(all)))))))))))));
+  const laid = withFarms(offTall(offBanks(ledOn(withStations(bent(withValleys(lowered(winding(linked(alongShore(sitesAround(rowsBeside(playgroundsBeside(all))))))))))))));
   settleLandmarks(laid);
-  const made = roped(withHalls(withRangeParks(withLastPylons(alongStreets(hilled(withCrags(graded(withHills(laid)))))))));
+  const made = roped(withHalls(withRangeParks(withLastPylons(alongStreets(hilled(withCrags(graded(withHills(aroundLandmarks(laid))))))))));
   completed.add(made);
   return made;
 }

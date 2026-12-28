@@ -60,21 +60,26 @@ export function makeMarket({ WHITE, WOOD, TIMBER, IRON, GOLD, stall }) {
     b.person(...at(0.3, 0, -0.3), yaw);
     if (n % 3 !== 2) b.person(...at(-0.4 + (n % 2) * 0.9, 0, 1.9), yaw + Math.PI);
   }
-  /** A fir with lamps and a star, in a tub of boards. */
-  function fir(b, x, z) {
-    b.cylinder(x, 0.45, z, 1, 0.8, 0.9, TIMBER, 8);
-    b.cylinder(x, 1.2, z, 0.2, 0.24, 1.2, 0x5d4635, 8);
-    for (let i = 0; i < 6; i++) {
-      const y = 2 + i * 1.12,
-        r = 2.5 - i * 0.38;
-      b.cylinder(x, y, z, r * 0.3, r, 1.5, i % 2 ? 0x356644 : FIR, 12);
-      for (let k = 0; k < 9 - i; k++) {
-        const a = (k * 2 * Math.PI) / (9 - i) + i * 0.5;
-        b.box(x + Math.sin(a) * r * 0.93, y - 0.62, z + Math.cos(a) * r * 0.93, 0.2, 0.14, 0.2, k % 3 ? BULB : 0xc23b30, a, true, k % 3 !== 0);
+  /** A fir with lamps and a star, in a tub of boards, `k` times as large as one for a small square. */
+  function fir(b, x, z, k = 1) {
+    const tiers = k > 1 ? 8 : 6,
+      up = 1.12 * (k > 1 ? 1.25 : 1),
+      wide = 2.5 * k;
+    b.cylinder(x, 0.45, z, 0.95 * k, 0.8 * k, 0.9, TIMBER, 8);
+    b.cylinder(x, 1.2, z, 0.2 * k, 0.24 * k, 1.2, 0x5d4635, 8);
+    for (let i = 0; i < tiers; i++) {
+      const y = 2 + i * up,
+        r = wide * (1 - (i * 0.92) / tiers),
+        n = Math.max(4, Math.round(r * 3.6));
+      b.cylinder(x, y, z, r * 0.3, r, up * 1.35, i % 2 ? 0x356644 : FIR, 12);
+      for (let m = 0; m < n; m++) {
+        const a = (m * 2 * Math.PI) / n + i * 0.5;
+        b.box(x + Math.sin(a) * r * 0.93, y - up * 0.56, z + Math.cos(a) * r * 0.93, 0.2, 0.14, 0.2, m % 3 ? BULB : 0xc23b30, a, true, m % 3 !== 0);
       }
     }
-    b.box(x, 8.65, z, 0.7, 0.42, 0.12, GOLD, 0.6, true, true);
-    b.box(x, 8.65, z, 0.24, 0.9, 0.12, GOLD, 0.6, true, true);
+    const top = 2 + (tiers - 1) * up + up * 0.675 + 0.3;
+    b.box(x, top, z, 0.7 * k, 0.42 * k, 0.12, GOLD, 0.6, true, true);
+    b.box(x, top, z, 0.24 * k, 0.9 * k, 0.12, GOLD, 0.6, true, true);
   }
   /** Lamps on a cord from post to post, `long` metres along x. */
   function string(b, x, z, long) {
@@ -92,7 +97,8 @@ export function makeMarket({ WHITE, WOOD, TIMBER, IRON, GOLD, stall }) {
       rows = [],
       east = a - (a > 20 ? CAFE : 3);
     // Where the fountain, or a tram, leaves room for it. The first place that is free is taken.
-    if (winter) for (const at of [[-a * 0.5, 0], [-a + 3, 0], [a - 3, 0], [-a + 3, c - 3], [a - 3, 3 - c], [0, 3 - c]]) list.push(["fir", at, [[0, 0, 2.6]], fir]);
+    if (winter && a > 21) list.push(["fir", [-a * 0.5, 0], [[0, 0, 4.1]], (b, u, v) => fir(b, u, v, 1.6)]);
+    if (winter) for (const at of [[-a * 0.5, 0], [-a + 3, 0], [a - 3, 0], [-a + 3, c - 3], [a - 3, 3 - c], [0, 3 - c]]) list.push(["fir", at, [[0, 0, 2.6]], (b, u, v) => fir(b, u, v)]);
     for (let z = ROW.first; z < c - 2.2; z += ROW.next) rows.push(z);
     let n = 0;
     for (const side of [-1, 1]) rows.forEach((far, i) => {

@@ -158,7 +158,8 @@ test("a landmark meets whatever takes room, and the place that is told instead i
   meets({ pitches: [[70, 70, "soccer", 40, 30, 0]] }, /townhall at \[70, 70\] .* meets a pitch/);
   meets({ playgrounds: [[70, 70], [54, 70], [86, 70], [70, 54], [70, 86], [56, 56], [84, 84], [56, 84], [84, 56]] }, /meets a playground/);
   meets({ parking: [rectangle(70, 70, 60, 60)] }, /meets a car park/);
-  meets({ paths: [[[0, 70], [140, 70]]] }, /The path from \[0, 70\] runs through the townhall/);
+  // A path goes around it by itself.
+  assert.doesNotMatch(faults([{ kind: "townhall", x: 70, z: 70 }], { paths: [[[0, 70], [140, 70]]] }).join(), /runs through/);
   // The way it faces is found anew there.
   for (const kind of ["church", "chapel", "townhall", "windmill"]) for (const q of [[34, 60], [60, 32], [-32, -44], [36, 36]]) {
     const more = { parking: [rectangle(...q, 56, 56)] },

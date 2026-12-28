@@ -14,6 +14,7 @@ const PAVEMENT = 2, // metres that a square leaves to the footways around it
   ARM = 6.5, // metres from the middle of a crane to the edge of the water that its arm reaches
   PLAY = 14, // metres that a playground takes
   FOREIGN = new Set(["old", "village", "hamlet", "centre", "villa", "hill", "waterfront", "yard", "estate"]), // zones whose houses are Korean
+  AROUND = { off: 2.5, least: 8, step: 0.5, close: 4 }, // metres from a landmark to a path that is led around it, of a piece of it that stays, from one look to the next, and between the places it is led by
   SEARCH = { step: 4, reach: 60 }, // metres around a place in which another one is looked for
   NUDGE = 16; // metres that a landmark moves by itself rather than stand on a street
 /** The ground of a plan as it was told, before places on it became level. */
@@ -23,6 +24,7 @@ const short = (value) => String(JSON.stringify(value)).slice(0, 60);
 const smooth = (t) => t * t * (3 - 2 * t);
 const degrees = (n) => (Math.round((((n % 360) + 360) % 360) * 10) / 10) % 360;
 const crosses = (line, ring) => line.some((q) => inside(ring, q)) || line.some((b, i) => i && ring.some((d, k) => meet(line[i - 1], b, ring[(k || ring.length) - 1], d)));
+const crossed = (line, other) => line.some((q, i) => i && other.some((o, k) => k && meet(line[i - 1], q, other[k - 1], o)));
 const meets = (a, b) => crosses([...a, a[0]], b) || inside(a, b[0]);
 
 /** What a landmark may not stand on, as { name, line, reach } or { name, ring }. `but` is the place of the landmark itself. */
@@ -406,6 +408,74 @@ export function bareSquares(plan, buildings) {
 
 /** Which path leads right through an outline. Through its gate one may come in, but not go out again on another side. */
 const through = (plan, outline) => plan.paths.find((p) => ![p[0], p.at(-1)].some((q) => inside(outline, q)) && crosses(curve(p), grown(outline, -3)));
+/** A path that leads through a landmark, led around it where it first does so, or in the pieces before and behind it. Null if it has to stay. */
+function detour(p, ring, list, half) {
+  const { off, least, step, close } = AROUND,
+    line = curve(p),
+    long = lengthOf(line),
+    wall = grown(ring, off),
+    core = grown(ring, -3),
+    n = wall.length,
+    // Where the places of the plan lie along it, one after another, as it may cross itself or come back to its beginning.
+    on = [];
+  for (let k = 0, s = 0; k < line.length && on.length < p.length; k++) {
+    if (k) s += gap(line[k - 1], line[k]);
+    if (gap(line[k], p[on.length]) < 1e-6) on.push(s);
+  }
+  const runs = [];
+  for (let k = 0; k <= Math.ceil(long / step); k++) {
+    const s = Math.min(long, k * step);
+    if (!inside(wall, along(line, s))) continue;
+    if (runs.length && s - runs.at(-1)[1] < step + 1e-6) runs.at(-1)[1] = s;
+    else runs.push([s, s]);
+  }
+  const part = (a, b) => [along(line, a), ...p.filter((_, k) => on[k] > a + 0.1 && on[k] < b - 0.1), along(line, b)],
+    run = runs.map(([a, b]) => [Math.max(0, a - step), Math.min(long, b + step)]).find(([a, b]) => crosses(Array.from({ length: Math.ceil((b - a) / step) + 1 }, (_, k) => along(line, Math.min(b, a + k * step))), core));
+  if (!run) return null;
+  const [from, to] = run,
+    [q, o] = [along(line, from), along(line, to)],
+    // toLine() counts a side by the corner at its end.
+    [a, b] = [q, o].map((e) => toLine(wall, e, true).i % n),
+    corners = (first, last) => {
+      const all = [];
+      for (let k = first; k !== last; k = (k + 1) % n) all.push(wall[k]);
+      return all;
+    },
+    ways = [[q, ...corners(a, b), o], [q, ...corners(b, a).reverse(), o]].filter((way) =>
+      way.every((e) => e.every((v) => Math.abs(v) < half)) && !crosses(way, core) &&
+      list.every((e) => (e.ring ? !crosses(way, e.ring) : way.slice(1, -1).every((c) => toLine(e.line, c).d > e.reach) && (e.name !== "the water" || !crossed(way, e.line)))),
+    ).sort((x, y) => lengthOf(x) - lengthOf(y));
+  if (!ways.length) {
+    // It may begin beside the wall, and then no piece is left there.
+    const rest = [[0, from], [to, long]].filter(([x, y]) => y - x > least);
+    return rest.length ? rest.map(([x, y]) => part(x, y)) : null;
+  }
+  // Places a few metres apart, or the curve through them would swing into the walls between far ones.
+  const [start, end] = [from > close + 1 ? from - close : 0, to < long - close - 1 ? to + close : long],
+    way = [along(line, start), ...ways[0], along(line, end)],
+    round = way.flatMap((e, k) => {
+      const pieces = k ? Math.ceil(gap(way[k - 1], e) / close) : 1;
+      return Array.from({ length: pieces }, (_, m) => (m === pieces - 1 ? e : [0, 1].map((v) => way[k - 1][v] + ((e[v] - way[k - 1][v]) * (m + 1)) / pieces)));
+    });
+  return [[...(start ? part(0, start).slice(0, -1) : []), ...round, ...(end < long ? part(end, long).slice(1) : [])]];
+}
+/** The plan with paths that go around a landmark that they were led through, on the shorter side that is free, or else end before its walls. */
+export function aroundLandmarks(plan) {
+  if (!plan.landmarks.some(({ kind }) => kind !== "square")) return plan;
+  const ponds = plan.ponds.map(({ p }) => ({ name: "a pond", ring: grown(p, AROUND.off) }));
+  let paths = plan.paths;
+  plan.landmarks.forEach(({ kind, ring }, i) => {
+    if (kind === "square" || kind === "vineyard") return;
+    const list = [...obstacles(plan, i), ...ponds],
+      led = (p, left) => {
+        const next = left && through({ paths: [p] }, ring) ? detour(p, ring, list, plan.size / 2) : null;
+        return next ? next.flatMap((piece) => led(piece, left - 1)) : [p];
+      };
+    // One may lead through it more than once.
+    paths = paths.flatMap((p) => led(p, 6));
+  });
+  return paths.length === plan.paths.length && paths.every((p, i) => p === plan.paths[i]) ? plan : { ...plan, paths };
+}
 /** Metres from a place to the water. */
 const shoreFrom = (plan, q) => Math.min(Infinity, ...plan.streams.map(streamOf).map(({ p, w }) => toLine(p, q).d - w / 2), ...(plan.sea.length ? [toLine(plan.sea, q, true).d] : []));
 /** The closest place around a landmark where it meets nothing, as { x, z, turn } and the size of a square, or null. */

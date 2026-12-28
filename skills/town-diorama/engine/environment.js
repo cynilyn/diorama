@@ -96,7 +96,7 @@ const climateShader = `
     float luma=dot(ink,vec3(.2126,.7152,.0722));
     diffuseColor.rgb=mix(ink,luma*seasonGround,green*climate.z);
     #ifdef USE_MAP
-      // Traffic keeps roads clearer than lawns. Open water stays unfrozen.
+      // Traffic keeps roads clearer than lawns. Open water stays unfrozen, but for ponds, see pond-ice.js.
       float planted=smoothstep(-.01,.07,ink.g-ink.b);
       settled*=mix(.36,.95,planted)*(1.-smoothstep(.13,.21,ink.b-ink.r));
     #endif
@@ -294,9 +294,9 @@ export function createEnvironment({
     paused = true,
     ready = false; // The caller's invalidate may not be usable during creation.
   // Displayed conditions ease toward the selected season and weather.
-  const state = { cloud: 0, rain: 0, snow: 0, cover: 0, wet: 0, drift: 0 };
+  const state = { cloud: 0, rain: 0, snow: 0, cover: 0, wet: 0, drift: 0, winter: 0 };
   state.strength = 0;
-  const climate = { value: new T.Vector4() };
+  const climate = { value: new T.Vector4() }; // snow that lies, wetness, how much the season tints lawns, and winter
   const seasonGround = { value: seasons.summer.ground.clone() };
   const bounds = new T.Vector4(...weathered);
   const rain = particles(
@@ -357,7 +357,7 @@ export function createEnvironment({
           shader.fragmentShader =
             (foliage ? "#define CLIMATE_FOLIAGE\n" : "") +
             (street ? "#define CLIMATE_STREET\n" : "") +
-            "uniform vec4 climate;\nuniform vec3 seasonGround;\n" +
+            "#define CLIMATE\nuniform vec4 climate;\nuniform vec3 seasonGround;\n" +
             shader.fragmentShader.replace(
               "#include <normal_fragment_maps>",
               climateShader,
@@ -513,7 +513,7 @@ export function createEnvironment({
       document.body.style.setProperty(name, style);
     }
 
-    climate.value.set(state.cover, state.wet, state.strength, 0);
+    climate.value.set(state.cover, state.wet, state.strength, state.winter);
     rain.set(state.rain, lerp(0.62, 1, day));
     snow.set(state.snow, lerp(0.7, 1, day));
     drift.set(state.drift, lerp(0.3, 1, day));
@@ -537,6 +537,7 @@ export function createEnvironment({
     // Rain clears the thin winter frost.
     toward("cover", target.snow || look.dusting * (1 - target.rain), slow);
     toward("strength", look.strength, fast);
+    toward("winter", Number(season === "winter"), fast);
     toward("drift", look.drift * (1 - target.cloud), fast);
     seasonGround.value.lerp(look.ground, fast);
   }
