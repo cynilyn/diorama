@@ -96,6 +96,8 @@ async function main(only) {
       if (!(await page.evaluate(complete))) wrong.push(`${town} is still drawing after a long time`);
     };
     const press = (button) => rest((selector) => document.querySelector(selector).click(), button);
+    const clear = async () => { for (const word of ["season=summer", "weather=clear"]) await press(`[data-${word}]`); };
+    await clear(); // a plan may open its page in another season
     for (const { name, view: { x, z, wide, az, el, words } } of own) {
       const at = [x / UNIT, ground(x / UNIT, z / UNIT), z / UNIT, wide / UNIT, az, el].join(",");
       await rest((detail) => dispatchEvent(new CustomEvent("diorama:view", { detail })), `?at=${at}`);
@@ -107,7 +109,7 @@ async function main(only) {
       await page.screenshot({ path: fileOf(name), type: "jpeg", quality: 82 });
       if (words.includes(STREET)) await press(".walk-exit");
       if (words.includes("밤")) await press(WORDS.밤);
-      if (words.some((word) => word !== "밤" && word !== STREET)) for (const word of ["season=summer", "weather=clear"]) await press(`[data-${word}]`);
+      if (words.some((word) => word !== "밤" && word !== STREET)) await clear();
     }
     await page.close();
   }

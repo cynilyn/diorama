@@ -2,9 +2,10 @@
 // european-landmarks.js, which draws them. `wide` and `deep` are metres along x and z as a model is drawn, `looks`
 // is where its front looks then: 0 south, 90 east, 180 north, 270 west. `off` is the middle of that rectangle, seen
 // from the point around which it is drawn. `south` is the look in a town of the south, also
-// for one that asks for a look of the `north`. What is `round` needs level ground so many metres around its middle alone.
+// for one that asks for a look of the `north`. A look that has to be `asked` for is
+// never picked by chance. What is `round` needs level ground so many metres around its middle alone.
 export const LANDMARKS = {
-  square: { name: "광장", wide: 53, deep: 41, looks: 0 },
+  square: { name: "광장", wide: 53, deep: 41, looks: 0, look: ["market", "harvest", "christmas"], asked: true },
   townhall: { name: "시청", wide: 20, deep: 16, looks: 0, look: ["red", "green", "brown", "plaster"], south: "plaster" },
   church: { name: "교회", wide: 53, deep: 24, looks: 270, off: [-2, 0], look: ["spire", "onion", "stone", "campanile"], south: "campanile", north: ["spire", "onion"] },
   chapel: { name: "예배당", wide: 13, deep: 17, looks: 0 },

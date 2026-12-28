@@ -103,6 +103,10 @@ export const orders = {
     theme: "european", text: "가을 축제가 열린 유럽풍 마을. 마을 옆 풀밭에 회전목마와 천막, 긴 식탁이 있고 광장에는 장이 섰어. 500m.",
     has: { ...european, "500m": (o) => o.size === 500, 광장: (o) => o.landmarks.has("square"), 회전목마: (o) => o.places || called(o, /회전목마|축제/) },
   },
+  euwinter: {
+    theme: "european", text: "눈 덮인 겨울의 유럽 소도시. 광장에 성탄 장터와 큰 전나무가 있고, 언덕 위에 성이 보여. 500m.",
+    has: { ...european, "500m": (o) => o.size === 500, 광장: (o) => o.landmarks.has("square"), "성": (o) => o.landmarks.has("castle") },
+  },
   // Five that have little in common, to find what goes wrong again and again: `--orders estate,factory,slope,centre,valley`.
   estate: {
     text: "새로 지은 아파트 동네. 상가가 늘어선 넓은 길, 초등학교, 공원이 있으면 좋겠어.",

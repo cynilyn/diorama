@@ -216,7 +216,8 @@ test("vines lie at one height each, apart from another, off the ways, and also o
 });
 
 test("each landmark is drawn within its outline whichever way it looks, and its lamps have lanterns", () => {
-  for (const [kind, { look = [undefined], wide }] of Object.entries(LANDMARKS)) {
+  for (const [kind, { look: looks = [undefined], asked, wide }] of Object.entries(LANDMARKS)) {
+    const look = asked ? [undefined, ...looks] : looks;
     if (!wide) continue;
     for (const one of look) for (const turn of [0, 90, 200]) {
       const landmark = { kind, x: 30, z: -20, turn, look: one },
@@ -230,8 +231,11 @@ test("each landmark is drawn within its outline whichever way it looks, and its 
         assert.ok(args.flat(3).every((n) => typeof n !== "number" || Number.isFinite(n)), `${kind}: ${part} ${args}`);
         for (const [x, z] of places) assert.ok(inside(outline, [x + 30, z - 20]), `${kind} turned by ${turn}: ${part} at ${x}, ${z}`);
       }
-      assert.equal(heads.length, site.lamps.length, `${kind}: ${heads.length} lanterns and light of ${site.lamps.length}`);
-      for (const q of site.lamps) assert.ok(heads.some((o) => gap(o, q) < 0.1), `${kind}: light without a lantern at ${q}`);
+      // Before Christmas a fir and cords of lamps shine as well.
+      const lights = one === "christmas" ? list.filter(({ kind: part, args }) => part === "box" && args[9] === true).map(({ args: [x, , z] }) => [x, z]) : heads;
+      if (one === "christmas") assert.ok(site.lamps.length > heads.length);
+      else assert.equal(heads.length, site.lamps.length, `${kind}: ${heads.length} lanterns and light of ${site.lamps.length}`);
+      for (const q of site.lamps) assert.ok(lights.some((o) => gap(o, q) < (one === "christmas" ? 1.2 : 0.1)), `${kind}: light without a lantern at ${q}`);
       assert.equal(Boolean(site.lot), turn % 90 !== 0);
     }
   }

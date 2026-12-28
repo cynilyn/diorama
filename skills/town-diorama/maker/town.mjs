@@ -123,15 +123,24 @@ function aroundIsland({ size, island, sea = [], shore = [] }) {
   if (coast.some((q) => q.some((n) => Math.abs(n) > size / 2 - 8))) throw new Error(`The \`island\` has to lie within the town, which reaches ${size / 2} m from its middle, with some sea around it.`);
   return { sea: [[-far, coast[0][1]], [-far, -far], [far, -far], [far, far], [-far, far], [-far, coast[0][1]], ...around], shore: around };
 }
+/** The season in which the page opens, if not in summer: that of the plan, or else of the market on its square. */
+const seasonOf = ({ season, weather, landmarks }) => {
+  if (weather === "snow") return "winter"; // it falls in no other
+  const its = season ?? landmarks.map(({ look }) => ({ harvest: "autumn", christmas: "winter" })[look]).find(Boolean);
+  return its === "summer" ? undefined : its;
+};
 /** The plan with all its parts. Throws if one is missing that every town needs, or if something in it has no meaning. */
 export function complete(plan) {
   if (completed.has(plan)) return plan;
   for (const key of ["id", "title", "size", "seed", "height", "zoneAt", "streets"]) if (plan[key] === undefined) throw new Error(`The plan has no \`${key}\`.`);
-  const known = new Set(["id", "title", "size", "seed", "height", "zoneAt", "streets", "metro", "cityStyle", "theme", "grid", "south", "bends", "english", ...Object.keys(optional)]);
+  const known = new Set(["id", "title", "size", "seed", "height", "zoneAt", "streets", "metro", "cityStyle", "theme", "grid", "south", "bends", "english", "season", "weather", ...Object.keys(optional)]);
   for (const key of Object.keys(plan)) if (!known.has(key)) throw new Error(`The plan has \`${key}\`, which means nothing${ELSEWHERE.has(key) ? ` there. It belongs into places.js, as \`export const ${key} = […]\`` : ""}. See docs/plan.md.`);
   if (plan.theme !== undefined && !KINDS.theme.includes(plan.theme)) throw new Error(`The \`theme\` of a town is ${KINDS.theme.map((name) => `"${name}"`).join(" or ")}, not ${short(plan.theme)}.`);
   if (plan.english !== undefined && !(plan.english?.constructor === Object && Object.values(plan.english).every((name) => typeof name === "string" && name.trim() && !/[가-힣]/.test(name))))
     throw new Error(`\`english\` gives names of the plan in English, as { "광장": "Market square" }, not ${short(plan.english)}.`);
+  if (plan.season !== undefined && !["spring", "summer", "autumn", "winter"].includes(plan.season)) throw new Error(`The \`season\` in which the page opens is "spring", "summer", "autumn" or "winter", not ${short(plan.season)}.`);
+  if (plan.weather === "snow" && (plan.season ?? "winter") !== "winter") throw new Error(`Snow falls in winter alone, but the \`season\` of the plan is "${plan.season}". Leave out one of the two.`);
+  if (plan.weather !== undefined && !["clear", "cloudy", "rain", "snow"].includes(plan.weather)) throw new Error(`The \`weather\` in which the page opens is "clear", "cloudy", "rain" or "snow", not ${short(plan.weather)}.`);
   if (plan.grid !== undefined && typeof plan.grid !== "boolean") throw new Error(`\`grid\` is true or left out, not ${short(plan.grid)}.`);
   if (plan.south !== undefined && (typeof plan.south !== "boolean" || (plan.south && plan.theme !== "european"))) throw new Error(`\`south\` is true for a town of the European south, which has \`theme: "european"\` as well, or left out, not ${short(plan.south)}.`);
   if (plan.south) {
@@ -860,7 +869,7 @@ export function filesOf(given, town = layOut(given)) {
   const elders = plan.theme === "european" || plan.cityStyle ? [] : town.areas.filter(({ pocket, zone }) => pocket && (zone === "village" || zone === "hamlet")).map(({ ring }) => middleOf(ring).map(point));
   return {
     config: {
-      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(isAlpine(plan) && { alpine: true }), ...(plan.south && { south: true }),
+      ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(isAlpine(plan) && { alpine: true }), ...(plan.south && { south: true }), ...(seasonOf(plan) && { season: seasonOf(plan) }), ...(plan.weather && plan.weather !== "clear" && { weather: plan.weather }),
       ...(plan.landmarks.length && { landmarks: plan.landmarks.map(forEngine) }),
     },
     region,

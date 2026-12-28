@@ -632,6 +632,10 @@ export function createEnvironment({
     update,
     setHour,
     setWeather,
+    setSeason(value) {
+      setSeason(value);
+      change();
+    },
     get night() {
       return night;
     },

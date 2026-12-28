@@ -4,6 +4,7 @@
 // turned as a whole.
 import { LANDMARKS, onMap, outlineOf } from "./landmark-kinds.js";
 import { makeAbbey, makeFair, makeTulips } from "./european-grounds.js";
+import { makeMarket } from "./european-market.js";
 import { makeSouthern } from "./southern-landmarks.js";
 import { southern } from "./theme.js";
 
@@ -215,14 +216,17 @@ const TRACKS = 2.5; // metres from the middle of a tram line that nothing may st
  * What stands on a square that is `wide` by `deep` metres, as { at, draw }. What lies towards its sides goes out with
  * them, and what finds no room between the fountain, the `tram` and the rest is left out.
  */
-export function furnish({ wide, deep, tram = [] }) {
+export function furnish({ wide, deep, tram = [], look }) {
   const [a, c] = [wide / 2, deep / 2],
     out = (n, half, usual) => (Math.abs(n) > 10 ? n + Math.sign(n) * (half - usual) : n),
     place = ([x, z]) => [out(x, a, 26.5), out(z, c, 20.5)],
     taken = [[0, 0, 4.9]],
     list = [];
   /** `feet` are circles [x, z, radius] around the place that it takes. */
-  const putAt = (kind, at, feet, draw) => {
+  const putAt = (kind, at, feet, draw, long = 0) => {
+    if (kind === "fir" && list.some((thing) => thing.kind === kind)) return;
+    // No cord hangs over the wire of a tram.
+    if (long && tram.some(([u, v]) => Math.abs(u - at[0]) < long / 2 + TRACKS && Math.abs(v - at[1]) < TRACKS)) return;
     const round = feet.map(([x, z, r]) => [at[0] + x, at[1] + z, r]);
     if (round.some(([x, z, r]) => Math.abs(x) + r > a || Math.abs(z) + r > c || tram.some(([u, v]) => Math.hypot(u - x, v - z) < TRACKS + r + (kind === "stall" ? 0.6 : 0)) || taken.some(([u, v, s]) => Math.hypot(u - x, v - z) < r + s))) return;
     taken.push(...round);
@@ -235,9 +239,10 @@ export function furnish({ wide, deep, tram = [] }) {
     loaf = [0xc99a5c, 0xb07c42, 0xe0bd84],
     stalls = [[-20.5, -9.5, 0.3, 0xb0402f, "crates", fruit], [-14, -11.4, 0.12, 0x3f6b4a, "crates", green], [-20.8, -2.2, 1.4, 0x34597a, "flowers", bloom], [-20.6, 4.2, 1.6, 0xc08a34, "bread", loaf], [-14.6, 18.7, 3.2, 0xb0402f, "crates", green], [-8, 18.8, 3.1, 0x3f6b4a, "crates", fruit]];
   for (const q of ON_SQUARE) put("lantern", q, [[0, 0, 0.35]], lantern);
-  for (const [x, z, ...look] of stalls) put("stall", [x, z], [[0, 0, 1.6]], (b, u, v) => stall(b, u, v, ...look));
+  if (look) for (const thing of market(look, a, c)) putAt(...thing);
+  else for (const [x, z, ...ware] of stalls) put("stall", [x, z], [[0, 0, 1.6]], (b, u, v) => stall(b, u, v, ...ware));
   // Cabs wait in the north, behind a trough for their horses.
-  put("trough", [-12.4, -17.4], [[0, 0, 1.1]], (b, x, z) => {
+  if (!look) put("trough", [-12.4, -17.4], [[0, 0, 1.1]], (b, x, z) => {
     b.box(x, 0.25, z, 0.8, 0.5, 2.2, STONE);
     for (const side of [-1, 1]) {
       b.box(x + side * 0.34, 0.56, z, 0.12, 0.12, 2.2, STONE, 0, true);
@@ -245,12 +250,12 @@ export function furnish({ wide, deep, tram = [] }) {
     }
     b.box(x, 0.53, z, 0.56, 0.06, 1.96, WATER, 0, true);
   });
-  if (deep >= 34) for (const [x, ...tones] of [[-5.4, 0x5a3a26, 0x5b2a26, 0x7a8a5c], [2.4, 0x2f2a28, 0x23382f, 0xa8553d], [10.2, 0x8a6a4c, 0x26364a, 0xb9a680]])
+  if (deep >= 34 && !look) for (const [x, ...tones] of [[-5.4, 0x5a3a26, 0x5b2a26, 0x7a8a5c], [2.4, 0x2f2a28, 0x23382f, 0xa8553d], [10.2, 0x8a6a4c, 0x26364a, 0xb9a680]])
     put("cab", [x, -17.4], [[0.4, 0, 1], [-1.4, 0, 0.8], [-3.8, 0, 0.7]], (b, u, v) => cab(b, u, v, Math.PI, ...tones));
   // The tables of two cafés below limes.
   for (let i = 0; i < 4; i++)
-    for (let j = 0; j < 3; j++) put("table", [14.5 + i * 3.1, -14 + j * 3.3], [[0, 0, 1.2]], (b, x, z) => table(b, x, z, (i + j) % 2 ? null : 0xefe6d0, (i * 2 + j) % 4, i + j * 0.7));
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) put("table", [16.4 + i * 3.2, 13.9 + j * 3.2], [[0, 0, 1.2]], (b, x, z) => table(b, x, z, (i + j) % 2 ? null : 0x9a3f33, (i + 2 * j) % 3, i * 0.9));
+    for (let j = 0; j < 3; j++) put("table", [14.5 + i * 3.1, -14 + j * 3.3], [[0, 0, 1.2]], (b, x, z) => table(b, x, z, (i + j) % 2 || look === "christmas" ? null : 0xefe6d0, (i * 2 + j) % 4, i + j * 0.7));
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) put("table", [16.4 + i * 3.2, 13.9 + j * 3.2], [[0, 0, 1.2]], (b, x, z) => table(b, x, z, (i + j) % 2 || look === "christmas" ? null : 0x9a3f33, (i + 2 * j) % 3, i * 0.9));
   const lime = (q) => put("tree", q, [[0, 0, 0.5]], (b, x, z) => {
     b.box(x, 0.06, z, 1.9, 0.12, 1.9, 0x7a6a55);
     b.tree(x, 0.1, z, 2.1);
@@ -270,7 +275,7 @@ export function furnish({ wide, deep, tram = [] }) {
   for (const x of rows(a, 26.5, 17)) for (const z of [-c * 0.5, c * 0.5]) spare("lantern", x, z, [[0, 0, 0.35]], lantern);
   rows(a, 26.5, 7.5).forEach((x, i) => [-1, 1].forEach((side, k) => {
     const [, , , cloth, ware, goods] = stalls[(i * 2 + k) % stalls.length];
-    if (Math.abs(x) > 8) spare("stall", x, side * (c * 0.5 + 3.4), [[0, 0, 1.9]], (b, u, v) => stall(b, u, v, side < 0 ? Math.PI : 0, cloth, ware, goods));
+    if (Math.abs(x) > 8 && !look) spare("stall", x, side * (c * 0.5 + 3.4), [[0, 0, 1.9]], (b, u, v) => stall(b, u, v, side < 0 ? Math.PI : 0, cloth, ware, goods));
     spare("person", x + 2.4, side * (c * 0.5 - 0.6), [[0, 0, 0.2]], (b, u, v) => b.person(u, 0, v, i + k * 2.2));
   }));
   return list;
@@ -278,8 +283,8 @@ export function furnish({ wide, deep, tram = [] }) {
 
 const square = {
   clearance: 0.0008,
-  lamps: (o) => furnish(o).filter(({ kind }) => kind === "lantern").map(({ at }) => at),
-  draw(b, { wide, deep, tram }) {
+  lamps: (o) => furnish(o).filter(({ kind }) => ["lantern", "lamps", "fir"].includes(kind)).map(({ at }) => at),
+  draw(b, { wide, deep, tram, look }) {
     b.paving(0, -0.16, 0, wide + 0.4, 0.34, deep + 0.4);
     // Bands of darker setts lead to the fountain.
     const [u, v] = [wide / 2 - 6.5, deep / 2 - 7.5];
@@ -298,7 +303,7 @@ const square = {
     b.cylinder(0, 6.1, 0, 0.17, 0.17, 0.36, COPPER, 10);
     b.box(0.38, 5.7, 0.1, 0.3, 0.42, 0.3, COPPER, 0.4, true);
     for (let k = 0; k < 4; k++) b.box(Math.sin((k * Math.PI) / 2) * 1, 2.3, Math.cos((k * Math.PI) / 2) * 1, 0.07, 1.2, 0.07, 0xcfe3e6, 0, true);
-    for (const { draw } of furnish({ wide, deep, tram })) draw(b);
+    for (const { draw } of furnish({ wide, deep, tram, look })) draw(b);
   },
 };
 
@@ -928,6 +933,7 @@ const castle = {
 const abbey = makeAbbey({ STONE, PALE, SAND, PLASTER, SLATE, CLAY, WOOD, DARK, GOLD, WATER, southern, gabled, arched, lantern }),
   fair = makeFair({ WHITE, WOOD, IRON, GOLD, TIMBER, stall, lantern }),
   tulips = makeTulips({ WOOD, TIMBER });
+const market = makeMarket({ WHITE, WOOD, TIMBER, IRON, GOLD, stall });
 const south = makeSouthern({ STONE, SAND, WHITE, CLAY, WOOD, TIMBER, DARK, IRON, GOLD, gabled, arched, lantern }),
   models = { square, townhall: townHall, church, chapel, castle, abbey, fair, tulips, ruin, windmill, farmstead, crane, vineyard, ...(southern && { chapel: south.chapel, windmill: south.windmill }) };
 /** The landmarks of a plan, as the maker placed them, in the way of the `sites` of places.js, see regional-models.js. */

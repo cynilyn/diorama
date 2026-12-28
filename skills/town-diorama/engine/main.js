@@ -149,6 +149,8 @@ function start() {
     container: byId("environment"),
     invalidate,
   });
+  if (config.season) environment.setSeason(config.season);
+  if (config.weather) environment.setWeather(config.weather);
   addLanguages(byId("environment").firstElementChild);
   byId("night").onclick = () => {
     environment.setHour(environment.night ? 14 : 21);
