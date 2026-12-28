@@ -356,3 +356,34 @@ export function makeFair({ WHITE, WOOD, IRON, GOLD, TIMBER, stall, lantern }) {
     },
   };
 }
+
+const BLOOMS = [0xc93a34, 0xedb62f, 0xe07aa4, 0x7f4fa6, 0xf0ebdc, 0xe0702b];
+/** Beds of tulips in stripes, with a cart, crates and people who cut them. */
+export function makeTulips({ WOOD, TIMBER }) {
+  const [WIDE, DEEP] = [44, 28];
+  return {
+    clearance: 0.0008,
+    draw(b) {
+      b.box(0, 0, 0, WIDE + 1.6, 0.14, DEEP + 1.6, SOIL);
+      // Two halves with a way between them, and every colour four lines wide.
+      for (const side of [-1, 1]) {
+        const [x, long] = [side * (WIDE / 4 + 0.7), WIDE / 2 - 1.4],
+          n = Math.floor(long / 1.05);
+        for (let i = 0; i < 22; i++) {
+          const z = -DEEP / 2 + 0.8 + (i * (DEEP - 1.6)) / 21,
+            tone = BLOOMS[((i >> 2) + (side > 0 ? 3 : 0)) % BLOOMS.length];
+          b.box(x, 0.22, z, long, 0.3, 0.7, i % 2 ? 0x5f8f46 : 0x6a9a4e);
+          for (let k = 0; k < n; k++) b.box(x - long / 2 + (k + 0.5) * (long / n), 0.5 + ((i * 7 + k * 5) % 3) * 0.05, z + (((i + k * 3) % 3) - 1) * 0.06, 0.8, 0.28, 0.5, tone, 0, true);
+        }
+      }
+      b.box(0, 0.62, -5, 1.5, 0.5, 2.6, WOOD);
+      for (const side of [-1, 1]) for (const z of [-5.8, -4.2]) b.box(side * 0.82, 0.42, z, 0.12, 0.8, 0.8, TIMBER, 0, true);
+      for (let i = 0; i < 6; i++) b.box(-0.35 + (i % 2) * 0.7, 0.98, -5.8 + (i >> 1) * 0.8, 0.6, 0.24, 0.7, BLOOMS[i], 0, true);
+      for (const [z, i] of [[3, 0], [3.9, 3], [9.4, 4]]) {
+        b.box(0.5, 0.25, z, 0.8, 0.36, 0.6, WOOD, 0, true);
+        b.box(0.5, 0.48, z, 0.66, 0.16, 0.48, BLOOMS[i], 0, true);
+      }
+      for (const [x, z, turn] of [[-0.4, 3.4, 1.5], [0, -8.4, 0.2], [-0.3, 9.6, 1.7], [0.2, 13.8, 3]]) b.person(x, 0, z, turn);
+    },
+  };
+}

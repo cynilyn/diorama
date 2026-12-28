@@ -11,7 +11,7 @@ const PHRASES = {
 const WORDS = {
   // What European towns have
   광장: "square", 시장: "market", 장터: "market", 오일장: "five-day market", 시청: "town hall", 읍사무소: "town office", 면사무소: "township office", 구청: "district office", 군청: "county office", 주민센터: "community centre",
-  교회: "church", 예배당: "chapel", 성당: "church", 대성당: "cathedral", 축제장: "fairground", 수도원: "monastery", 묘지: "cemetery", 종탑: "bell tower", 시계탑: "clock tower", 양파지붕: "onion-domed",
+  교회: "church", 예배당: "chapel", 성당: "church", 대성당: "cathedral", 축제장: "fairground", 튤립밭: "tulip field", 수도원: "monastery", 묘지: "cemetery", 종탑: "bell tower", 시계탑: "clock tower", 양파지붕: "onion-domed",
   성: "castle", 고성: "old castle", 성문: "town gate", 성벽: "town wall", 성곽: "town wall", 망루: "watchtower", 탑: "tower", 전망대: "lookout", 폐허: "ruins", 영주: "lord", 궁전: "palace", 저택: "manor",
   남문: "south gate", 북문: "north gate", 동문: "east gate", 서문: "west gate",
   풍차: "windmill", 방앗간: "mill", 농가: "farm", 농장: "farm", 포도밭: "vineyard", 과수원: "orchard", 목장: "pasture", 들판: "fields", 들: "fields", 논: "rice fields", 밭: "fields",

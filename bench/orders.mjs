@@ -93,7 +93,7 @@ export const orders = {
   },
   eubrick: {
     theme: "european", text: "백 년 전 유럽의 작은 공업 도시. 강가에 굴뚝이 있는 벽돌 공장과 제재소가 있고, 일꾼들의 줄집 동네와 기차역이 붙어 있어.",
-    has: { ...european, 강: (o) => o.streams.has("river"), 공장: (o) => o.places || called(o, /공장|제재소/), 줄집: (o) => o.zones.has("row"), 역: (o) => o.keys.has("stations") },
+    has: { ...european, 강: (o) => o.streams.has("river"), 공장: (o) => o.places || called(o, /공장|제재소/), 줄집: (o) => o.zones.has("row") || o.zones.has("terrace"), 역: (o) => o.keys.has("stations") },
   },
   eubay: {
     theme: "european", text: "가파른 비탈이 바다로 떨어지는 작은 만의 어촌. 알록달록한 집이 층층이 있고 방파제 안에 고깃배가 있어. 유럽풍으로.",

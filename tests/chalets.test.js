@@ -218,6 +218,9 @@ test("a walk crosses a brook on a bridge in a European town", async () => {
   assert.ok(decks.length === 2 && decks[0][1] <= 11 && decks[1][0] >= 17, JSON.stringify(decks));
   const [, along] = bridged(walk, brook, [{ kind: "tertiary", w: 7, p: [[-60, 3.8], [60, 3.8]] }]);
   assert.deepEqual([along.p[0][0], along.p.at(-1)[0]].map(Math.round), [-12, 12]);
+  const banks = [-7, 7].map((x) => ({ kind: "minor", w: 6, p: [[x, -60], [x, 60]] })),
+    [, tight] = bridged(walk, [streamOf({ kind: "drain", p: [[0, -60], [0, 60]], straight: true })], banks);
+  assert.ok(tight.p[0][0] > -7 && tight.p.at(-1)[0] < 7 && tight.p.at(-1)[0] - tight.p[0][0] > 12, JSON.stringify(tight.p));
   const { faultsOf } = await import("#maker/faults.mjs"),
     { complete } = await import("#maker/town.mjs"),
     { plan } = await import("./towns/klosterau/plan.mjs"),

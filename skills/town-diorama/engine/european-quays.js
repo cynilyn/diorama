@@ -20,7 +20,8 @@ const iron = tone("#2b3134"),
   tub = tone("#8a7a64"),
   blooms = ["#d9657f", "#e6c65f", "#cf5b4f", "#a58bc0"].map(tone),
   cloths = ["#efe6d0", "#9a3f33", "#3f6b4a", "#efe6d0"].map(tone),
-  boots = ["#34597a", "#3f6b4a", "#8c3a30", "#e8e0cc", "#5a4030"].map(tone);
+  boots = ["#34597a", "#3f6b4a", "#8c3a30", "#e8e0cc", "#5a4030"].map(tone),
+  sailcloth = ["#9c4a30", "#8a3d2b", "#b0663c", "#e6dcc0"].map(tone);
 
 /** Metres from the edge of a quay to its lanterns. One stands in the middle of each piece that is longer than `LONG`. */
 const POST = 1.5,
@@ -144,4 +145,42 @@ export function addBoat(batch, x, y, z, [u, v], long, { unit, vertical }, pick) 
   box(-0.33, 0.19, 0.37, rim + 1.15, rim + 1.3, white);
   box(-0.24, -0.16, 0.2, rim + 1.3, rim + 1.6, tub, leaf);
   box(0.02, 0.08, 0.24, rim + 1.3, rim + 1.55, tub, blooms[Math.floor(pick(x, z, 42) * blooms.length)]);
+}
+
+/** A sloop of wood of `long` metres beside a pier, or an open boat for fishing with a small house. On some a brown sail hangs out to dry. */
+export function addSloop(batch, x, y, z, [u, v], long, sails, { unit, vertical }) {
+  const pick = (n) => { const o = Math.sin(x * 91.7 + z * 211.3 + n * 37.9) * 28411.7; return o - Math.floor(o); },
+    of = (list, n) => list[Math.floor(pick(n) * list.length)],
+    wide = long * 0.34,
+    at = (s, t) => [x + (u * s * long - v * t * wide) / unit, z + (v * s * long + u * t * wide) / unit],
+    up = (m) => y + m * vertical,
+    hull = [[-0.5, -0.24], [-0.4, -0.42], [0.1, -0.5], [0.36, -0.34], [0.5, 0], [0.36, 0.34], [0.1, 0.5], [-0.4, 0.42], [-0.5, 0.24]],
+    box = (s0, s1, t, y0, y1, side, over = side) => batch.add([at(s0, -t), at(s1, -t), at(s1, t), at(s0, t)], up(y0), up(y1), y1 - y0, side, over, -1),
+    spar = (a, b, metres, tint) => { const [p, q] = [at(a[0], 0), at(b[0], 0)]; addBar(batch, [p[0], up(a[1]), p[1]], [q[0], up(b[1]), q[1]], metres / unit, tint); };
+  batch.add(hull.map((q) => at(...q)), up(-0.3), up(0.72), 1, of(boots, 41), plank, -1);
+  hull.forEach((q, i) => {
+    const [a, b] = [at(...q), at(...hull[(i + 1) % hull.length])];
+    addBar(batch, [a[0], up(0.82), a[1]], [b[0], up(0.82), b[1]], 0.18 / unit, dark);
+  });
+  if (!sails) {
+    box(-0.34, -0.1, 0.24, 0.72, 2.05, white);
+    box(-0.37, -0.07, 0.29, 2.05, 2.2, dark);
+    box(0.1, 0.24, 0.2, 0.72, 1.05, tub);
+    spar([0.02, 0.7], [0.02, 3.4], 0.14, plank);
+    return;
+  }
+  box(-0.3, 0.04, 0.24, 0.72, 1.25, white, dark);
+  const high = long * 0.95,
+    [mast, end] = [0.14, -0.42],
+    canvas = of(sailcloth, 42);
+  spar([mast, 0.7], [mast, high], 0.17, plank);
+  spar([mast, 1.75], [end, 1.65], 0.12, plank);
+  spar([mast, high * 0.96], [0.49, 0.85], 0.04, dark);
+  if (pick(43) < 0.6) return spar([mast - 0.02, 2], [end + 0.03, 1.9], 0.36, canvas); // furled on its boom
+  // Both sides of the sail, as nothing is seen from behind.
+  const sheet = [[mast - 0.012, 1.95], [end, 1.85], [end + 0.2, high * 0.72], [mast - 0.012, high * 0.9]].map(([s, m]) => { const [a, c] = at(s, 0); return [a, up(m), c]; });
+  for (const side of [1, -1]) {
+    const k = sheet.map((q) => batch.push(...q, -v * side, 0, u * side, canvas, 0, 0, -1))[0];
+    for (const [a, b] of [[1, 2], [2, 3]]) batch.index.push(...(side > 0 ? [k, k + b, k + a] : [k, k + a, k + b]));
+  }
 }

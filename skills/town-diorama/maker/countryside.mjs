@@ -316,7 +316,7 @@ export function withFarms(plan) {
   for (let x = -half + 6; x < half; x += 12) for (let z = -half + 6; z < half; z += 12) {
     const zone = plan.zoneAt([x, z]);
     if (zone === "farm") fields += 144;
-    if (["burgher", "row", "cottage", "chalet"].includes(zone)) homes.push([x, z]);
+    if (["burgher", "row", "terrace", "cottage", "chalet"].includes(zone)) homes.push([x, z]);
   }
   const wanted = Math.min(FARM.most, Math.round(fields / FARM.each));
   if (!wanted) return plan;

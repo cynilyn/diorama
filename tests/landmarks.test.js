@@ -191,7 +191,7 @@ test("a square with one side told lies in the middle of its block along the othe
 
 test("what is Korean is told in a European town, and only there", () => {
   const told = (more) => faults([], more).filter((text) => /Korean/.test(text));
-  assert.match(told({ zoneAt: ([x]) => (x < 0 ? "villa" : "cottage") }).join(), /zoneAt\(\) tells "villa", whose houses are Korean.*"burgher", "row", "cottage" and "chalet"/);
+  assert.match(told({ zoneAt: ([x]) => (x < 0 ? "villa" : "cottage") }).join(), /zoneAt\(\) tells "villa", whose houses are Korean.*"burgher", "row", "terrace", "cottage" and "chalet"/);
   assert.match(told({ areas: [{ kind: "cemetery", ring: rectangle(70, 70, 40, 40) }] }).join(), /cemetery at \[70, 70\] would have the mounds of Korean graves/);
   assert.deepEqual(told({}), []);
   assert.deepEqual(told({ theme: undefined, landmarks: [], zoneAt: () => "villa" }), []);

@@ -6,6 +6,7 @@ import * as T from "three";
 import { addBar } from "./bars.js";
 import { inside } from "./block-paving.js";
 import { isJetty } from "./pier-gear.js";
+import { addSloop } from "./european-quays.js";
 import { european } from "./theme.js";
 
 const REACH = 900, // metres from a lighthouse that its breakwater is followed at most
@@ -410,8 +411,10 @@ export function addPiers(batch, piers, { ground, unit, vertical }, own) {
         if (pick(a[0], a[1], 12 + side) < 0.22) continue;
         const long = Math.min(11, Math.max(6, metres * (0.75 + 0.2 * pick(b[0], b[1], side)))),
           off = (wide / 2 + long * 0.18 + 0.6) / unit,
-          m = 0.5 + 0.1 * pick(a[0], b[1], 5);
-        boat(batch, a[0] + u * l * m - v * side * off, y, a[1] + v * l * m + u * side * off, [u, v], long, pick(a[1], b[0], side) < 0.7, { unit, vertical });
+          share = 0.5 + 0.1 * pick(a[0], b[1], 5),
+          // None lies with its stern in the quay behind a short pier.
+          m = european ? Math.max(share, (long / 2 + 0.4) / metres) : share;
+        (european ? addSloop : boat)(batch, a[0] + u * l * m - v * side * off, y, a[1] + v * l * m + u * side * off, [u, v], long, pick(a[1], b[0], side) < 0.7, { unit, vertical });
       }
     }
   }

@@ -32,7 +32,9 @@ const marks = (what) => (buildings, list = [], precision) => {
 };
 export const applyStilts = marks("stilts"),
   /** Farmhouses and their sheds, which have a pitched roof in any case. */
-  applyFarms = marks("farm");
+  applyFarms = marks("farm"),
+  /** Rows of brick for the workers of an old European town. */
+  applyTerraces = marks("brick");
 
 /** Of the part of an outline that lies `from` metres and more behind its first wall. */
 function behind(local, from) {

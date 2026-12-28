@@ -60,7 +60,7 @@ const CLEAR = 42; // metres from the lights of a junction to the first lane, whe
 export const ZONES = european.zones;
 const themeOf = (plan) => (plan.cityStyle === "hong-kong" ? hongKong : plan.theme === "european" ? european : korea);
 /** Landmarks that stand among fields, where a farm track leads to. */
-const LONELY = new Set(["vineyard", "windmill", "ruin", "castle", "abbey", "fair", "farmstead"]);
+const LONELY = new Set(["vineyard", "windmill", "ruin", "castle", "abbey", "fair", "tulips", "farmstead"]);
 /** What models put into the plan, but the engine reads from places.js. */
 const ELSEWHERE = new Set(["themes", "regulars", "places"]);
 /** Where the ground between the houses is paved, so that what is left of it needs a use. */
@@ -482,14 +482,15 @@ export function layOut(given) {
   taken.add(...roads.map(streetThing));
   const decks = overs.map((road) => ({ w: ROAD_METRES[road.kind], ...road }));
   const buildings = plan.sites.flatMap((site, n) => site.buildings.map((b) => ({ ...b, site: n }))),
-    hit = cabinsOver(plan);
+    hit = cabinsOver(plan),
+    slope = heightOf(plan);
   for (const { ring, spec, zone } of rows) {
     const rand = randomizerAt(plan.seed, middleOf(ring)),
       free = (road) => {
         const open = taken.forHouse(ring, { faces: road, front: spec.rows.front - 0.05 });
         return (q) => Math.max(...q.map(Math.abs)) < half - 1.5 && open(q);
       };
-    for (const { p, road } of rowsOf(ring, spec.rows, { roads, free, rand })) {
+    for (const { p, road } of rowsOf(ring, spec.rows, { roads, free, rand, height: slope })) {
       const own = randomizerAt(plan.seed + 1, middleOf(p)),
         busy = (road.busy ?? road.straight) || road.kind === "tertiary" || road.kind === "secondary";
       const h = spec.high(own);
@@ -690,11 +691,11 @@ export function bridged(road, streams, others = null) {
     return Array.from({ length: Math.floor(Math.abs(end - start) / 0.5) + 1 }, (_, i) => start + Math.sign(end - start) * i * 0.5).filter((s) => met.some((o) => near(o, s)));
   };
   /** Where the bridge of a path begins, from its end at `low` towards the water at `wet`: past the last street between them. */
-  const clear = (low, wet, most) => {
+  const clear = (low, wet) => {
     const way = Math.sign(wet - low),
       last = onStreet(low, wet).at(-1),
       at = last === undefined ? low : last + way * 0.5;
-    return way > 0 ? Math.min(at, wet, Math.max(low, most)) : Math.max(at, wet, Math.min(low, most));
+    return way > 0 ? Math.min(at, wet) : Math.max(at, wet);
   };
   const joined = [];
   for (const span of spans) {
@@ -721,8 +722,14 @@ export function bridged(road, streams, others = null) {
     if (walk && (wet < 0 || dry > from)) continue;
     let [low, high] = [Math.max(done, m), Math.min(from, n, joined[k + 1]?.[2] ?? from)];
     if (walk) {
-      low = clear(low, wet, high - SHORTEST_DECK);
-      high = clear(high, dry, low + SHORTEST_DECK);
+      const [first, last] = [low, high];
+      [low, high] = [clear(low, wet), clear(high, dry)];
+      // Between two streets that leave too little room it reaches onto both alike, and so over the middle of neither.
+      const lack = SHORTEST_DECK - (high - low);
+      if (lack > 0) {
+        low = Math.max(first, Math.min(low - lack / 2, last - SHORTEST_DECK));
+        high = Math.min(last, low + SHORTEST_DECK);
+      }
     }
     if (low > done + 0.01) parts.push({ ...road, p: piece(done, low), bridge: false });
     parts.push({ ...road, p: piece(low, high), bridge: true });
@@ -767,11 +774,15 @@ export function filesOf(given, town = layOut(given)) {
   const wood = areaKinds.indexOf("wood"),
     clearing = new Set(["cemetery", "farmland", "grass", "park", "sand"]),
     turf = plan.ranges.map((ring) => ({ kind: "grass", ring })), // within its nets nobody grows vegetables
-    layer = (area) => (clearing.has(area.kind) && (plan.areas.includes(area) || turf.includes(area)) ? Math.max(wood + 0.5, areaKinds.indexOf(area.kind)) : areaKinds.indexOf(area.kind));
+    layer = (area) => (area.yard || clearing.has(area.kind) && (plan.areas.includes(area) || turf.includes(area)) ? Math.max(wood + 0.5, areaKinds.indexOf(area.kind)) : areaKinds.indexOf(area.kind));
   const spans = ({ p }) => [...roads.filter(({ bridge }) => bridge).map((road) => road.p), ...town.streets.filter(({ over }) => over).map((road) => road.p), ...plan.cableCars.map((rope) => rope.p)].flatMap((line) => crossesOf(p, line));
+  // Works that no street parts from the fields around them lie in no block of their own, and get their yard here.
+  const yards = plan.theme !== "european" ? [] : plan.sites.filter(({ keep, buildings }) => buildings.some(({ type, p }) => type === 3 && plan.zoneAt(middleOf(p)) === "works") &&
+    !town.areas.some(({ kind, ring }) => kind === "industrial" && inside(ring, middleOf(keep)))).map(({ keep }) => ({ kind: "industrial", ring: keep, yard: true }));
   const areas = [
     ...town.areas,
     ...plan.areas,
+    ...yards,
     ...turf,
     ...streams.filter(({ kind }) => kind === "river").flatMap((river) => leveesOf(river, (q) => (plan.areas.some(({ ring }) => inside(ring, q)) ? null : plan.zoneAt(q))).map((ring) => ({ kind: "grass", ring }))),
     ...plan.pitches.map(([x, z, , wide, deep, turn]) => ({ kind: "pitch", ring: rectangle(x, z, wide, deep, turn) })),
@@ -828,6 +839,8 @@ export function filesOf(given, town = layOut(given)) {
     }),
     // The farmhouses and their sheds, all of which have a pitched roof.
     ...(buildings.some(({ farm }) => farm) && { farms: buildings.flatMap((b, i) => (b.farm ? [[i, outlineHash(rounded(b.p), PRECISION)]] : [])) }),
+    // Rows of brick for workers.
+    ...(buildings.some(({ zone }) => zone === "terrace") && { terraces: buildings.flatMap((b, i) => (b.zone === "terrace" ? [[i, outlineHash(rounded(b.p), PRECISION)]] : [])) }),
     stilts: buildings.flatMap((b, i) => (b.stilts ? [[i, outlineHash(rounded(b.p), PRECISION)]] : [])),
   };
   const flowing = (road) => (road.lanes ? { oneway: 0, lanes: road.lanes, bus: false } : null);

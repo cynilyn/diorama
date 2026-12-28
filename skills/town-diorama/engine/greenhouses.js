@@ -54,8 +54,8 @@ export function tellGreenhouses(buildings, farmed, unit) {
     sure.push(at);
   };
   for (const b of buildings) {
-    // Whatever has storeys on record, or a height that none was guessed for, is no tunnel.
-    if (b.floors || b.known || b.type === 1) continue;
+    // Whatever has storeys on record, or a height that none was guessed for, is no tunnel, nor is a row of homes beside a field.
+    if (b.floors || b.known || b.brick || b.type === 1) continue;
     const [x0, x1, z0, z1] = b.box;
     // Boxes of buildings reach 0.2 units further than they do.
     if (Math.hypot(x1 - x0 - 0.4, z1 - z0 - 0.4) * unit < LEAST) continue;

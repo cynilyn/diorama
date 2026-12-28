@@ -11,7 +11,8 @@ const PLASTER = 1,
   CHALET = 3,
   WORKS = 4,
   SOUTH = 5,
-  BARN = 6;
+  BARN = 6,
+  TERRACE = 7;
 
 export const familyWalls = [
   null,
@@ -21,9 +22,16 @@ export const familyWalls = [
   ["#9a4f38", "#a65a40", "#8c4532", "#a8674a"], // the brick of works
   ["#e6b35c", "#de8f63", "#e3a597", "#eebf88", "#f0dfb6", "#eed07a", "#cf745a", "#ebc7b4", "#d9a066", "#f1e8d2", "#b9cbb9"], // plaster by a warm sea
   ["#8a6a4c", "#77604a", "#94785a"],
-  null,
+  ["#9c4f3a", "#a5573f", "#8f4634", "#a86046"], // the brick of workers' rows
 ];
-export const familyFor = ({ type, n, chalet, works }) => (southern && type !== 3 && type !== 1 ? SOUTH : chalet ? CHALET : works && type === 3 ? WORKS : type === 3 ? BARN : type === 1 ? 0 : n < 0.46 ? TIMBER : PLASTER);
+export function familyFor({ type, n, chalet, works, brick }) {
+  if (brick) return TERRACE;
+  if (type === 1) return chalet ? CHALET : 0;
+  if (type === 3 && !chalet) return works ? WORKS : BARN;
+  if (southern && type !== 3) return SOUTH;
+  if (chalet) return CHALET;
+  return n < 0.46 ? TIMBER : PLASTER;
+}
 
 /**
  * As familyGrid of building-types.js. Walls are measured in steps of 10 cm, and the shader rounds their length by the
@@ -34,7 +42,8 @@ export const familyGrid = `
           float form=floor(style/1024.+.0005);
           vec3 relief=vec3(1.,0.,0.);
           bool south=${southern}&&form>4.5&&form<5.5,masonry=form>.5&&form<2.5||south;
-          if(form>5.5){size=vec2(5.003,7.003);low=vec2(.3,.6);high=vec2(.7,.78);}
+          if(form>6.5){size=vec2(2.803,2.903);low=vec2(.3,.3);high=vec2(.7,.8);glass=vec3(.05,.08,.1);if(wide>9.)size.x=wide/(2.*floor(wide/5.603+.5));}
+          else if(form>5.5){size=vec2(5.003,7.003);low=vec2(.3,.6);high=vec2(.7,.78);}
           else if(south){size=vec2(2.403,3.103);low=vec2(.32,.27);high=vec2(.68,.8);glass=vec3(.05,.08,.1);}
           else if(form>3.5&&form<4.5){size=vec2(3.603,4.303);low=vec2(.24,.26);high=vec2(.76,.84);glass=vec3(.05,.08,.1);}
           else if(form>2.5){size=vec2(2.903,2.903);low=vec2(.31,.34);high=vec2(.69,.78);glass=vec3(.05,.08,.1);}
@@ -170,6 +179,36 @@ export const familyDetail = `
             paint=mix(paint,vec3(.33,.3,.26),(1.-smoothstep(-.5,.5,(y-.8)/w.y))*.9);
             paint=mix(paint,vec3(.52,.44,.32),facadeStrip(tall-.4,tall+9.,bayMetres.y,w.y)*.85);
             paint*=mix(vec3(.78,.78,.8),vec3(1.),smoothstep(0.,2.6,y));
+          }else if(form>6.5){
+            // Workers' rows: plain brick, pale lintels and sills, and a door in every second bay of the ground floor.
+            vec2 m=f*cell,a=low*cell,b=high*cell,w=bayWidth;
+            float above=step(lowest,bayMetres.y)*sharp,y=bayMetres.y-rise,across=facadeStrip(a.x,b.x,m.x,w.x),up=facadeStrip(a.y,b.y,m.y,w.y);
+            float row=floor(y/.1),brick=fract(sin(dot(vec2(floor(bayMetres.x/.26+.5*mod(row,2.)),row),vec2(12.9898,78.233)))*43758.5453);
+            paint*=1.+.24*(brick-.5)*(1.-smoothstep(.05,.14,max(w.x*.4,w.y)));
+            paint*=1.-.14*facadeStrip(0.,.02,fract(y/.1)*.1,w.y)*(1.-smoothstep(.03,.07,w.y));
+            float middle=mix(a.x,b.x,.5),home=floor(id.x*.5),dye=fract(sin(home*12.9898+seed*78.233)*43758.5453);
+            float bars=max(facadeStrip(-.03,.03,m.x-middle,w.x)*up,facadeStrip(-.035,.035,m.y-mix(a.y,b.y,.52),w.y)*across);
+            vec3 pale=vec3(.6,.53,.41);
+            float head=facadeStrip(a.x-.16,b.x+.16,m.x,w.x);
+            bool entry=wide>9.&&y<cell.y&&mod(id.x+.25,2.)>1.; // where the wall goes on below, only at its foot
+            if(entry){
+              float leaf=facadeStrip(middle-.46,middle+.46,m.x,w.x),tread=facadeStrip(middle-.62,middle+.62,m.x,w.x);
+              vec3 coat=dye<.28?vec3(.05,.13,.08):dye<.5?vec3(.17,.045,.03):dye<.75?vec3(.045,.085,.15):vec3(.14,.08,.04);
+              float light=leaf*facadeStrip(2.02,2.3,y,w.y)*above;
+              pane=mix(pane,light,sharp);solid=1.; // no sill of a window across it
+              paint=mix(paint,coat,leaf*facadeStrip(-1.,1.98,y,w.y)*above);
+              paint=mix(paint,coat*.5,(facadeStrip(-.03,.03,m.x-middle+.2,w.x)+facadeStrip(-.03,.03,m.x-middle-.2,w.x))*leaf*facadeStrip(.25,1.75,y,w.y)*above*.6);
+              paint=mix(paint,pale,tread*(facadeStrip(-1.,.16,y,w.y)+facadeStrip(2.34,2.56,y,w.y))*above);
+            }else{
+              pane*=1.-.85*bars*above;
+              paint=mix(paint,vec3(.8,.77,.7),bars*above*.9);
+              paint=mix(paint,pale,head*(facadeStrip(b.y,b.y+.22,m.y,w.y)+facadeStrip(a.y-.14,a.y,m.y,w.y))*above*.9);
+            }
+            // A pipe from the gutter between two homes, a course of pale brick below the upper windows, soot under the eaves.
+            float pipe=wide>9.&&mod(id.x+.25,2.)<1.?facadeStrip(0.,.09,m.x,w.x):0.;
+            paint=mix(paint,vec3(.05,.055,.055),pipe*above*.8);
+            paint*=mix(vec3(.74,.74,.78),vec3(1.),smoothstep(0.,1.6,y));
+            paint*=1.-.3*facadeStrip(tall-.6,tall+9.,bayMetres.y,w.y);
           }else if(form>5.5){
             // Barns: upright boards, and a wide gate in every other bay.
             float board=fract(bayMetres.x/.28);

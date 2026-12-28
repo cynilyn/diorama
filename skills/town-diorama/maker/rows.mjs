@@ -59,10 +59,11 @@ function* walk(ring) {
 
 /**
  * The houses of a block as { p, wide, deep, road }, `p` beginning with the two corners at the street. `spec`
- * is { wide: [least, most], deep: [least, most], front, passage }: metres, and the chance of a gap after a
+ * is { wide: [least, most], least?, deep: [least, most], front, passage }: metres, the narrowest at the end of a row,
+ * `step` the metres that the ground may rise along a front, or shorter houses climb it in steps, and the chance of a gap after a
  * house. `free(road)` returns a function that tells whether a place may be built on.
  */
-export function rowsOf(ring, spec, { roads, free, rand }) {
+export function rowsOf(ring, spec, { roads, free, rand, height = () => 0 }) {
   // Those further off than half of the widest street and its pavement bound nothing here.
   const [x0, x1, z0, z1] = boxOf(ring),
     beside = ([a, b, c, d]) => a < x1 + NEAR && b > x0 - NEAR && c < z1 + NEAR && d > z0 - NEAR,
@@ -100,6 +101,7 @@ export function rowsOf(ring, spec, { roads, free, rand }) {
         // A front that follows a bend turns with it.
         p = [at(0, off + shift), at(wide, off + shift), at(wide, off + shift + deep), at(0, off + shift + deep)],
         [n, m] = [Math.ceil(wide), Math.ceil(deep)];
+      if (spec.step && wide >= (spec.least ?? LEAST) + 0.4 && Math.abs(height(p[0]) - height(p[1])) > spec.step) return null;
       // What is quick to tell comes first. At a corner the other street has its pavement as well.
       if (p.some((o) => streets.some(({ road: other, p: line }) => toLine(line, o).d < widthOf(other) / 2 + pavedBeside(other)))) return null;
       if (built.some((house) => overlap(house.p, p) || backToBack(p, house.p))) return null;
@@ -113,7 +115,7 @@ export function rowsOf(ring, spec, { roads, free, rand }) {
     // At the end of a row a narrower or shallower house takes what is left.
     let found = null;
     for (const deep of [wish.deep, spec.deep[0], SHALLOW]) {
-      for (let wide = wish.wide; wide >= LEAST && !found; wide -= 0.4) {
+      for (let wide = wish.wide; wide >= (spec.least ?? LEAST) && !found; wide -= 0.4) {
         const p = fits(wide, deep);
         if (p) found = { p, wide, deep, road };
       }

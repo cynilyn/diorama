@@ -24,7 +24,8 @@ test("whatever a plan can name is drawn in one of the towns", async () => {
   const { plan: alpine } = await import(pathToFileURL(`${example("gruenwyl")}plan.mjs`).href),
     { plan: rural } = await import(pathToFileURL(`${example("dapgol")}plan.mjs`).href),
     { plan: feast } = await import(pathToFileURL(`${example("klosterau")}plan.mjs`).href),
-    drawn = [...plans, alpine, rural, feast],
+    { plan: mill } = await import(pathToFileURL(`${example("muehlau")}plan.mjs`).href),
+    drawn = [...plans, alpine, rural, feast, mill],
     all = drawn.map(complete),
     used = {
       known: all.flatMap(({ sites }) => sites.flatMap(({ known }) => (known ? [known[1]] : []))),

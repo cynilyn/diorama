@@ -29,9 +29,9 @@ const noise = (x, z) => {
 };
 
 /** What kind of a door a building gets, or null for one that has its own. `sides` are those of sidesOf(). */
-export function doorKind({ type, h, p, shop, known, stilts }, sides, unit) {
+export function doorKind({ type, h, p, shop, known, stilts, brick }, sides, unit) {
   if (known?.hall) return "hall"; // the gym of a school
-  if (shop || known || stilts) return null;
+  if (shop || known || stilts || brick) return null; // a row of workers' houses has painted ones, one each
   if (type === 1 && sides.some(({ role, l }) => role === 1 && l * unit > 10)) return null; // a stair shaft, see dressHome()
   if (type === 3) return "works";
   const area = footprint(p, unit);
