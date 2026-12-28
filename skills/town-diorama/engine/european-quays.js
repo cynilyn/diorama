@@ -184,3 +184,41 @@ export function addSloop(batch, x, y, z, [u, v], long, sails, { unit, vertical }
     for (const [a, b] of [[1, 2], [2, 3]]) batch.index.push(...(side > 0 ? [k, k + b, k + a] : [k, k + a, k + b]));
   }
 }
+
+const paints = [["#2f6d94", "#f1ecdf", "#c8472f"], ["#f1ecdf", "#2f6d94", "#e0aa3c"], ["#c8472f", "#f1ecdf", "#2f5f4a"], ["#3f8f8c", "#f1ecdf", "#c8472f"], ["#e0aa3c", "#2f5f7c", "#f1ecdf"]].map((list) => list.map(tone)),
+  net = tone("#6f7c62"),
+  crate = tone("#c79a5e");
+
+/** A fishing boat by a warm sea: a hull of wood in two bright colours, pointed at both ends, and its sail furled on a slanting yard. */
+export function addLateener(batch, x, y, z, [u, v], long, { unit, vertical }, pick) {
+  const wide = Math.min(3.9, long * 0.3),
+    [below, side, trim] = paints[Math.floor(pick(x, z, 41) * paints.length)],
+    at = (s, t) => [x + (u * s * long - v * t * wide) / unit, z + (v * s * long + u * t * wide) / unit],
+    up = (m) => y + m * vertical,
+    hull = [[-0.5, 0], [-0.41, -0.26], [-0.2, -0.46], [0.08, -0.5], [0.33, -0.34], [0.5, 0], [0.33, 0.34], [0.08, 0.5], [-0.2, 0.46], [-0.41, 0.26]],
+    trace = (share) => hull.map(([s, t]) => at(s * share, t * share)),
+    box = (s0, s1, t, y0, y1, wall, lid = wall, middle = 0) => batch.add([at(s0, middle - t), at(s1, middle - t), at(s1, middle + t), at(s0, middle + t)], up(y0), up(y1), y1 - y0, wall, lid, -1),
+    spar = (a, b, metres, color) => { const [p, q] = [at(a[0], 0), at(b[0], 0)]; addBar(batch, [p[0], up(a[1]), p[1]], [q[0], up(b[1]), q[1]], metres / unit, color); };
+  batch.add(trace(0.96), up(-0.3), up(0.4), 0.7, below, below, -1);
+  batch.add(trace(1), up(0.4), up(0.95), 0.55, side, plank, -1);
+  hull.forEach((q, i) => {
+    const [a, b] = [at(...q), at(...hull[(i + 1) % hull.length])];
+    addBar(batch, [a[0], up(1.05), a[1]], [b[0], up(1.05), b[1]], 0.2 / unit, trim);
+  });
+  for (const s of [-0.5, 0.5]) spar([s, 0.5], [s * 1.02, 1.6], 0.16, trim); // the posts at both ends
+  // A small house stands aft on the larger ones, and the others have thwarts.
+  if (long > 10.5) {
+    box(-0.33, -0.12, 0.23, 0.95, 2.3, white);
+    box(-0.32, -0.11, 0.235, 1.75, 2.1, glass);
+    box(-0.36, -0.09, 0.28, 2.3, 2.44, below);
+  } else for (const s of [-0.24, -0.06]) box(s - 0.025, s + 0.025, 0.36, 0.95, 1.12, wood);
+  // Nets and crates of fish before the mast.
+  box(0.17, 0.27, 0.17, 0.95, 1.3, net);
+  box(0.02, 0.08, 0.1, 0.95, 1.25, crate, crate, 0.24);
+  box(0.02, 0.08, 0.1, 0.95, 1.25, crate, crate, -0.18);
+  const high = long * 0.52;
+  spar([0.12, 0.95], [0.12, high], 0.17, plank);
+  spar([0.36, high * 0.52], [-0.3, high * 1.32], 0.12, plank);
+  spar([0.33, high * 0.53], [-0.26, high * 1.25], 0.34, sailcloth[3]);
+  spar([0.12, high], [0.49, 1.1], 0.04, dark);
+}

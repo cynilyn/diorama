@@ -101,7 +101,12 @@ export function rowsOf(ring, spec, { roads, free, rand, height = () => 0 }) {
         // A front that follows a bend turns with it.
         p = [at(0, off + shift), at(wide, off + shift), at(wide, off + shift + deep), at(0, off + shift + deep)],
         [n, m] = [Math.ceil(wide), Math.ceil(deep)];
-      if (spec.step && wide >= (spec.least ?? LEAST) + 0.4 && Math.abs(height(p[0]) - height(p[1])) > spec.step) return null;
+      if (spec.step && wide >= (spec.least ?? LEAST) + 0.4) {
+        // Along the whole front, as a hump or a hollow may lie between two corners that are level.
+        const parts = Math.ceil(wide / 3),
+          levels = Array.from({ length: parts + 1 }, (_, i) => height(at((wide * i) / parts, off + shift)));
+        if (Math.max(...levels) - Math.min(...levels) > spec.step) return null;
+      }
       // What is quick to tell comes first. At a corner the other street has its pavement as well.
       if (p.some((o) => streets.some(({ road: other, p: line }) => toLine(line, o).d < widthOf(other) / 2 + pavedBeside(other)))) return null;
       if (built.some((house) => overlap(house.p, p) || backToBack(p, house.p))) return null;

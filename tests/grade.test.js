@@ -19,6 +19,14 @@ test("a street over a hill is graded, and the ground far from it stays", () => {
   assert.equal(complete(all).height, all.height, "once is enough");
 });
 
+test("a lane over a steep hill gets a cutting of up to 12 m", () => {
+  const plan = plain({ streets, height: hill(35, 34) }),
+    all = complete(plan);
+  assert.deepEqual(told(plan), []);
+  const most = Math.max(...Array.from({ length: 31 }, (_, i) => Math.abs(all.height([60, i * 5]) - plan.height([60, i * 5]))));
+  assert.ok(most > 9 && most <= 12.1, `${most} m`);
+});
+
 test("streets that are not too steep leave the ground alone", () => {
   const plan = plain({ streets, height: hill(5, 60) });
   assert.equal(complete(plan).height, plan.height);

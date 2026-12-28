@@ -4,6 +4,7 @@
 // turned as a whole.
 import { LANDMARKS, onMap, outlineOf } from "./landmark-kinds.js";
 import { makeAbbey, makeFair, makeTulips } from "./european-grounds.js";
+import { makeSouthern } from "./southern-landmarks.js";
 import { southern } from "./theme.js";
 
 const STONE = 0xc4b79f,
@@ -441,7 +442,9 @@ const townHall = {
 const church = {
   clearance: 0.0008, // the churchyard lies on the lawn
   lamps: () => [[-21.8, 3]],
-  draw(b, { look }) {
+  draw(b, landmark) {
+    const { look } = landmark;
+    if (look === "campanile") return south.church.draw(b, landmark);
     // One of plaster below slate, one with an onion of copper on its tower, and an old one of bare stone below clay.
     const [WALL, FOOT, TILES, HAT] = { onion: [0xf0dfb4, STONE, CLAY, COPPER], stone: [0xc2b093, 0xa08d72, CLAY, CLAY] }[look] ?? [PLASTER, SAND, SLATE, SLATE];
     // The nave lies from west to east with a round choir at its end. The tower stands at the west.
@@ -543,19 +546,32 @@ const church = {
   },
 };
 
+/** The teeth of a wall around the flat top of a round tower. */
+function merlons(b, x, y, z, r, count, color) {
+  for (let k = 0; k < count; k++) {
+    const a = (k * 2 * Math.PI) / count;
+    b.box(x + Math.sin(a) * r, y + 0.5, z + Math.cos(a) * r, (r * Math.PI) / count, 1.1, 0.6, color, a);
+  }
+}
+
 const ruin = {
   clearance: 0.0008,
   lamps: () => [[3.4, 9.4]],
   draw(b) {
-    // What a castle has left: a round tower with a wooden gallery, which the town keeps in repair.
+    // What a castle has left: a round tower with a wooden gallery, which the town keeps in repair. In the south it is one of
+    // those from which they looked out for pirates, with a flat top.
     b.cylinder(0, 6.5, 0, 3.3, 3.8, 13, SAND, 20);
     b.cylinder(0, 0.6, 0, 4, 4.3, 1.4, STONE, 20);
     b.cylinder(0, 13.3, 0, 4.2, 3.5, 0.8, STONE, 20);
-    b.cylinder(0, 14.8, 0, 4, 4, 2.3, TIMBER, 16);
-    for (let k = 0; k < 8; k++) b.box(Math.sin((k * Math.PI) / 4) * 3.98, 15, Math.cos((k * Math.PI) / 4) * 3.98, 0.9, 0.9, 0.16, DARK, (k * Math.PI) / 4, true, k % 2 === 0);
-    b.cylinder(0, 18.4, 0, 0.1, 4.8, 5.2, CLAY, 8, false, false, true);
-    b.box(0, 21.8, 0, 0.06, 2.2, 0.06, IRON, 0, true);
-    b.box(0.6, 22.5, 0, 1.2, 0.5, 0.05, 0xb8392f, 0, true);
+    if (southern) merlons(b, 0, 13.7, 0, 3.9, 12, SAND);
+    else {
+      b.cylinder(0, 14.8, 0, 4, 4, 2.3, TIMBER, 16);
+      for (let k = 0; k < 8; k++) b.box(Math.sin((k * Math.PI) / 4) * 3.98, 15, Math.cos((k * Math.PI) / 4) * 3.98, 0.9, 0.9, 0.16, DARK, (k * Math.PI) / 4, true, k % 2 === 0);
+      b.cylinder(0, 18.4, 0, 0.1, 4.8, 5.2, CLAY, 8, false, false, true);
+    }
+    const mast = southern ? 15.4 : 21.8;
+    b.box(0, mast, 0, 0.06, southern ? 4 : 2.2, 0.06, IRON, 0, true);
+    b.box(0.6, mast + (southern ? 1.7 : 0.7), 0, 1.2, 0.5, 0.05, 0xb8392f, 0, true);
     for (const [y, k] of [[4, 0.2], [7.4, 1.9], [9.6, 5.6], [5.8, 3.8]]) b.box(Math.sin(k) * 3.6, y, Math.cos(k) * 3.6, 0.5, 1.3, 0.3, DARK, k, true);
     b.box(0, 1.6, 3.9, 1.4, 2.6, 0.5, WOOD, 0, true);
     // Its ring wall, broken off at another height every few metres, with a gap to the way and one where it fell down the hill.
@@ -837,8 +853,11 @@ const castle = {
     corners.forEach(([x, z, high], k) => {
       b.cylinder(x, high / 2, z, 3.1, 3.5, high, ROCK, 18);
       b.cylinder(x, high + 0.5, z, 3.6, 3.1, 1.2, STONE, 18);
-      b.cylinder(x, high + 3.8, z, 0.1, 4, 5.6, SLATE, 8, false, false, true);
-      b.cylinder(x, high + 6.9, z, 0.05, 0.05, 1, GOLD, 6, true);
+      if (southern) merlons(b, x, high + 1.1, z, 3.3, 10, ROCK);
+      else {
+        b.cylinder(x, high + 3.8, z, 0.1, 4, 5.6, SLATE, 8, false, false, true);
+        b.cylinder(x, high + 6.9, z, 0.05, 0.05, 1, GOLD, 6, true);
+      }
       for (let i = 0; i < 3; i++) {
         const a = Math.atan2(x, z) + (i - 1) * 0.9;
         b.box(x + Math.sin(a) * 3.2, high - 3.2 - i * 1.4, z + Math.cos(a) * 3.2, 0.5, 1.3, 0.5, DARK, a, true, (i + k) % 2 === 0);
@@ -848,11 +867,12 @@ const castle = {
     for (const side of [-1, 1]) {
       b.cylinder(side * 4, 5, s + 0.6, 2.3, 2.6, 10, ROCK, 16);
       b.cylinder(side * 4, 10.3, s + 0.6, 2.8, 2.3, 0.9, STONE, 16);
-      b.cylinder(side * 4, 12.8, s + 0.6, 0.1, 3, 4.2, SLATE, 8, false, false, true);
+      if (southern) merlons(b, side * 4, 10.7, s + 0.6, 2.5, 8, ROCK);
+      else b.cylinder(side * 4, 12.8, s + 0.6, 0.1, 3, 4.2, SLATE, 8, false, false, true);
       b.box(side * 4.2, 6.4, s + 2.96, 0.4, 1.4, 0.3, DARK, 0, true, true);
     }
     b.beam(0, 7, s, 4.4, 4.4, 4.2, ROCK);
-    b.roof(0, 10.4, s, 4.6, 2.4, 4.8, SLATE, { top: [4.6, 0], tiled: true });
+    b.roof(0, southern ? 9.9 : 10.4, s, 4.6, southern ? 1.4 : 2.4, 4.8, southern ? CLAY : SLATE, { top: [4.6, 0], tiled: true });
     b.box(0, 7.6, s + 2.14, 1.5, 1.6, 0.12, 0x8f2f2a, 0, true);
     b.box(0, 7.6, s + 2.2, 0.5, 1.1, 0.08, GOLD, 0, true);
     for (let i = -2; i <= 2; i++) b.beam(i * 0.62, 4.4, s + 1, 0.1, 1.2, 0.1, IRON);
@@ -866,9 +886,10 @@ const castle = {
       b.box(tx + u, 25.8, tz + side * 4.1, 1.3, 1.1, 0.7, SAND);
       b.box(tx + side * 4.1, 25.8, tz + u, 0.7, 1.1, 1.3, SAND);
     }
-    b.roof(tx, 28, tz, 6.4, 5.4, 6.4, SLATE, { top: [0, 0], tiled: true });
-    b.cylinder(tx, 32, tz, 0.06, 0.06, 3, IRON, 6, true);
-    b.box(tx + 0.9, 32.8, tz, 1.7, 0.7, 0.06, 0xb8392f, 0, true);
+    if (!southern) b.roof(tx, 28, tz, 6.4, 5.4, 6.4, SLATE, { top: [0, 0], tiled: true });
+    const mast = southern ? 27.6 : 32;
+    b.cylinder(tx, mast, tz, 0.06, 0.06, southern ? 5 : 3, IRON, 6, true);
+    b.box(tx + 0.9, mast + (southern ? 1.9 : 0.8), tz, 1.7, 0.7, 0.06, 0xb8392f, 0, true);
     for (let k = 0; k < 4; k++) {
       const a = (k * Math.PI) / 2;
       for (const y of [8, 14, 20]) b.box(tx + Math.sin(a) * 3.82, y, tz + Math.cos(a) * 3.82, y === 20 ? 1.2 : 0.6, 1.6, 0.14, DARK, a, true, y === 20);
@@ -877,8 +898,9 @@ const castle = {
     const [hx, hz, hw, hd] = [5.6, -11, 19, 8.4];
     b.box(hx, 4.6, hz, hw, 9.2, hd, PLASTER);
     b.box(hx, 0.8, hz, hw + 0.5, 1.6, hd + 0.5, SAND);
-    b.roof(hx, 12.1, hz, hw + 0.2, 6, hd + 1, CLAY, { top: [hw + 0.2, 0], tiled: true });
-    for (const side of [-1, 1]) [[8.8, 1.2], [6.6, 1.2], [4.4, 1.2], [2.2, 1.6]].forEach(([deep, high], i) => b.beam(hx + (side * hw) / 2, 9.8 + i * 1.3, hz, 0.5, high, deep, PLASTER));
+    if (southern) gabled(b, hx, 10.4, hz, hw + 0.8, 2.6, hd + 1, CLAY, PLASTER);
+    else b.roof(hx, 12.1, hz, hw + 0.2, 6, hd + 1, CLAY, { top: [hw + 0.2, 0], tiled: true });
+    if (!southern) for (const side of [-1, 1]) [[8.8, 1.2], [6.6, 1.2], [4.4, 1.2], [2.2, 1.6]].forEach(([deep, high], i) => b.beam(hx + (side * hw) / 2, 9.8 + i * 1.3, hz, 0.5, high, deep, PLASTER));
     for (let i = 0; i < 5; i++) {
       const x = hx - 7.4 + i * 3.7;
       arched(b, x, 6.6, hz + hd / 2 + 0.04, 1.2, 2.3);
@@ -906,7 +928,8 @@ const castle = {
 const abbey = makeAbbey({ STONE, PALE, SAND, PLASTER, SLATE, CLAY, WOOD, DARK, GOLD, WATER, southern, gabled, arched, lantern }),
   fair = makeFair({ WHITE, WOOD, IRON, GOLD, TIMBER, stall, lantern }),
   tulips = makeTulips({ WOOD, TIMBER });
-const models = { square, townhall: townHall, church, chapel, castle, abbey, fair, tulips, ruin, windmill, farmstead, crane, vineyard };
+const south = makeSouthern({ STONE, SAND, WHITE, CLAY, WOOD, TIMBER, DARK, IRON, GOLD, gabled, arched, lantern }),
+  models = { square, townhall: townHall, church, chapel, castle, abbey, fair, tulips, ruin, windmill, farmstead, crane, vineyard, ...(southern && { chapel: south.chapel, windmill: south.windmill }) };
 /** The landmarks of a plan, as the maker placed them, in the way of the `sites` of places.js, see regional-models.js. */
 export const landmarkSites = (list) => list.map((given, i) => {
   const { wide, deep } = LANDMARKS[given.kind],

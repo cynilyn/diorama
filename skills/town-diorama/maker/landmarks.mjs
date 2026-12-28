@@ -259,8 +259,9 @@ export function settleLandmarks(plan) {
     if (kind === "vineyard") continue;
     // With the width of a square that the plan leaves open it is no obstacle to others.
     const list = obstacles(plan, i);
-    if (plan.south) landmark.look ??= LANDMARKS[kind].south;
-    const looks = LANDMARKS[kind].look?.filter((one) => one !== "plaster");
+    const { south, north = [], look } = LANDMARKS[kind];
+    if (plan.south && (!landmark.look || north.includes(landmark.look))) landmark.look = south;
+    const looks = look?.filter((one) => one !== south);
     landmark.look ??= looks?.[(((Math.round(landmark.x) * 7 + Math.round(landmark.z) * 13 + plan.seed) % 97) + 97) % looks.length];
     if (kind === "square") {
       landmark.turn = turnAt(landmark, list, half, given);

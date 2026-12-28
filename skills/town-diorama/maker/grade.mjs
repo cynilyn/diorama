@@ -7,7 +7,7 @@ import { streamOf } from "./water.mjs";
 const STEP = 4, // metres from one place of a street to the next, and between those of the ground that is told
   JOINT = 5, // metres within which two streets have the same height
   LIMIT = { street: 0.19, path: 0.38 }, // how steep they become
-  MOST = 9, // metres that the ground is moved at most. A street that needs more is sent back
+  MOST = 12, // metres that the ground is moved at most. A street that needs more is sent back
   EASE = { least: 18, most: 60, each: 9 }, // metres beside a street in which the ground goes back to its own height, and those for each metre of the difference
   STILL = 16, // metres from the sea, a railway and a station in which it does so as well
   BANK = 6, // and from the bank of a stream, whose bed would be dammed

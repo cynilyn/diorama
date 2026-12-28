@@ -32,7 +32,7 @@ test("a plan tells that its town lies in the south, and only a European one can"
 test("the harbour is without a fault, and its landmarks are those of the south", () => {
   const told = complete(plan);
   assert.deepEqual(faultsOf(told, layOut(told)), []);
-  assert.deepEqual(told.landmarks.filter(({ look }) => look).map(({ kind, look }) => [kind, look]), [["townhall", "plaster"], ["church", "stone"]]);
+  assert.deepEqual(told.landmarks.filter(({ look }) => look).map(({ kind, look }) => [kind, look]), [["townhall", "plaster"], ["church", "campanile"]]);
 });
 
 test("houses are of coloured plaster, sheds are not", () => {

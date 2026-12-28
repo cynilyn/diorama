@@ -5,7 +5,7 @@
 
 import * as T from "three";
 import { addBar } from "./bars.js";
-import { addBoat, furnish, guestsOf, longOf, stone, wideOf } from "./european-quays.js";
+import { addBoat, addLateener, furnish, guestsOf, longOf, stone, wideOf } from "./european-quays.js";
 import { european, southern } from "./theme.js";
 
 const barges = european && !southern; // on canals. By a warm sea lie the boats of fishermen
@@ -203,6 +203,7 @@ export function addQuays(batch, quays, kit, own, detailed = false) {
 /** A fishing boat of `long` metres around x, z on the water at `y`, with its bow towards u, v. */
 export function addFishingBoat(batch, x, y, z, [u, v], long, { unit, vertical }) {
   if (barges) return addBoat(batch, x, y, z, [u, v], long, { unit, vertical }, pick);
+  if (southern) return addLateener(batch, x, y, z, [u, v], long, { unit, vertical }, pick);
   const wide = Math.min(4.6, long * 0.29),
     boot = boots[Math.floor(pick(x, z, 41) * boots.length)],
     at = (s, t) => [x + (u * s * long - v * t * wide) / unit, z + (v * s * long + u * t * wide) / unit],

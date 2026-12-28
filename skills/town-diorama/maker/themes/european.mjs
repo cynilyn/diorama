@@ -18,7 +18,7 @@ export const zones = {
   ...korea.zones,
   burgher: { ...blocks, area: "residential", shops: [0.92, 0.2], rows: { wide: [6, 10.5], deep: [9.5, 12], front: 0.3, passage: 0.05 }, high: (rand) => pick([7, 10, 10, 10, 13], rand) },
   row: { ...blocks, area: "residential", shops: [0.3, 0.05], rows: { wide: [6, 11], deep: [8, 10], front: 0.3, passage: 0.14 }, high: (rand) => pick([6, 6, 7, 7, 9], rand) },
-  // Workers' houses of brick beside a mill, each building a row of four to seven of them, see european-terraces.js.
+  // Workers' houses of brick beside a mill, each building a row of two to seven of them, fewer on a slope, see european-terraces.js.
   terrace: { ...blocks, area: "residential", shops: [0, 0], rows: { wide: [22, 40], least: 11, step: 0.8, deep: [7.6, 8.4], front: 0.3, passage: 0.7 }, high: () => 6 },
   cottage: {
     area: "residential", lots: { wide: 19, deep: 22 }, lanes: { size: 4600, kinds: ["minor", "minor"], bend: 6 }, bare: 0.05, plain: true,
