@@ -50,8 +50,8 @@ const normalsOf = (p) => p.map((a, i) => {
 });
 const reachOf = (p, [u, v]) => {
   let [low, high] = [Infinity, -Infinity];
-  for (const [x, z] of p) {
-    const d = x * u + z * v;
+  for (let i = 0; i < p.length; i++) {
+    const d = p[i][0] * u + p[i][1] * v;
     if (d < low) low = d;
     if (d > high) high = d;
   }
@@ -60,12 +60,13 @@ const reachOf = (p, [u, v]) => {
 /** The direction in which two convex outlines lie furthest apart, as { n, a, b }: the first ends at `a` along it and the other begins at `b`. */
 function between(p, q, normals) {
   let best = null;
-  for (const [u, v] of normals)
-    for (const n of [[u, v], [-u, -v]]) {
-      const a = reachOf(p, n)[1],
-        b = reachOf(q, n)[0];
-      if (!best || b - a > best.b - best.a) best = { n, a, b };
-    }
+  for (const n of normals) {
+    const [low, high] = reachOf(p, n),
+      [from, to] = reachOf(q, n);
+    if (!best || from - high > best.b - best.a) best = { n, a: high, b: from };
+    // And the other way round, where all that is low is high.
+    if (low - to > best.b - best.a) best = { n: [-n[0], -n[1]], a: -low, b: -to };
+  }
   return best;
 }
 /** The part of a convex outline up to `d` along the direction `n`. */

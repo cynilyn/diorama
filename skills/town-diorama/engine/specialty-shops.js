@@ -340,8 +340,12 @@ export function createRoadIndex(roads, unit, bounds = null) {
       [j0, j1] = span(az, bz, 0);
     for (let i = i0; i <= i1; i++)
       for (let j = j0; j <= j1; j++)
-        for (const { line, near } of cells.get(key(i, j)) ?? [])
+        for (const { line, near } of cells.get(key(i, j)) ?? []) {
+          // Most of a cell lies further away than that along one axis.
+          if (Math.min(ax, bx) - Math.max(line[0], line[2]) > near || Math.min(line[0], line[2]) - Math.max(ax, bx) > near ||
+            Math.min(az, bz) - Math.max(line[1], line[3]) > near || Math.min(line[1], line[3]) - Math.max(az, bz) > near) continue;
           if (segmentGap(own, line) < near) return true;
+        }
     return false;
   };
 }

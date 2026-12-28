@@ -458,11 +458,16 @@ function openGround({ areas, roads, buildings }) {
 /** From a line to a place. */
 function distance(p, x, z) {
   let best = Infinity;
+  // Asked hundreds of thousands of times while a town opens: no arrays, and Math.hypot() only for what may be closer.
   for (let i = 1; i < p.length; i++) {
-    const [a, b] = p[i - 1],
-      [dx, dz] = [p[i][0] - a, p[i][1] - b],
-      t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)));
-    best = Math.min(best, Math.hypot(x - a - t * dx, z - b - t * dz));
+    const a = p[i - 1][0],
+      b = p[i - 1][1],
+      dx = p[i][0] - a,
+      dz = p[i][1] - b,
+      t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))),
+      u = x - a - t * dx,
+      v = z - b - t * dz;
+    if (Math.abs(u) < best && Math.abs(v) < best) best = Math.min(best, Math.hypot(u, v));
   }
   return best;
 }
@@ -1622,7 +1627,8 @@ export function addRegion(scene, invalidate = () => {}) {
   /** Whether nothing at all lies within some metres of a place on open ground, before the yards are stocked. */
   function idleGround() {
     const walls = indexBoxes(map.buildings),
-      ways = indexBoxes(map.roads.map((road) => bounded({ road }, road.p))),
+      // Piece by piece, as a long street winds past many places.
+      ways = indexBoxes(map.roads.flatMap((road) => road.p.slice(1).map((b, i) => [road.p[i], b]).map((line) => bounded({ road, line }, line, 0.05)))),
       parks = indexBoxes(map.parks.flatMap(({ ground: list = [] }) => list.map((ring) => bounded({ ring }, ring)))),
       brooks = indexBoxes(map.streams.map((o) => bounded({ o }, o.p, (o.w ?? 6) / unit))),
       // Far from its buildings a yard is grass, where nobody stacks goods, and so it is beside the sea.
@@ -1646,7 +1652,7 @@ export function addRegion(scene, invalidate = () => {}) {
         map.tall.every((o) => Math.hypot(o.x - x, o.z - z) * unit > o.wide / 2 + metres + 1) &&
         !inRange(map.ranges, x, z, r + 2 / unit, unit) &&
         near(walls, r + 3 / unit).every(({ p }) => !inside([p], [x, z]) && distance([...p, p[0]], x, z) * unit > metres + 1.2) &&
-        near(ways, WAY).every(({ road }) => distance(road.p, x, z) * unit > road.w / 2 + (road.kind === "rail" ? bed : pavementOf(road) + 1) + metres) &&
+        near(ways, WAY).every(({ road, line }) => distance(line, x, z) * unit > road.w / 2 + (road.kind === "rail" ? bed : pavementOf(road) + 1) + metres) &&
         near(parks, r).every(({ ring }) => !inside([ring], [x, z])) &&
         !near(yards, r).some((site) => onWorksGrass(site, x, z) || (inside(site.rings, [x, z]) && byWater(x, z))) &&
         !stalls.some(({ ring, box: b }) => x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r && (inside([ring], [x, z]) || distance([...ring, ring[0]], x, z) < r)) &&
@@ -1944,7 +1950,9 @@ export function addRegion(scene, invalidate = () => {}) {
   const onCorner = smallGreens({ areas: map.areas.filter(isCorner), roads: map.roads }, unit); // whose shrubs nobody walks through
   // Those who walk leave room for the posts of the lanterns, and not more, as a lane has a narrow pavement.
   const kerbside = (x, z, metres) => occupied(x, z, metres) || onCorner(x, z, metres) || Boolean(lanterns?.some((o) => Math.hypot(o.x - x, o.z - z) * unit < 0.45));
-  const lively = createMovingTown(map, { ground, occupied: kerbside, bounds: data.bounds, compact, night: darkness, person, finePerson, clothes });
+  /** Whether kerbside() has nothing to say about any place within some metres of this one. Rather no than wrong. */
+  const vacant = (x, z, metres) => !(occupied(x, z, metres) || tram?.covers(x, z, metres, metres) || onCorner(x, z, metres) || lanterns?.some((o) => Math.hypot(o.x - x, o.z - z) * unit < 0.45 + metres));
+  const lively = createMovingTown(map, { ground, occupied: kerbside, vacant, bounds: data.bounds, compact, night: darkness, person, finePerson, clothes });
   const trams = tram && createTrams(tram, {
     level: tram.level, lift: tram.lift, bounds: data.bounds, newBatch: () => new Prisms(), material: masonry, darkness, person, finePerson, clothes, compact, part: noise,
     seen: { people: seen, fine: seenFine, wires: compact ? 3 : 7 },

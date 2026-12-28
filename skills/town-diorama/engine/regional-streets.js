@@ -1,5 +1,6 @@
 import { hongKong } from "./city-style.js";
 import * as T from "three";
+import { indexBoxes } from "./box-index.js";
 import { regulars } from "#town/places.js";
 import data from "#town/streets.json";
 import { PARAPET } from "./deck-parapets.js";
@@ -277,7 +278,6 @@ function countOn(lines) {
  */
 export function createStreetIndex(map, ground, occupied = () => false) {
   const roads = new Map(),
-    houses = new Map(),
     waters = new Map(),
     lines = new Map(); // the segments of every road
   const key = (i, j) => (i + 1024) * 4096 + j + 1024;
@@ -323,12 +323,12 @@ export function createStreetIndex(map, ground, occupied = () => false) {
   }
   joinRoads([...lines.values()]);
   countOn([...lines.values()]);
-  for (const { p } of map.buildings ?? []) {
+  // In small cells, as ways ask for each of their steps and a larger one has dozens of houses.
+  const houses = indexBoxes((map.buildings ?? []).map(({ p }) => {
     const xs = p.map((q) => q[0]),
       zs = p.map((q) => q[1]);
-    const box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-    put(houses, { p, box }, ...box);
-  }
+    return { p, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
+  }), 0.2);
 
   for (const { kind, rings } of map.areas ?? []) {
     if (kind !== "water") continue;
@@ -388,16 +388,12 @@ export function createStreetIndex(map, ground, occupied = () => false) {
   }
   /** Whether a point lies in a building of the map or on a regional model. */
   const built = (x, z, metres = 0) =>
-    // Its box first, as a cell of a town has dozens of them and ways ask for each of their steps.
-    (houses.get(key(Math.floor(x), Math.floor(z))) ?? []).some(({ p, box: b }) => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && inside(p, x, z)) ||
+    houses([x, x, z, z]).some(({ p }) => inside(p, x, z)) ||
     occupied(x, z, metres);
   /** Whether a building of the map stands within so many metres of a point. */
   function settled(x, z, metres) {
     const far = metres / METRES;
-    for (let i = Math.floor(x - far); i <= Math.floor(x + far); i++)
-      for (let j = Math.floor(z - far); j <= Math.floor(z + far); j++)
-        if ((houses.get(key(i, j)) ?? []).some(({ box: [x0, x1, z0, z1] }) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < far)) return true;
-    return false;
+    return houses([x - far, x + far, z - far, z + far]).some(({ box: b }) => Math.hypot(Math.max(b[0] - x, 0, x - b[1]), Math.max(b[2] - z, 0, z - b[3])) < far);
   }
   /** How much is in the way at a point: 0 is free, driveways count little. */
   function blocked(x, z, deck = false) {

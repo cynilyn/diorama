@@ -1,3 +1,4 @@
+import { indexPlaces } from "./box-index.js";
 import { beside, lengthsOf, placeOn } from "./traffic-net.js";
 
 // The tram of a town: two tracks in the middle of its streets, stops, posts and wires, and where each
@@ -173,21 +174,20 @@ export function planTram(lines, { level, wall, road, free }) {
     return { line, tracks, platforms, spans, length: count };
   });
   const posts = all.flatMap(({ spans }) => spans.flatMap(({ ends }) => ends.filter((o) => o.post))),
-    cells = new Map(),
-    cell = (n) => Math.floor(n / 8);
-  for (const { line, platforms } of all) line.forEach(([x, z], i) => {
-    const wide = platforms.reduce((most, o) => Math.max(most, Math.hypot(o.middle.x - x, o.middle.z - z) < PLATFORM.long / 2 + 1 ? PLATFORM.from + o.wide : 0), 0),
-      k = `${cell(x)} ${cell(z)}`;
-    if (!cells.has(k)) cells.set(k, []);
-    cells.get(k).push([x, z, wide]);
-  });
+    around = indexPlaces(all.flatMap(({ line, platforms }) => line.map(([x, z]) =>
+      [x, z, platforms.reduce((most, o) => Math.max(most, Math.hypot(o.middle.x - x, o.middle.z - z) < PLATFORM.long / 2 + 1 ? PLATFORM.from + o.wide : 0), 0)])), 8, (o) => o);
   /** Whether a place is within some metres of where trams pass, or closer than `beside` to a platform. */
   const inWay = (x, z, metres, beside = metres) => {
-    for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1])
-      for (const [a, b, wide] of cells.get(`${cell(x) + i} ${cell(z) + j}`) ?? []) {
-        const d = Math.hypot(a - x, b - z);
-        if (d < CLEAR + metres || (wide && d < wide + beside)) return true;
-      }
+    const list = around(x, z);
+    for (let k = 0; k < list.length; k++) {
+      const o = list[k],
+        wide = o[2],
+        reach = Math.max(CLEAR + metres, wide ? wide + beside : 0),
+        dx = o[0] - x,
+        dz = o[1] - z;
+      // Half of the town asks, and most of it is further away than this along one axis.
+      if (Math.abs(dx) < reach && Math.abs(dz) < reach && Math.hypot(dx, dz) < reach) return true;
+    }
     return false;
   };
   return {
@@ -198,11 +198,12 @@ export function planTram(lines, { level, wall, road, free }) {
         t = side * (PLATFORM.from + wide - 0.3);
       return [(x + ux * s - uz * t) / METRES, (z + uz * s + ux * t) / METRES];
     })),
-    /** Whether anything of the tram is within some metres of a place in units. */
-    covers(x, z, metres) {
+    /** Whether anything of the tram is within some metres of a place in units, `beside` those of a platform. */
+    covers(x, z, metres, beside = Math.min(metres, 0.3)) {
       const [u, v] = [x * METRES, z * METRES];
       // The lamps of a street stand right behind the platform at its kerb.
-      return inWay(u, v, metres, Math.min(metres, 0.3)) || posts.some((o) => Math.hypot(o.x - u, o.z - v) < metres + POST.thick);
+      const reach = metres + POST.thick;
+      return inWay(u, v, metres, beside) || posts.some((o) => Math.abs(o.x - u) < reach && Math.abs(o.z - v) < reach && Math.hypot(o.x - u, o.z - v) < reach);
     },
   };
 }

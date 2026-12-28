@@ -1,4 +1,5 @@
 import { reserved } from "./street-lamps.js";
+import { indexPlaces } from "./box-index.js";
 import { noise } from "./region-facades.js";
 import { odd } from "./plan-geometry.js";
 import { pavementOf } from "./road-metres.js";
@@ -54,19 +55,13 @@ const street = ({ kind }) => kind !== "path" && kind !== "service";
 
 /** Tells whether places on `ways` that are `wanted` lie within some metres of a point, up to 2. A place is { x, z, way, i, n }, the i-th of n. */
 export function placesOf(ways) {
-  const cells = new Map(),
-    key = (i, j) => i * 65536 + j,
-    cell = (n) => Math.floor(n / 2);
-  for (const way of ways)
-    way.forEach(([x, z], i, { length: n }) => {
-      const k = key(cell(x), cell(z));
-      if (!cells.has(k)) cells.set(k, []);
-      cells.get(k).push({ x, z, way, i, n });
-    });
+  const around = indexPlaces(ways.flatMap((way) => way.map(([x, z], i, { length: n }) => ({ x, z, way, i, n }))), 2, ({ x, z }) => [x, z]);
   return (x, z, metres, wanted) => {
-    for (const i of [-1, 0, 1])
-      for (const j of [-1, 0, 1])
-        for (const o of cells.get(key(cell(x) + i, cell(z) + j)) ?? []) if (Math.hypot(o.x - x, o.z - z) < metres && wanted(o)) return true;
+    const list = around(x, z);
+    for (let k = 0; k < list.length; k++) {
+      const o = list[k];
+      if (Math.abs(o.x - x) < metres && Math.abs(o.z - z) < metres && Math.hypot(o.x - x, o.z - z) < metres && wanted(o)) return true;
+    }
     return false;
   };
 }
@@ -195,10 +190,11 @@ function* each(list, ask) {
 /**
  * The ways along the streets of a map as lists of points [x, z, right, left] in metres, with the room for a
  * second person on both sides from 0 to 1. `moving` are the roads with traffic, and `occupied(x, z, metres)`
- * tells where a thing of the map stands. It takes a second or more in a town, so it yields wherever the
+ * tells where a thing of the map stands. Where `vacant(x, z, metres)` holds there is none so close to the place, nor to any
+ * other within these metres, which saves most of the questions. It takes a second or more in a town, so it yields wherever the
  * rest may wait. planWays() does all of it at once.
  */
-export function* waySteps(map, { index, stops, moving, occupied = () => false, bounds: [x0, x1, z0, z1] }) {
+export function* waySteps(map, { index, stops, moving, occupied = () => false, vacant = () => false, bounds: [x0, x1, z0, z1] }) {
   // Nobody walks between the cars of a car park.
   const parks = (map.parks ?? []).flatMap(({ ground }) => ground);
   const trunks = placesOf([(map.planted ?? []).map(([x, z]) => [x * METRES, z * METRES])]);
@@ -211,8 +207,11 @@ export function* waySteps(map, { index, stops, moving, occupied = () => false, b
   /** Whether nobody can walk at a place in metres, on the way beside `road` and `kerb` metres from it at least. */
   function barred(x, z, road, around = AROUND, kerb = 0.25, wide = 0.6) {
     const [u, v] = [x / METRES, z / METRES];
-    if (!inTown(u, v) || index.built(u, v, 0.45) || around.some(([a, b]) => index.built(u + a, v + b)) || (!road?.walks && index.wet(u, v)) || reserved(u, v) || parks.some((ring) => odd(ring, u, v)) || trunks(x, z, wide + 0.2, () => true) ||
-      (map.tall ?? []).some((o) => Math.hypot(o.x * METRES - x, o.z * METRES - z) < o.wide / 2 + wide + 0.2) || occupied(u, v, wide) || atGate(x, z, wide)) return true;
+    if (!inTown(u, v)) return true;
+    const far = Math.max(0.65, wide), // reaches a little beyond all of `around`
+      empty = !index.settled(u, v, far) && vacant(u, v, far);
+    if ((!empty && (index.built(u, v, 0.45) || around.some(([a, b]) => index.built(u + a, v + b)))) || (!road?.walks && index.wet(u, v)) || reserved(u, v) || parks.some((ring) => odd(ring, u, v)) || trunks(x, z, wide + 0.2, () => true) ||
+      (map.tall ?? []).some((o) => Math.hypot(o.x * METRES - x, o.z * METRES - z) < o.wide / 2 + wide + 0.2) || (!empty && occupied(u, v, wide)) || atGate(x, z, wide)) return true;
     for (const { x: a, z: b, ex, ez, fx, fz, size } of stops) {
       const [dx, dz] = [x - a * METRES, z - b * METRES];
       if (Math.abs(dx * ex + dz * ez) < size.along + 0.3 && Math.abs(dx * fx + dz * fz) < size.across + 0.6) return true;

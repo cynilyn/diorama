@@ -34,13 +34,16 @@ export function inside(rings, [x, z]) {
   let odd = false;
   for (const p of rings)
     for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const [a, b] = p[i],
-        [c, d] = p[j];
-      if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) odd = !odd;
+      const b = p[i][1],
+        d = p[j][1];
+      if (b > z !== d > z) {
+        const a = p[i][0];
+        if (x < ((p[j][0] - a) * (z - b)) / (d - b) + a) odd = !odd;
+      }
     }
   return odd;
 }
-// The next three run millions of times while a map opens, so they make no arrays.
+// This and the next three run millions of times while a map opens, so they make no arrays.
 function pointGap(p, a, b) {
   const dx = b[0] - a[0],
     dz = b[1] - a[1];

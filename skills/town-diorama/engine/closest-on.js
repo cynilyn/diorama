@@ -1,12 +1,20 @@
 /** The point of a line that is closest to x, z. */
 export function closestOn(p, x, z) {
-  let [best, least] = [p[0], Infinity];
+  let best = p[0],
+    least = Infinity;
   for (let i = 1; i < p.length; i++) {
-    const [[a, b], [c, d]] = [p[i - 1], p[i]],
+    const a = p[i - 1][0],
+      b = p[i - 1][1],
+      c = p[i][0],
+      d = p[i][1],
       t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1))),
-      q = [a + (c - a) * t, b + (d - b) * t],
-      far = Math.hypot(q[0] - x, q[1] - z);
-    if (far < least) [best, least] = [q, far];
+      u = a + (c - a) * t,
+      v = b + (d - b) * t;
+    if (Math.abs(u - x) >= least || Math.abs(v - z) >= least) continue;
+    const far = Math.hypot(u - x, v - z);
+    if (far >= least) continue;
+    best = [u, v];
+    least = far;
   }
   return best;
 }

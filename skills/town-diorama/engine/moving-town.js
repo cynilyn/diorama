@@ -14,6 +14,7 @@ import { placesOf, planStrolls, roomBeside, strollAt, waySteps } from "./strolls
 import { RISE } from "./sidewalk-profile.js";
 import { crossingDepth } from "./road-flow.js";
 import { pavementOf } from "./road-metres.js";
+import { indexPlaces } from "./box-index.js";
 import { noise } from "./region-facades.js";
 import { createTraffic, LENGTHS } from "./traffic.js";
 import { planNet } from "./traffic-net.js";
@@ -251,14 +252,14 @@ export function deckBelow(index, x, z) {
  * Where people walk takes longer to find out than all else here, and the first picture of a town does not
  * need it. So nobody is there until populate() has run, nor can anything ask before who `strolled` by.
  */
-export function createMovingTown(map, { ground, occupied, bounds, compact, night, person, finePerson = null, clothes }) {
+export function createMovingTown(map, { ground, occupied, vacant, bounds, compact, night, person, finePerson = null, clothes }) {
   const index = indexOf(map, ground, occupied),
     standing = footingOf(index, ground, bounds),
     { zebras, signals, stops } = crossingsOf(index),
     limits = MOST[compact ? "compact" : "desktop"];
   const net = planNet(map, { ground, bounds, signals: signals.map(({ node }) => node), zebras, stops }),
     routes = planRoutes(net, index, standing, limits.each),
-    traffic = createTraffic(net, { spacing: limits.spacing, most: limits.cars, routes });
+    traffic = createTraffic(net, { spacing: limits.spacing, most: limits.cars, routes, warm: false });
   const group = new T.Group(),
     m = new T.Matrix4(),
     at = [0, 0, 0, 0, 0, 0, 0];
@@ -306,7 +307,8 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
     shown = [];
   /** Finds out who walks where and brings them, in steps. */
   function* populate() {
-    ways = yield* waySteps(map, { index, stops, moving: net.roads, occupied, bounds });
+    yield* traffic.settling;
+    ways = yield* waySteps(map, { index, stops, moving: net.roads, occupied, vacant, bounds });
     passing = placesOf(ways);
     yield;
     // Those on a bridge stand on its pavement.
@@ -331,13 +333,7 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
     Object.assign(group.userData, { ways, strolls });
   }
   // The points of the ways over the crossings, at most 0.8 m apart, by cells of 4 m.
-  const steps = new Map(),
-    cell = (n) => Math.floor(n / 4);
-  for (const { pts, home } of routes) for (const q of [...pts, ...home.pts]) {
-    const key = `${cell(q[0])} ${cell(q[1])}`;
-    if (!steps.has(key)) steps.set(key, []);
-    steps.get(key).push(q);
-  }
+  const steps = indexPlaces(routes.flatMap(({ pts, home }) => [...pts, ...home.pts]), 4, (q) => q);
   Object.assign(group.userData, { routes, traffic });
   let asideAt = null; // the second for which these are
 
@@ -515,9 +511,7 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
     stepped(x, z, metres) {
       const [u, v] = [x * METRES, z * METRES],
         reach = metres + 0.45;
-      for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1])
-        if (steps.get(`${cell(u) + i} ${cell(v) + j}`)?.some(([a, b]) => Math.hypot(a - u, b - v) < reach)) return true;
-      return false;
+      return steps(u, v).some(([a, b]) => Math.hypot(a - u, b - v) < reach);
     },
     /** Where people come by in a box, to be kept free, as `posts` of placePeople(). */
     postsIn: ([x, z, wide, deep]) =>
@@ -548,6 +542,13 @@ export function createMovingTown(map, { ground, occupied, bounds, compact, night
         looked = close ? !view.equals(camera.matrixWorld) || width !== span : shown.length > 0;
       if (close) view.copy(camera.matrixWorld);
       span = width;
+      if (!traffic.settled) {
+        // The first picture of the whole town does without its cars, and shows sooner. Their lamps by night are not left out.
+        if (!night.value && camera?.isOrthographicCamera) return;
+        for (const _ of traffic.settling);
+      }
+      // Three.js sorts what it draws by the middle of a mesh, which it has found out before the cars were in their places.
+      if (last === null) for (const mesh of [...fleets.map((o) => o.mesh), beams, lit]) mesh.boundingSphere = null;
       traffic.guest = guest && [guest.x * METRES, guest.z * METRES];
       const moved = last !== null && elapsed > last && traffic.advance(elapsed - last);
       if (!stale && elapsed === last && !moved) {

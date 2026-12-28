@@ -33,9 +33,14 @@ const pick = (x, z, salt) => {
 const foot = (p, x, z) => {
   let best = Infinity;
   for (let i = 1; i < p.length; i++) {
-    const [[a, b], [c, d]] = [p[i - 1], p[i]],
-      t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1)));
-    best = Math.min(best, Math.hypot(x - a - t * (c - a), z - b - t * (d - b)));
+    const a = p[i - 1][0],
+      b = p[i - 1][1],
+      c = p[i][0],
+      d = p[i][1],
+      t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1))),
+      u = x - a - t * (c - a),
+      v = z - b - t * (d - b);
+    if (Math.abs(u) < best && Math.abs(v) < best) best = Math.min(best, Math.hypot(u, v));
   }
   return best;
 };

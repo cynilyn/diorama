@@ -63,7 +63,10 @@ function rectOf({ rings: [ring] }, roads) {
 export function smallGreens({ areas, roads }, unit) {
   const all = areas.filter(({ kind }) => kind === "park").map((area) => rectOf(area, roads)).filter(Boolean);
   return (x, z, metres = 0) => all.some(({ x: u, z: v, c, s, long, deep }) => {
-    const [dx, dz] = [x - u, z - v];
+    const dx = x - u,
+      dz = z - v,
+      reach = (long + deep) / 2 + metres / unit; // beyond this along an axis it is far, however it is turned
+    if (Math.abs(dx) > reach || Math.abs(dz) > reach) return false;
     return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - long / 2), Math.max(0, Math.abs(dz * c - dx * s) - deep / 2)) * unit <= metres;
   });
 }

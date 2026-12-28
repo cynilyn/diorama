@@ -8,6 +8,7 @@ import { alpine, european } from "./theme.js";
 import { Color } from "three";
 import { addBar } from "./bars.js";
 import { inside } from "./block-paving.js";
+import { indexPlaces } from "./box-index.js";
 import { AT_ROADS, drawField, onPlot } from "./european-fields.js";
 import { closestOn } from "./closest-on.js";
 import { CLAD } from "./known-places.js";
@@ -250,15 +251,11 @@ export function planStock(areas, roads, { unit, vertical, ground, angleOf, free,
 
 /** Whether a tree of the plan or the foot of a silo, a pylon or the like is within some metres of a place. */
 export function standsThere({ planted, footings }, unit) {
-  const size = 8 / unit,
-    key = (x, z) => `${Math.floor(x / size)},${Math.floor(z / size)}`,
-    trunks = new Map(),
+  const trunks = indexPlaces(planted, 8 / unit, (tree) => tree),
     feet = footings.map(({ p }) => p);
-  for (const [x, z] of planted) trunks.set(key(x, z), [...(trunks.get(key(x, z)) ?? []), [x, z]]);
   return (x, z, metres) => {
     const r = metres / unit;
-    for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1])
-      if (trunks.get(key(x + i * size, z + j * size))?.some(([a, b]) => Math.hypot(a - x, b - z) < r + 0.8 / unit)) return true;
+    if (trunks(x, z).some(([a, b]) => Math.hypot(a - x, b - z) < r + 0.8 / unit)) return true;
     return feet.some((p) => inside([p], [x, z]) || p.some((a, i) => {
       const q = closestOn([a, p[(i + 1) % p.length]], x, z);
       return Math.hypot(q[0] - x, q[1] - z) < r;
@@ -268,21 +265,15 @@ export function standsThere({ planted, footings }, unit) {
 
 /** Whether one of them is within some metres of a place. */
 export function stockCover(stock, unit) {
-  const cells = new Map(),
-    size = 24 / unit,
-    key = (x, z) => `${Math.floor(x / size)},${Math.floor(z / size)}`;
-  for (const o of stock) {
-    const k = key(o.x, o.z);
-    cells.set(k, [...(cells.get(k) ?? []), o]);
-  }
+  const around = indexPlaces(stock, 24 / unit, ({ x, z }) => [x, z]);
   return (x, z, metres = 0) => {
-    if (!stock.length) return false;
-    for (const i of [-1, 0, 1])
-      for (const j of [-1, 0, 1])
-        for (const o of cells.get(key(x + i * size, z + j * size)) ?? []) {
-          const [dx, dz] = [(x - o.x) * unit, (z - o.z) * unit];
-          if (Math.abs(dx * o.u + dz * o.v) < o.half[0] + metres && Math.abs(dz * o.u - dx * o.v) < o.half[1] + metres) return true;
-        }
+    const list = around(x, z);
+    for (let k = 0; k < list.length; k++) {
+      const o = list[k],
+        dx = (x - o.x) * unit,
+        dz = (z - o.z) * unit;
+      if (Math.abs(dx * o.u + dz * o.v) < o.half[0] + metres && Math.abs(dz * o.u - dx * o.v) < o.half[1] + metres) return true;
+    }
     return false;
   };
 }

@@ -784,3 +784,22 @@ test("vans and buses keep the paint of their body, their lamps and their size", 
     assert.equal(back.count, position.count);
   }
 });
+
+test("traffic that somebody settles in steps goes on like any other", () => {
+  const make = (more) => {
+      const net = planNet({ roads: cross }, { ground: flat, bounds, signals: [[0, 0]], zebras: zebrasOf(cross, [[-15, 0], [15, 0]]) });
+      return createTraffic(net, { spacing: 40, routes: net.zebras.map(routeOver), ...more });
+    },
+    placesOf = ({ cars }) => cars.map(({ s, v, born }) => [s, v, born]);
+  const now = make(),
+    later = make({ warm: false });
+  assert.ok(now.settled && !later.settled);
+  later.settling.next();
+  assert.ok(!later.settled, "one step is not all of it");
+  assert.notDeepEqual(placesOf(later), placesOf(now));
+  for (const _ of later.settling);
+  assert.ok(later.settled);
+  assert.deepEqual(placesOf(later), placesOf(now));
+  for (const sim of [now, later]) for (let i = 0; i < 100; i++) sim.step();
+  assert.deepEqual(placesOf(later), placesOf(now));
+});

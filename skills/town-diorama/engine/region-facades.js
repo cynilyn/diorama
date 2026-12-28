@@ -33,7 +33,7 @@ import {
 } from "./specialty-shops.js";
 import { SHOP_REACH, createStreetReach } from "./street-reach.js";
 import { inside } from "./block-paving.js";
-import { indexBoxes } from "./box-index.js";
+import { indexBoxes, indexPlaces } from "./box-index.js";
 import { frontNumber, frontOf, frontShut, frontTwin, shopsAlong, stepped } from "./shop-fronts.js";
 import { facesStreet, planSigns } from "./shop-signs.js";
 import { addDoor, DOORS, doorKind, planDoor } from "./wall-doors.js";
@@ -1004,17 +1004,8 @@ export function createFacades({ ground, unit, vertical, land }) {
       doors.set(b, { kind, s: found.s, wall: { ...wall, foot: levelAt(wall, found.s) } });
     }
     /** Whether a point within `metres` is on the step before a door, or right before that. */
-    const cells = new Map(),
-      size = 10 / unit,
-      cell = (x, z) => `${Math.floor(x / size)} ${Math.floor(z / size)}`;
-    for (const o of doors.values()) {
-      const [x, z] = o.wall.at(o.s, 1.4);
-      for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
-        const key = cell(x + i * size, z + j * size);
-        cells.set(key, [...(cells.get(key) ?? []), o]);
-      }
-    }
-    const covers = (x, z, metres = 0) => (cells.get(cell(x, z)) ?? []).some(({ kind, s, wall }) => {
+    const around = indexPlaces([...doors.values()], 10 / unit, (o) => o.wall.at(o.s, 1.4)),
+      covers = (x, z, metres = 0) => around(x, z).some(({ kind, s, wall }) => {
       const [dx, dz] = [(x - wall.a[0]) * unit, (z - wall.a[1]) * unit],
         out = dx * wall.nx + dz * wall.nz;
       return Math.abs(dx * wall.ux + dz * wall.uz - s) < DOORS[kind].half + 0.3 + metres && out > -metres && out < DOORS[kind].step + 1.2 + metres;

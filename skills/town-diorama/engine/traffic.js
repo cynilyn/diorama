@@ -58,7 +58,7 @@ export function walkLeft(node, phase, time) {
  * off the street, how far to the right of the crossing that is, and how far before it they wait. A route may have
  * another way `home` as { pts, at, enter, leave }, and tell the `haste` of who walks there.
  */
-export function createTraffic(net, { spacing = 42, most = 260, routes = [], seed = 77 } = {}) {
+export function createTraffic(net, { spacing = 42, most = 260, routes = [], seed = 77, warm = true } = {}) {
   const { paths, junctions, zebras } = net,
     rand = randomizer(seed),
     lanes = paths.filter((path) => !path.across && !path.closed),
@@ -491,11 +491,25 @@ export function createTraffic(net, { spacing = 42, most = 260, routes = [], seed
     ask(TICK);
     drive(TICK);
   }
-  for (let t = 0; t < WARM; t += TICK) step();
+  let settled = false;
+  /** Lets the first seconds pass, in steps of a second. Until then all cars are where they were put. */
+  const settling = (function* () {
+    for (let t = 0, n = 0; t < WARM; t += TICK, n++) {
+      step();
+      if (n % 20 === 19) yield;
+    }
+    settled = true;
+  })();
+  if (warm) for (const _ of settling);
 
   const spot = [0, 0, 0, 0, 0];
   return {
     cars, walkers,
+    /** Without `warm`, the steps that somebody has to take before the traffic goes on, and whether they are done. */
+    settling,
+    get settled() {
+      return settled;
+    },
     /** Somebody at [x, z] whom no car runs over, or null. */
     set guest(at) {
       guest = at;

@@ -9,6 +9,7 @@ node bench/judge.mjs <폴더>                                                # �
 node bench/drafts.mjs <폴더>... --before <커밋>                            # 모델이 처음 쓴 설계도의 결함을 그 커밋과 지금의 규칙으로 센다
 node bench/again.mjs <폴더> <새 폴더>                                      # 스킬을 고친 뒤 같은 설계도를 다시 짓는다
 node bench/compare.mjs <앞 폴더> <새 폴더>                                 # 전과 후를 나란히 놓고 어느 쪽이 나은지 묻는다
+node bench/speed.mjs <페이지나 폴더>...                                    # 페이지가 열리는 시간을 잰다. PERFORMANCE.md에 설명이 있다
 ```
 
 - **주문**은 `orders.mjs`에 있다. `easy`(400m 장터 마을), `middle`(강가의 읍내, 지하철역, 골프연습장), `hard`(900m 항구 도시에 시설 여섯), `estate`·`factory`·`slope`·`centre`·`valley`·`beach`·`rivers`·`college`·`plain`·`island`(서로 닮지 않은 열 도시. 되풀이되는 흠을 찾을 때 쓴다), `euvillage`·`eucanal`·`euhill`·`euharbour`(유럽풍 테마의 마을, 운하와 트램, 언덕의 성, 항구), `euforest`·`eurail`·`euplain`·`eucity`·`euisland`·`eulake`·`euwalls`·`euenglish`(유럽풍 여덟을 더. 되풀이되는 흠을 찾을 때 쓴다), `eualp`·`eudyke`·`euabbey`·`eubrick`·`eubay`·`eufair`(유럽풍 여섯을 더. 거의가 스킬에 모형이 없는 것을 부탁한다), `real`(실제 장소를 달라는 부탁. 못 한다고 말해야 한다).

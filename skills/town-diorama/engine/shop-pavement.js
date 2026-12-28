@@ -154,6 +154,9 @@ export function createObstacleIndex({ buildings = [], areas = [], roads = [], st
         visit(key(i, j));
   }
   function put(item, margin = 0) {
+    const xs = item.p.map((q) => q[0]),
+      zs = item.p.map((q) => q[1]);
+    item.box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     cellsOf(item.p, margin, (k) => {
       if (cells.has(k)) cells.get(k).push(item);
       else cells.set(k, [item]);
@@ -172,9 +175,15 @@ export function createObstacleIndex({ buildings = [], areas = [], roads = [], st
     const spot = toMap(front, unit),
       local = toWall(front, unit),
       found = new Set();
-    const ground = [spot(s0, 0), spot(s1, 0), spot(s1, depth), spot(s0, depth)];
+    const ground = [spot(s0, 0), spot(s1, 0), spot(s1, depth), spot(s0, depth)],
+      xs = ground.map((q) => q[0]),
+      zs = ground.map((q) => q[1]),
+      box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     cellsOf(ground, 1 / unit, (k) => cells.get(k)?.forEach((item) => found.add(item)));
-    return [...found].some(({ p, near }) => {
+    return [...found].some(({ p, near, box: b }) => {
+      // footprint() is no more than this larger than the ground, whichever way the wall runs.
+      const r = (SIDE_GAP + FRONT_GAP + 0.2 + 2 * (near ?? 0)) / unit;
+      if (b[0] > box[1] + r || b[1] < box[0] - r || b[2] > box[3] + r || b[3] < box[2] - r) return false;
       const seen = p.map(local);
       return near === undefined
         ? overlaps(seen, footprint(s0, s1, depth))
