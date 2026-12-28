@@ -122,6 +122,9 @@ export const familyDetail = `
               float box=facadeStrip(a.x-.06,b.x+.06,m.x,w.x)*above;
               float bloom=fract(sin(dot(floor(bayMetres/.13),vec2(12.9898,78.233)))*43758.5453);
               vec3 plant=bloom<.45?vec3(.09,.2,.045):kindOf<.5?vec3(.62,.06,.05):vec3(.66,.2,.3);
+              #ifdef CLIMATE
+              if(climate.w>.5)plant=bloom<.93?vec3(.05,.12,.05):vec3(.5,.04,.04); // twigs of fir with berries
+              #endif
               float leaves=facadeStrip(a.y-.2,a.y+.16,m.y,w.y)*box;
               paint=mix(paint,vec3(.16,.075,.04),facadeStrip(a.y-.34,a.y-.16,m.y,w.y)*box);
               paint=mix(paint,plant,leaves*.92);pane*=1.-leaves;

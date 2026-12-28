@@ -1,6 +1,7 @@
 // The quays of an old European town: walls of stone with a coping, and on the setts behind it lanterns,
 // benches, tubs of flowers, barrels and the tables of cafés. Rowing boats lie there, and here and there a
 // barge that somebody lives on. quays.js tells where all of it goes, and draws those of the other theme.
+import { PETAL } from "./petals.js";
 import * as T from "three";
 import { addBar } from "./bars.js";
 import { drawBike } from "./european-bikes.js";
@@ -108,7 +109,7 @@ export function furnish({ batch, at, way: [u, v], box, up, top, unit, vertical, 
       const bloom = blooms[Math.floor(pick(x, z, 33) * blooms.length)];
       box(s, t, 1.1, 1.1, 0, 0.55, tub);
       batch.add(round(s, t, 0.58), up(0.5), up(0.86), 0.36, leaf, leaf, -1);
-      for (const [a, b] of [[-0.25, -0.2], [0.24, 0.1], [-0.05, 0.3], [0.1, -0.32]]) box(s + a, t + b, 0.24, 0.24, 0.8, 1.02, bloom);
+      for (const [a, b] of [[-0.25, -0.2], [0.24, 0.1], [-0.05, 0.3], [0.1, -0.32]]) box(s + a, t + b, 0.24, 0.24, 0.8, 1.02, bloom, bloom, PETAL);
     } else {
       for (const [a, b] of [[0, 0], [0.85, 0.2], [0.35, 0.85]]) batch.add(round(s + a, t + b, 0.38), top, up(0.95), 0.95, wood, plank, -1);
     }
@@ -144,7 +145,9 @@ export function addBoat(batch, x, y, z, [u, v], long, { unit, vertical }, pick) 
   box(-0.3, 0.16, 0.345, rim + 0.75, rim + 1.15, glass);
   box(-0.33, 0.19, 0.37, rim + 1.15, rim + 1.3, white);
   box(-0.24, -0.16, 0.2, rim + 1.3, rim + 1.6, tub, leaf);
-  box(0.02, 0.08, 0.24, rim + 1.3, rim + 1.55, tub, blooms[Math.floor(pick(x, z, 42) * blooms.length)]);
+  box(0.02, 0.08, 0.24, rim + 1.3, rim + 1.46, tub);
+  const bloom = blooms[Math.floor(pick(x, z, 42) * blooms.length)];
+  box(0.025, 0.075, 0.22, rim + 1.46, rim + 1.6, bloom, bloom, PETAL);
 }
 
 /** A sloop of wood of `long` metres beside a pier, or an open boat for fishing with a small house. On some a brown sail hangs out to dry. */

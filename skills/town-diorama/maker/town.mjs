@@ -37,6 +37,7 @@ import { alongPond, bedOf, besidePond, besideWater, crossesPond, leveesOf, POND,
 import { carParkWays, clearAt, estateMouths, isInner } from "./ways-in.mjs";
 import { crossingsAt } from "./crossings.mjs";
 import { aroundLandmarks, forEngine, settleLandmarks } from "./landmarks.mjs";
+import { hasGround, withCargo } from "./cargo.mjs";
 import { LANDMARKS } from "../engine/landmark-kinds.js";
 import { HIGH } from "../engine/cable-line.js";
 
@@ -59,8 +60,10 @@ const CLEAR = 42; // metres from the lights of a junction to the first lane, whe
 /** The zones that zoneAt() may tell, of every style. The names are the same everywhere, and those of a European town come on top. */
 export const ZONES = european.zones;
 const themeOf = (plan) => (plan.cityStyle === "hong-kong" ? hongKong : plan.theme === "european" ? european : korea);
+/** What a European town has for a zone of Korean houses. */
+const THERE = { centre: "burgher", waterfront: "burgher", old: "row", villa: "row", hill: "row", yard: "row", estate: "row", village: "cottage", hamlet: "cottage" };
 /** Landmarks that stand among fields, where a farm track leads to. */
-const LONELY = new Set(["vineyard", "windmill", "ruin", "castle", "abbey", "fair", "tulips", "farmstead"]);
+const LONELY = new Set(["vineyard", "windmill", "ruin", "castle", "abbey", "fair", "tulips", "farmstead", "cargo"]);
 /** What models put into the plan, but the engine reads from places.js. */
 const ELSEWHERE = new Set(["themes", "regulars", "places"]);
 /** Where the ground between the houses is paved, so that what is left of it needs a use. */
@@ -151,6 +154,10 @@ export function complete(plan) {
   if (plan.cityStyle !== undefined && plan.cityStyle !== "hong-kong") throw new Error("Unknown cityStyle. See docs/plan.md.");
   if (plan.cityStyle && plan.theme) throw new Error("A town has a `cityStyle` or a `theme`, not both. See docs/plan.md.");
   const all = { ...optional, ...plan };
+  if (all.theme === "european") all.zoneAt = (q) => {
+    const zone = plan.zoneAt(q);
+    return THERE[zone] ?? zone;
+  };
   // A town has one railway. As a list of one line, like the streets have it, it means the same.
   if (Array.isArray(all.rail?.[0]?.[0])) {
     if (all.rail.length > 1) throw new Error(`A town has one railway, and \`rail\` is its line, [[x, z], …], not a list of ${all.rail.length}. Leave the others out.`);
@@ -321,7 +328,7 @@ export function complete(plan) {
   all.streets = all.streets.map((street) => (isInner(street, all.zoneAt) ? { ...street, straight: true } : street));
   const laid = withFarms(offTall(offBanks(ledOn(withStations(bent(withValleys(lowered(winding(linked(alongShore(sitesAround(rowsBeside(playgroundsBeside(all))))))))))))));
   settleLandmarks(laid);
-  const made = roped(withHalls(withRangeParks(withLastPylons(alongStreets(hilled(withCrags(graded(withHills(aroundLandmarks(laid))))))))));
+  const made = roped(withHalls(withRangeParks(withLastPylons(alongStreets(hilled(withCrags(graded(withHills(aroundLandmarks(withCargo(laid)))))))))));
   completed.add(made);
   return made;
 }
@@ -871,11 +878,12 @@ export function filesOf(given, town = layOut(given)) {
       return d;
     });
   };
+  const landmarks = plan.landmarks.filter((landmark) => hasGround(landmark, town));
   const elders = plan.theme === "european" || plan.cityStyle ? [] : town.areas.filter(({ pocket, zone }) => pocket && (zone === "village" || zone === "hamlet")).map(({ ring }) => middleOf(ring).map(point));
   return {
     config: {
       ...(plan.cityStyle && { cityStyle: plan.cityStyle }), id: plan.id, title: plan.title, english: englishNames(plan), metro: plan.metro, theme: plan.theme, ...(isAlpine(plan) && { alpine: true }), ...(plan.south && { south: true }), ...(seasonOf(plan) && { season: seasonOf(plan) }), ...(plan.weather && plan.weather !== "clear" && { weather: plan.weather }),
-      ...(plan.landmarks.length && { landmarks: plan.landmarks.map(forEngine) }),
+      ...(landmarks.length && { landmarks: landmarks.map(forEngine) }),
     },
     region,
     "road-flow": {

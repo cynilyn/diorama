@@ -1,4 +1,5 @@
 import * as T from "three";
+import { PETAL } from "./petals.js";
 import { indexBoxes } from "./box-index.js";
 import { settle, together } from "./model-life.js";
 import { pavementTone, ROAD } from "./road-paint.js";
@@ -295,7 +296,7 @@ class Batch {
       [ox, ux] = lean(a - ta),
       [oz, uz] = lean(b - tb);
     const ink = paint(color),
-      code = lit ? LIT : PLAIN;
+      code = lit === PETAL ? PETAL : lit ? LIT : PLAIN;
     // Corners run counterclockwise as seen from outside.
     const face = (nx, ny, nz, corners) => {
       const [first] = corners.map(([u, y, v]) =>
@@ -353,7 +354,7 @@ class Batch {
     const n = Math.min(segments, most),
       smooth = segments > 8;
     const ink = paint(color),
-      code = lit ? LIT : PLAIN;
+      code = lit === PETAL ? PETAL : lit ? LIT : PLAIN;
     const at = (i) => turn + (i / n) * Math.PI * 2;
     // The slope of the wall as drawn, where heights are exaggerated.
     const rise = (high - low) * VERTICAL,

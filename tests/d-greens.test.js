@@ -1,4 +1,5 @@
 import test from "node:test";
+import { PETAL } from "#engine/petals.js";
 import assert from "node:assert/strict";
 import { CLEAR, createGreens, createGuard, greenBudget } from "#engine/d-greens.js";
 import { LAWN, NONE, PAVED } from "#engine/yard-cover.js";
@@ -414,7 +415,7 @@ test("low plants are sound geometry that faces up or out", () => {
   for (const { p, n, c, kind } of batch.vertices) {
     assert.ok([...p, ...n].every(Number.isFinite) && Math.abs(Math.hypot(...n) - 1) < 0.01);
     assert.ok(c.every((k) => k >= 0 && k <= 1), "bytes would wrap");
-    assert.ok(p[1] > -0.002 && p[1] < 0.03 && kind === -1);
+    assert.ok(p[1] > -0.002 && p[1] < 0.03 && (kind === -1 || kind === PETAL));
   }
   const { index, vertices } = batch;
   let down = 0;

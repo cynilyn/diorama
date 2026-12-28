@@ -4,6 +4,7 @@
 // turned as a whole.
 import { LANDMARKS, onMap, outlineOf } from "./landmark-kinds.js";
 import { makeAbbey, makeFair, makeTulips } from "./european-grounds.js";
+import { makeCargo } from "./european-cargo.js";
 import { makeMarket } from "./european-market.js";
 import { makeSouthern } from "./southern-landmarks.js";
 import { southern } from "./theme.js";
@@ -25,11 +26,11 @@ const STONE = 0xc4b79f,
   WHITE = 0xf1ecdf,
   LAMP = 0xffe2a8;
 const M = 1 / 150;
-/** The builder `b` of a model, see regional-models.js, on a ground that is turned with the landmark. */
-function turned(b, landmark) {
+/** The builder `b` of a model, see regional-models.js, on a ground that is turned with the landmark. Its middle is `from` metres along x. */
+function turned(b, landmark, from = 0) {
   const yaw = ((landmark.turn ?? 0) * Math.PI) / 180,
     on = (x, y, z) => {
-      const [u, v] = onMap(landmark, [x, z]);
+      const [u, v] = onMap(landmark, [x - from, z]);
       return [u, y, v];
     };
   return {
@@ -933,26 +934,32 @@ const castle = {
 const abbey = makeAbbey({ STONE, PALE, SAND, PLASTER, SLATE, CLAY, WOOD, DARK, GOLD, WATER, southern, gabled, arched, lantern }),
   fair = makeFair({ WHITE, WOOD, IRON, GOLD, TIMBER, stall, lantern }),
   tulips = makeTulips({ WOOD, TIMBER });
+const cargo = makeCargo({ WHITE, WOOD, TIMBER, IRON });
 const market = makeMarket({ WHITE, WOOD, TIMBER, IRON, GOLD, stall });
 const south = makeSouthern({ STONE, SAND, WHITE, CLAY, WOOD, TIMBER, DARK, IRON, GOLD, gabled, arched, lantern }),
-  models = { square, townhall: townHall, church, chapel, castle, abbey, fair, tulips, ruin, windmill, farmstead, crane, vineyard, ...(southern && { chapel: south.chapel, windmill: south.windmill }) };
+  models = { square, townhall: townHall, church, chapel, castle, abbey, fair, tulips, ruin, windmill, farmstead, cargo, crane, vineyard, ...(southern && { chapel: south.chapel, windmill: south.windmill }) };
 /** The landmarks of a plan, as the maker placed them, in the way of the `sites` of places.js, see regional-models.js. */
-export const landmarkSites = (list) => list.map((given, i) => {
+export const landmarkSites = (list) => list.flatMap((given, i) => {
   const { wide, deep } = LANDMARKS[given.kind],
     landmark = { wide, deep, ...given },
     { kind, x, z, turn = 0, rows } = landmark,
-    { lamps, draw, ...more } = models[kind],
+    { lamps, draw, heaps, ...more } = models[kind],
     ring = rows ? rows.flat() : outlineOf(landmark),
-    units = (n) => n * M;
-  return {
-    key: `${kind}-${i + 1}`,
-    x: x * M,
-    z: z * M,
-    ...more,
-    box: [0, 1].flatMap((k) => [Math.min(...ring.map((q) => q[k])), Math.max(...ring.map((q) => q[k]))]).map(units),
-    // The box of one that stands askew would take the houses beside it as well.
-    ...(!rows && turn % 90 ? { lot: ring.map((q) => q.map(units)) } : {}),
-    lamps: (lamps?.(landmark) ?? []).map((q) => onMap(landmark, q)),
-    draw: (b) => draw(rows ? b : turned(b, landmark), landmark),
-  };
+    units = (n) => n * M,
+    site = {
+      key: `${kind}-${i + 1}`,
+      x: x * M,
+      z: z * M,
+      ...more,
+      box: [0, 1].flatMap((k) => [Math.min(...ring.map((q) => q[k])), Math.max(...ring.map((q) => q[k]))]).map(units),
+      // The box of one that stands askew would take the houses beside it as well.
+      ...(!rows && turn % 90 ? { lot: ring.map((q) => q.map(units)) } : {}),
+      lamps: (lamps?.(landmark) ?? []).map((q) => onMap(landmark, q)),
+      draw: (b) => draw(rows ? b : turned(b, landmark), landmark),
+    };
+  if (!heaps) return [site];
+  return heaps(landmark).map(([at, put], k) => {
+    const [u, v] = onMap(landmark, [at, 0]);
+    return { ...site, key: `${site.key}-${k + 1}`, x: (x + u) * M, z: (z + v) * M, draw: (b) => put(turned(b, landmark, at)) };
+  });
 });

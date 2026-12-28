@@ -1,13 +1,14 @@
 // Winter on the water: ponds freeze and people skate on them, while rivers and the sea stay open. And flowers have no petals then.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { registerTown } from "../skills/town-diorama/tools/town-files.mjs";
 import { example } from "./examples.mjs";
 
 registerTown(example("markenau")); // the last one wins
 const { createSkaters, layIce, ponds, pondsAmong, roundsOn } = await import("#engine/pond-ice.js");
-const { PETAL } = await import("#engine/d-greens.js");
+const { Color } = await import("three");
+const { PETAL, petalShader } = await import("#engine/petals.js");
+const { chaletRoof } = await import("#engine/european-chalets.js");
 const { furnish } = await import("#engine/european-landmarks.js");
 const unit = 150,
   bounds = [-250, 250, -250, 250].map((n) => n / unit),
@@ -84,9 +85,11 @@ test("the fir is taller on a large square", () => {
   assert.ok(top(53, 41) > top(26, 20) + 2, `${top(53, 41)} and ${top(26, 20)}`);
 });
 
-test("petals are told from all that lies on a roof", () => {
-  // In the shader what has the code of a roof and metres below this is a petal.
-  assert.ok(PETAL + 100 < -600, `${PETAL}: a roof of a town of 1500 m may reach hundreds of metres to one side`);
-  const rows = readFileSync(new URL("../skills/town-diorama/engine/region.js", import.meta.url), "utf8");
-  assert.match(rows, /vFacade\.x<\$\{PETAL\}\.\+100\./);
+test("petals have a code that is drawn as a plain face, and the shader takes no other for one", () => {
+  assert.ok(PETAL < -1 && PETAL > -1.5, "in summer they are drawn like all that is plain");
+  const [, middle, reach] = /abs\(vFacade\.z\+([\d.]+)\)<([\d.]+)\)discard/.exec(petalShader).map(Number);
+  assert.equal(-middle, PETAL);
+  for (const code of [-1, -1.5, -2, -3, 0]) assert.ok(Math.abs(code + middle) > reach, `${code}`);
+  const { faces = [] } = { faces: chaletRoof({ s0: 0, s1: 10, t0: 0, t1: 12 }, { wall: new Color("#8a5a3a"), color: new Color("#777"), n: () => 0.5, h: 7 }) ?? [] };
+  assert.ok(faces.some(({ code }) => code === PETAL) && faces.some(({ code }) => code !== PETAL), "flowers on the balcony of a chalet");
 });

@@ -12,9 +12,9 @@ const PAVEMENT = 2, // metres that a square leaves to the footways around it
   BLEND = { least: 14, most: 90, per: 15 }, // metres around level ground in which the slope takes over, and how many for each metre of difference, so that streets there get steeper by a tenth at most
   VINES = { apart: 2.7, step: 4, edge: 1.6, path: 2.4, hut: 5, most: 200 }, // metres, and the lines at most
   ARM = 6.5, // metres from the middle of a crane to the edge of the water that its arm reaches
+  ASHORE = 30, // metres that a crane moves by itself to come there
   PLAY = 14, // metres that a playground takes
-  FOREIGN = new Set(["old", "village", "hamlet", "centre", "villa", "hill", "waterfront", "yard", "estate"]), // zones whose houses are Korean
-  AROUND = { off: 2.5, least: 8, step: 0.5, close: 4 }, // metres from a landmark to a path that is led around it, of a piece of it that stays, from one look to the next, and between the places it is led by
+  AROUND = { off: 2.5, graze: 0.2, least: 8, step: 0.5, close: 4 }, // metres from a landmark to a path that is led around it, within its walls that such a path no longer comes anywhere, of a piece of it that stays, from one look to the next, and between the places it is led by
   SEARCH = { step: 4, reach: 60 }, // metres around a place in which another one is looked for
   NUDGE = 16; // metres that a landmark moves by itself rather than stand on a street
 /** The ground of a plan as it was told, before places on it became level. */
@@ -278,7 +278,9 @@ export function settleLandmarks(plan) {
       if (!landmark.small && Math.min(w, d) >= SQUARE.least && hit(outlineOf(landmark), list, half)) Object.assign(landmark, { x: all.x, z: all.z, wide: w, deep: d });
     } else {
       landmark.turn = turnAt(landmark, list, half, given);
-      const near = hit(outlineOf(landmark), list, half) && roomNear(plan, landmark, list, { step: 2, reach: NUDGE });
+      // A crane that is told in the middle of its quay goes to the edge.
+      const dry = kind === "crane" && shoreFrom(plan, [landmark.x, landmark.z]) >= ARM,
+        near = (dry || hit(outlineOf(landmark), list, half)) && roomNear(plan, landmark, list, { step: 2, reach: dry ? ASHORE : NUDGE });
       if (near) Object.assign(landmark, near);
     }
     landmark.ring = outlineOf(landmark);
@@ -373,12 +375,10 @@ export function levelledFor(plan, place, isSteep) {
   if (!near) return null;
   return `The ground there was made level for the ${near.kind} at ${at([near.told.x, near.told.z])}. Move that to gentler ground, or let \`height\` rise by less than 15% around it: a broader hill, not one at the edge of the town.`;
 }
-/** What a European town would show as in Korea: zones, buildings and graves. */
-export function foreignFaults(plan, areas) {
+/** What a European town would show as in Korea: buildings and graves. */
+export function foreignFaults(plan) {
   if (plan.theme !== "european") return [];
-  const zones = [...new Set(areas.map(({ zone }) => zone))].filter((zone) => FOREIGN.has(zone));
   return [
-    ...zones.map((zone) => `zoneAt() tells "${zone}", whose houses are Korean ones. A European town takes "burgher", "row", "terrace", "cottage" and "chalet".`),
     ...plan.sites.flatMap(({ known, keep }) => (known ? [`"${known[0]}" at ${at(middleOf(keep))} is \`known\`, and would be a Korean building. Take one of the \`landmarks\` instead: a "square" has the stalls of a market, and a "townhall", "church" or "chapel" stands for other public buildings.`] : [])),
     ...plan.areas.flatMap(({ kind, ring }) => (kind === "cemetery" ? [`The cemetery at ${at(middleOf(ring))} would have the mounds of Korean graves. A \`church\` of the \`landmarks\` has a churchyard. Leave the cemetery out.`] : [])),
   ];
@@ -414,14 +414,8 @@ function detour(p, ring, list, half) {
     line = curve(p),
     long = lengthOf(line),
     wall = grown(ring, off),
-    core = grown(ring, -3),
-    n = wall.length,
-    // Where the places of the plan lie along it, one after another, as it may cross itself or come back to its beginning.
-    on = [];
-  for (let k = 0, s = 0; k < line.length && on.length < p.length; k++) {
-    if (k) s += gap(line[k - 1], line[k]);
-    if (gap(line[k], p[on.length]) < 1e-6) on.push(s);
-  }
+    core = grown(ring, -AROUND.graze),
+    n = wall.length;
   const runs = [];
   for (let k = 0; k <= Math.ceil(long / step); k++) {
     const s = Math.min(long, k * step);
@@ -429,7 +423,11 @@ function detour(p, ring, list, half) {
     if (runs.length && s - runs.at(-1)[1] < step + 1e-6) runs.at(-1)[1] = s;
     else runs.push([s, s]);
   }
-  const part = (a, b) => [along(line, a), ...p.filter((_, k) => on[k] > a + 0.1 && on[k] < b - 0.1), along(line, b)],
+  /** What stays of it, in places so close that it runs as it did before. */
+  const part = (a, b) => {
+      const pieces = Math.ceil((b - a) / (2 * close));
+      return Array.from({ length: pieces + 1 }, (_, k) => along(line, a + ((b - a) * k) / pieces));
+    },
     run = runs.map(([a, b]) => [Math.max(0, a - step), Math.min(long, b + step)]).find(([a, b]) => crosses(Array.from({ length: Math.ceil((b - a) / step) + 1 }, (_, k) => along(line, Math.min(b, a + k * step))), core));
   if (!run) return null;
   const [from, to] = run,
@@ -467,14 +465,20 @@ export function aroundLandmarks(plan) {
   plan.landmarks.forEach(({ kind, ring }, i) => {
     if (kind === "square" || kind === "vineyard") return;
     const list = [...obstacles(plan, i), ...ponds],
-      led = (p, left) => {
-        const next = left && through({ paths: [p] }, ring) ? detour(p, ring, list, plan.size / 2) : null;
-        return next ? next.flatMap((piece) => led(piece, left - 1)) : [p];
+      led = (p, left, again) => {
+        const next = left && (again || through({ paths: [p] }, ring)) ? detour(p, ring, list, plan.size / 2) : null;
+        return next ? next.flatMap((piece) => led(piece, left - 1, true)) : [p];
       };
     // One may lead through it more than once.
     paths = paths.flatMap((p) => led(p, 6));
   });
   return paths.length === plan.paths.length && paths.every((p, i) => p === plan.paths[i]) ? plan : { ...plan, paths };
+}
+/** The plan with more landmarks that are settled already. The ground from before its own ones is remembered for these as well. */
+export function withMore(plan, more) {
+  const landmarks = [...plan.landmarks, ...more];
+  if (before.has(plan.landmarks)) before.set(landmarks, before.get(plan.landmarks));
+  return { ...plan, landmarks };
 }
 /** Metres from a place to the water. */
 const shoreFrom = (plan, q) => Math.min(Infinity, ...plan.streams.map(streamOf).map(({ p, w }) => toLine(p, q).d - w / 2), ...(plan.sea.length ? [toLine(plan.sea, q, true).d] : []));

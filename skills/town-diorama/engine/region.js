@@ -25,7 +25,8 @@ import { paintContactShade } from "./contact-shade.js";
 import { addCrossingCorners } from "./crossing-corners.js";
 import { createCutEdge } from "./cut-edge.js";
 import { addPaint, addThings, planStreets, streetWords } from "./korean-streets.js";
-import { createGreens, PETAL, SUNK } from "./d-greens.js";
+import { PETAL, petalShader } from "./petals.js";
+import { createGreens, SUNK } from "./d-greens.js";
 import { dressLand } from "./d-land.js";
 import { leadAround } from "./path-detours.js";
 import { EDGE_BEAM, indexDecks, layFlat, planFlyovers, spansRoad } from "./flyover-grade.js";
@@ -901,11 +902,6 @@ function terrainMaterial(map, lights, mirror, compact) {
 // Window bays are generated from metres along the wall and above the street.
 // They dissolve into their average tone before they could alias.
 const darkness = { value: 0 };
-/** Nothing blooms in winter. `climate`, whose w tells of it, comes from environment.js. */
-const PETALS = `
-        #ifdef CLIMATE
-        if(climate.w>.5&&vFacade.x<${PETAL}.+100.&&vFacade.z<-.5&&vFacade.z>-1.5)discard;
-        #endif`;
 function buildingMaterial() {
   const material = new T.MeshLambertMaterial({ vertexColors: true });
   material.extensions = { derivatives: true }; // fwidth on WebGL 1
@@ -929,7 +925,7 @@ function buildingMaterial() {
       )
       .replace(
         "#include <color_fragment>",
-        `#include <color_fragment>${PETALS}
+        `#include <color_fragment>${petalShader}
         vec3 windowLight=vec3(0.);
         vec2 bayMetres=vFacade.xy;
         vec2 bayWidth=max(fwidth(bayMetres),vec2(.002));
@@ -1006,7 +1002,7 @@ class Prisms {
       // Without windows it is a mark of roof-finish.js, which no wall has.
       const flags = () =>
         packWall({ role: role || front, shop: shop && (!faces || faces(side)), rise, bare: bare([a.x, a.y], [b.x, b.y]) });
-      const span = [dm(u), dm(gridHeight), style, kind === -1 ? finish : flags()];
+      const span = [dm(u), dm(gridHeight), style, kind === -1 ? finish : kind === PETAL ? 0 : flags()];
       const n = this.push(a.x, foot, a.y, nx, 0, nz, wall, 0, 0, kind, span);
       this.push(a.x, top, a.y, nx, 0, nz, wall, 0, metres, kind, span);
       this.push(b.x, top, b.y, nx, 0, nz, wall, u, metres, kind, span);
@@ -1016,7 +1012,7 @@ class Prisms {
     const first = this.position.length / 3;
     const grid = kind < 0 && !finish ? null : roofGrid(sides, Math.floor(kind % 8), unit, height);
     for (const a of pts)
-      this.push(a.x, top, a.y, 0, 1, 0, roof, ...(grid?.at(a) ?? [0, 0]), -1, grid?.span);
+      this.push(a.x, top, a.y, 0, 1, 0, roof, ...(grid?.at(a) ?? [0, 0]), kind === PETAL ? PETAL : -1, grid?.span);
     for (const [a, b, c] of T.ShapeUtils.triangulateShape(pts, []))
       this.index.push(first + a, first + c, first + b);
   }

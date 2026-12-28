@@ -175,7 +175,8 @@ test("a landmark meets whatever takes room, and the place that is told instead i
   if (aside) assert.deepEqual(faults([{ kind: "castle", x: +aside[1], z: +aside[2] }], lead).filter((one) => /castle/.test(one)), []);
   const streams = [{ kind: "river", w: 12, deep: 2, p: [[-150, 110], [150, 110]] }];
   assert.deepEqual(faults([{ kind: "crane", x: 70, z: 98.5 }], { streams }).filter((one) => /crane/.test(one)), []);
-  meets({ streams }, /crane at \[70, 85\] has no water below its arm\. Put it 4 to 6 m/, { kind: "crane", x: 70, z: 85 });
+  meets({ streams }, /crane at \[70, 58\] has no water below its arm\. Put it 4 to 6 m/, { kind: "crane", x: 70, z: 58 });
+  assert.deepEqual(faults([{ kind: "crane", x: 70, z: 85 }], { streams }).filter((one) => /crane/.test(one)), [], "it goes to the edge of the water");
   assert.deepEqual(faults([{ kind: "crane", x: 70, z: 106 }], { streams }).filter((one) => /crane/.test(one)), [], "it steps ashore");
   meets({ streams: [{ ...streams[0], w: 60 }] }, /crane at \[70, 110\] .* meets the water\. It fits at/, { kind: "crane", x: 70, z: 110 });
 });
@@ -192,7 +193,10 @@ test("a square with one side told lies in the middle of its block along the othe
 
 test("what is Korean is told in a European town, and only there", () => {
   const told = (more) => faults([], more).filter((text) => /Korean/.test(text));
-  assert.match(told({ zoneAt: ([x]) => (x < 0 ? "villa" : "cottage") }).join(), /zoneAt\(\) tells "villa", whose houses are Korean.*"burgher", "row", "terrace", "cottage" and "chalet"/);
+  // Zones of Korean houses become those of Europe that are most like them.
+  assert.deepEqual(told({ zoneAt: ([x]) => (x < 0 ? "villa" : "cottage") }).filter((text) => /zoneAt/.test(text)), []);
+  const zones = new Set(layOut(complete(plain({ theme: "european", zoneAt: ([x]) => (x < 0 ? "waterfront" : "village") }))).areas.map(({ zone }) => zone));
+  assert.ok(zones.has("burgher") && zones.has("cottage") && !zones.has("waterfront") && !zones.has("village"), [...zones].join());
   assert.match(told({ areas: [{ kind: "cemetery", ring: rectangle(70, 70, 40, 40) }] }).join(), /cemetery at \[70, 70\] would have the mounds of Korean graves/);
   assert.deepEqual(told({}), []);
   assert.deepEqual(told({ theme: undefined, landmarks: [], zoneAt: () => "villa" }), []);
@@ -219,7 +223,7 @@ test("vines lie at one height each, apart from another, off the ways, and also o
 test("each landmark is drawn within its outline whichever way it looks, and its lamps have lanterns", () => {
   for (const [kind, { look: looks = [undefined], asked, wide }] of Object.entries(LANDMARKS)) {
     const look = asked ? [undefined, ...looks] : looks;
-    if (!wide) continue;
+    if (!wide || kind === "cargo") continue; // the heaps of cargo have a test of their own
     for (const one of look) for (const turn of [0, 90, 200]) {
       const landmark = { kind, x: 30, z: -20, turn, look: one },
         [site] = landmarkSites([landmark]),

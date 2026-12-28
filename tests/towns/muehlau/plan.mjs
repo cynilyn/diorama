@@ -19,5 +19,6 @@ export const plan = {
   piers: [-150, -120, -90, -60, -30, 0].map((z) => [2, [[82.4, z], [89, z]]]),
   sites: [{ keep: mill, buildings: [{ p: rectangle(-66, 150, 42, 15, 0), h: 11, type: 3 }] }],
   tall: [["chimney", -38, 158, 0, 30]],
-  landmarks: [{ kind: "tulips", x: 150, z: 110 }, { kind: "tulips", x: 150, z: 160 }, { kind: "windmill", x: 160, z: 0 }],
+  landmarks: [{ kind: "tulips", x: 150, z: 110 }, { kind: "tulips", x: 150, z: 160 }, { kind: "windmill", x: 160, z: 0 },
+    { kind: "cargo", look: "goods", x: 0, z: 150 }, { kind: "cargo", look: "harbour", x: 122, z: -60, turn: 90 }],
 };

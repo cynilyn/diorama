@@ -1,5 +1,6 @@
 // The houses of a village in the high mountains: a low broad roof far out over all walls, a gable of boards that looks at
 // the lane, and a balcony with flowers across it. european-walls.js paints their walls. Pure.
+import { PETAL } from "./petals.js";
 import { Color } from "three";
 import { FINISH } from "./roof-finish.js";
 
@@ -31,10 +32,10 @@ export function chaletRoof({ s0, s1, t0, t1 }, { wall, color, n, compact, h = 0 
     edge = wall.clone().multiplyScalar(0.62),
     faces = [];
   const face = (points, out, color, more) => faces.push({ points: points.map((p) => at(...p)), out: at(...out), color, ...more });
-  const box = (x0, x1, y0, y1, h0, h1, color, lid = color) => {
-    for (const [y, way] of [[y0, -1], [y1, 1]]) face([[x0, y, h0], [x1, y, h0], [x1, y, h1], [x0, y, h1]], [0, way, 0], color);
-    for (const [x, way] of [[x0, -1], [x1, 1]]) face([[x, y0, h0], [x, y1, h0], [x, y1, h1], [x, y0, h1]], [way, 0, 0], color);
-    face([[x0, y0, h1], [x1, y0, h1], [x1, y1, h1], [x0, y1, h1]], [0, 0, 1], lid);
+  const box = (x0, x1, y0, y1, h0, h1, color, lid = color, more) => {
+    for (const [y, way] of [[y0, -1], [y1, 1]]) face([[x0, y, h0], [x1, y, h0], [x1, y, h1], [x0, y, h1]], [0, way, 0], color, more);
+    for (const [x, way] of [[x0, -1], [x1, 1]]) face([[x, y0, h0], [x, y1, h0], [x, y1, h1], [x, y0, h1]], [way, 0, 0], color, more);
+    face([[x0, y0, h1], [x1, y0, h1], [x1, y1, h1], [x0, y1, h1]], [0, 0, 1], lid, more);
   };
   for (const way of [-1, 1]) {
     const b = mid + way * half;
@@ -74,7 +75,7 @@ export function chaletRoof({ s0, s1, t0, t1 }, { wall, color, n, compact, h = 0 
     for (let i = 0; i < boxes; i++) {
       const y = y1 + ((i + 0.5) * (y2 - y1)) / boxes;
       box(f0, f1, y - 0.8, y + 0.8, floor + BALCONY.rail - 0.22, floor + BALCONY.rail - 0.02, C.leaf);
-      box(f0, f1, y - 0.72, y + 0.72, floor + BALCONY.rail - 0.02, floor + BALCONY.rail + 0.17, bloom);
+      box(f0, f1, y - 0.72, y + 0.72, floor + BALCONY.rail - 0.02, floor + BALCONY.rail + 0.17, bloom, bloom, { code: PETAL });
     }
   }
   if (!compact) box(l + 0.05, r - 0.05, mid - 0.16, mid + 0.16, top - 0.05, top + 0.12, edge);

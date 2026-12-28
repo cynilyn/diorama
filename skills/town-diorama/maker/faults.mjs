@@ -285,7 +285,7 @@ export function faultsOf(plan, { buildings, streets, areas = [], bare = [], ways
     const [x0, x1, z0, z1] = boxOf(line);
     for (const { p: house } of buildings) if (house.some(([x]) => x > x0 - 4) && house.some(([x]) => x < x1 + 4) && house.some(([, z]) => z > z0 - 4) && house.some(([, z]) => z < z1 + 4) && between(line, house) < TRAM.half + 0.5) faults.push(`${from} runs into the building at ${at(house[0])}.`);
   }
-  faults.push(...landmarkFaults(plan), ...foreignFaults(plan, areas), ...bareSquares(plan, buildings));
+  faults.push(...landmarkFaults(plan), ...foreignFaults(plan), ...bareSquares(plan, buildings));
   faults.push(...wayFaults(plan, { streets, areas, ways }));
   for (const { keep, buildings: own, known } of plan.sites)
     for (const { p } of own)

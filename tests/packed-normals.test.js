@@ -1,4 +1,5 @@
 // Checks the normals that Prisms of region.js packs into signed bytes.
+import { PETAL } from "#engine/petals.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,11 +11,12 @@ const source = readFileSync(new URL("../skills/town-diorama/engine/region.js", i
 const [code] = source.match(/^class Prisms \{[\s\S]*?^\}/m);
 const unit = 150;
 const facades = createFacades({ ground: () => 0, unit, vertical: 1.65 / unit });
-const Prisms = new Function("T", "facades", "unit", "blank", `${code}\nreturn Prisms;`)(
+const Prisms = new Function("T", "facades", "unit", "blank", "PETAL", `${code}\nreturn Prisms;`)(
   T,
   facades,
   unit,
   [0, 0, 0, 0],
+  PETAL,
 );
 const grey = new T.Color("#888888");
 const material = new T.MeshLambertMaterial();

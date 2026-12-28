@@ -1,6 +1,7 @@
 // Two landmarks of an old European town that take a ground of their own: an abbey with its church, cloister and garden of
 // herbs, and a fair on a meadow with a carousel, tents and long tables. Both are made up. european-landmarks.js hands them its
 // colours and helpers, and draws them in metres, +x east, +z south, with their fronts to the south.
+import { PETAL } from "./petals.js";
 const HABIT = 0x4d3b30,
   SKIN = 0xe0b898,
   HEDGE = 0x55753f,
@@ -157,7 +158,7 @@ export function makeAbbey({ STONE, PALE, SAND, PLASTER, SLATE, CLAY, WOOD, DARK,
       for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) {
         const [u, v] = [x - 0.95 + k * 0.95, z - 1.5 + i];
         b.box(u, 0.56, v, 0.62, 0.42, 0.66, leaf, (i + k) * 0.7, true);
-        if (flower && (i + k) % 2 === 0) b.box(u, 0.82, v, 0.36, 0.16, 0.36, flower, i, true);
+        if (flower && (i + k) % 2 === 0) b.box(u, 0.82, v, 0.36, 0.16, 0.36, flower, i, true, PETAL);
       }
     }
     // A well below a roof where the ways of the garden meet, and beehives of straw along the wall.
@@ -373,15 +374,15 @@ export function makeTulips({ WOOD, TIMBER }) {
           const z = -DEEP / 2 + 0.8 + (i * (DEEP - 1.6)) / 21,
             tone = BLOOMS[((i >> 2) + (side > 0 ? 3 : 0)) % BLOOMS.length];
           b.box(x, 0.22, z, long, 0.3, 0.7, i % 2 ? 0x5f8f46 : 0x6a9a4e);
-          for (let k = 0; k < n; k++) b.box(x - long / 2 + (k + 0.5) * (long / n), 0.5 + ((i * 7 + k * 5) % 3) * 0.05, z + (((i + k * 3) % 3) - 1) * 0.06, 0.8, 0.28, 0.5, tone, 0, true);
+          for (let k = 0; k < n; k++) b.box(x - long / 2 + (k + 0.5) * (long / n), 0.5 + ((i * 7 + k * 5) % 3) * 0.05, z + (((i + k * 3) % 3) - 1) * 0.06, 0.8, 0.28, 0.5, tone, 0, true, PETAL);
         }
       }
       b.box(0, 0.62, -5, 1.5, 0.5, 2.6, WOOD);
       for (const side of [-1, 1]) for (const z of [-5.8, -4.2]) b.box(side * 0.82, 0.42, z, 0.12, 0.8, 0.8, TIMBER, 0, true);
-      for (let i = 0; i < 6; i++) b.box(-0.35 + (i % 2) * 0.7, 0.98, -5.8 + (i >> 1) * 0.8, 0.6, 0.24, 0.7, BLOOMS[i], 0, true);
+      for (let i = 0; i < 6; i++) b.box(-0.35 + (i % 2) * 0.7, 0.98, -5.8 + (i >> 1) * 0.8, 0.6, 0.24, 0.7, BLOOMS[i], 0, true, PETAL);
       for (const [z, i] of [[3, 0], [3.9, 3], [9.4, 4]]) {
         b.box(0.5, 0.25, z, 0.8, 0.36, 0.6, WOOD, 0, true);
-        b.box(0.5, 0.48, z, 0.66, 0.16, 0.48, BLOOMS[i], 0, true);
+        b.box(0.5, 0.48, z, 0.66, 0.16, 0.48, BLOOMS[i], 0, true, PETAL);
       }
       for (const [x, z, turn] of [[-0.4, 3.4, 1.5], [0, -8.4, 0.2], [-0.3, 9.6, 1.7], [0.2, 13.8, 3]]) b.person(x, 0, z, turn);
     },

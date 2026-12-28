@@ -186,6 +186,11 @@ test("a path through a church goes around it, and ends before it where there is 
     assert.ok(lengthOf(round) > lengthOf(curve(p)) - 15, `${lengthOf(round)} of ${lengthOf(curve(p))} m`);
     assert.ok(!curve(round).some((q) => inside(ring, q)), "through the church");
   }
+  // One with sharp turns runs as before where it is not led around, and does not swing into the walls there.
+  const turned = [[28.2, -19.9], [20.9, 27.5], [-28.2, 19.9], [-20.9, -27.5]],
+    sharp = [[-83.5, -46.1], [51.4, 80.1], [3.3, -89.1], [23.1, -90.4], [51.2, 22.6]],
+    all = led([sharp], { landmarks: [{ kind: "church", x: 0, z: 0, ring: turned }] });
+  for (const p of all) assert.ok(curve(p).every((q) => !inside(turned, q) || toLine(turned, q, true).d < 0.3), "into the walls beside the way around");
   // Through its gate one may come in.
   for (const paths of [[[[-60, 0], [0, 0]]], [[[-60, 40], [60, 40]]]]) {
     const plan = { ...bare, ponds: [], paths, landmarks: [church] };
