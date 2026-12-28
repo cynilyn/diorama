@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town Diorama</title>
+<meta name="description" content="A skill for Claude Code and Codex that makes a small 3D town from one sentence">
+<meta name="color-scheme" content="light dark">
+<link rel="alternate" hreflang="ko" href="https://cynilyn.github.io/diorama/">
+<link rel="alternate" hreflang="en" href="https://cynilyn.github.io/diorama/en.html">
+<meta property="og:url" content="https://cynilyn.github.io/diorama/en.html">
+<meta property="og:title" content="Town Diorama">
+<meta property="og:description" content="A skill for Claude Code and Codex that makes a small 3D town from one sentence">
+<meta property="og:image" content="https://cynilyn.github.io/diorama/noeulpo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/do-hyeon@5/index.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5/400.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5/600.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/do-hyeon@5/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5/600.css"></noscript>
+<style>
+:root { --ink: #161a19; --soft: #555e5c; --ground: #fff; --box: #f0f2f3; --link: #0b57b7; font: 17px/1.7 "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; word-break: keep-all; }
+.night { --ink: #edf0f3; --soft: #aab6c3; --ground: #14253b; --box: #0d1a2b; --link: #9cc7ff; }
+* { box-sizing: border-box; }
+html { overflow-x: clip; }
+body { margin: 0; padding-bottom: 72px; overflow-x: clip; color: var(--ink); background: var(--ground); }
+header, main, section { width: min(1160px, 100% - 40px); margin-inline: auto; }
+a { color: var(--link); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+header { position: relative; z-index: 1; padding-top: 40px; pointer-events: none; }
+header p, #time { pointer-events: auto; }
+h1 { margin: 0 0 12px; font: 400 56px/1.1 "Do Hyeon", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+.languages { margin-bottom: 16px; font-size: 15px; }
+h2 { margin: 48px 0 8px; font-size: 22px; line-height: 1.4; }
+p, ul { max-width: 38em; margin: 0 0 12px; }
+ul { padding-left: 1.2em; }
+li { margin-bottom: 6px; }
+button { padding: 3px 12px; border: 1px solid currentColor; border-radius: 4px; color: inherit; background: none; font: inherit; font-size: 15px; cursor: pointer; }
+.piece { position: relative; display: block; }
+.piece img { display: block; width: 100%; height: auto; }
+.piece .dark { position: absolute; inset: 0; visibility: hidden; }
+.night .dark.there { visibility: visible; }
+.town { display: block; text-decoration: none; }
+.words { display: block; color: var(--soft); }
+.town .words { margin-top: -10px; }
+.words b { margin-right: 4px; color: var(--link); font-weight: 600; text-decoration: underline; }
+.towns { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 40px 20px; margin: 40px 0 72px; }
+code { display: flex; align-items: start; justify-content: space-between; gap: 12px; max-width: 646px; margin: 0 0 20px; padding: 10px 12px; border-radius: 4px; background: var(--box); font: 15px/1.7 Consolas, Menlo, "IBM Plex Sans KR", "Malgun Gothic", monospace; }
+code button { flex: none; padding: 0 10px; font: 14px/1.7 "IBM Plex Sans KR", "Malgun Gothic", sans-serif; }
+#time { position: absolute; top: 40px; right: 0; }
+kbd { font: inherit; font-weight: 600; }
+@media (min-width: 1200px) { .first { margin-top: -70px; } } /* its corner beside the words is empty */
+@media (max-width: 760px) {
+  header { padding-top: 24px; }
+  h1 { font-size: min(44px, 11vw); }
+  #time { top: 20px; }
+  .town .piece { margin-inline: -24px; }
+  .towns { grid-template-columns: 1fr; gap: 36px; margin: 36px 0 56px; }
+}
+</style></head><body>
+<header>
+<p class="languages"><a href="./" lang="ko" hreflang="ko">한국어</a> | <b>English</b></p>
+<h1>Town Diorama</h1>
+<p>A skill for Claude Code and Codex that makes a small 3D town from one sentence. It does not use an image generation model. The AI picks the coordinates of the mountains, rivers and main roads, then code fills in the alleys and houses and draws everything. The town is real 3D, so you can turn it around, walk down its streets, and have only the spots that look wrong fixed.</p>
+<p>Click a town to open it in 3D (about 1.9 MB). On a slow phone it can take about 8 seconds until you see the town, and more than 20 until all of it is drawn.</p>
+<button type="button" id="time" hidden>Show night</button>
+</header>
+<main>
+<a class="town first" href="noeulpo.html?lang=en"><span class="piece"><img class="day" src="noeulpo-day-1800.webp" srcset="noeulpo-day-900.webp 900w, noeulpo-day-1300.webp 1300w, noeulpo-day-1800.webp 1800w" width="1800" height="1232" sizes="(max-width: 760px) 105vw, min(1160px, 92vw)" alt="Noeulpo, seen from above at an angle" fetchpriority="high"><img class="dark" data-srcset="noeulpo-night-900.webp 900w, noeulpo-night-1300.webp 1300w, noeulpo-night-1800.webp 1800w" width="1800" height="1232" sizes="(max-width: 760px) 105vw, min(1160px, 92vw)" alt=""></span><span class="words"><b>Noeulpo</b> 600 m, a mountain, a railway and a harbour</span></a>
+<p><a href="noeulpo.html?lang=en&walk">Walk from Noeulpo station</a></p>
+<div class="towns">
+<a class="town" href="solyeoul.html?lang=en"><span class="piece"><img class="day" src="solyeoul-day-1800.webp" srcset="solyeoul-day-900.webp 900w, solyeoul-day-1300.webp 1300w, solyeoul-day-1800.webp 1800w" width="1800" height="1283" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="Solyeoul, seen from above at an angle" loading="lazy"><img class="dark" data-srcset="solyeoul-night-900.webp 900w, solyeoul-night-1300.webp 1300w, solyeoul-night-1800.webp 1800w" width="1800" height="1283" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>Solyeoul</b> 600 m, a mountain town in a river bend</span></a>
+<a class="town" href="deulmaru.html?lang=en"><span class="piece"><img class="day" src="deulmaru-day-1800.webp" srcset="deulmaru-day-900.webp 900w, deulmaru-day-1300.webp 1300w, deulmaru-day-1800.webp 1800w" width="1800" height="1268" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="Deulmaru, seen from above at an angle" loading="lazy"><img class="dark" data-srcset="deulmaru-night-900.webp 900w, deulmaru-night-1300.webp 1300w, deulmaru-night-1800.webp 1800w" width="1800" height="1268" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>Deulmaru</b> 400 m, a market village among rice fields</span></a>
+<a class="town" href="fellenbruck.html?lang=en"><span class="piece"><img class="day" src="fellenbruck-day-1800.webp" srcset="fellenbruck-day-900.webp 900w, fellenbruck-day-1300.webp 1300w, fellenbruck-day-1800.webp 1800w" width="1800" height="1232" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="Fellenbruck, seen from above at an angle" loading="lazy"><img class="dark" data-srcset="fellenbruck-night-900.webp 900w, fellenbruck-night-1300.webp 1300w, fellenbruck-night-1800.webp 1800w" width="1800" height="1232" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>Fellenbruck</b> 600 m, an old European town with a square and a canal</span></a>
+<a class="town" href="portolume.html?lang=en"><span class="piece"><img class="day" src="portolume-day-1800.webp" srcset="portolume-day-900.webp 900w, portolume-day-1300.webp 1300w, portolume-day-1800.webp 1800w" width="1800" height="1367" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="Portolume, seen from above at an angle" loading="lazy"><img class="dark" data-srcset="portolume-night-900.webp 900w, portolume-night-1300.webp 1300w, portolume-night-1800.webp 1800w" width="1800" height="1367" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>Portolume</b> 480 m, a harbour of the European south on a slope</span></a>
+<a class="town" href="wanhoi.html?lang=en"><span class="piece"><img class="day" src="wanhoi-day-1800.webp" srcset="wanhoi-day-900.webp 900w, wanhoi-day-1300.webp 1300w, wanhoi-day-1800.webp 1800w" width="1800" height="1341" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="Wanhoi, seen from above at an angle" loading="lazy"><img class="dark" data-srcset="wanhoi-night-900.webp 900w, wanhoi-night-1300.webp 1300w, wanhoi-night-1800.webp 1800w" width="1800" height="1341" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>Wanhoi</b> 480 m, a city centre in the style of Hong Kong</span></a>
+</div>
+</main>
+<section>
+<h2>Make your own</h2>
+<p>Add the skill to Claude Code or Codex. You need Node 22.20 or later, and Chrome or Edge.</p>
+<code data-what="install command">npx skills add cynilyn/diorama</code>
+<p>Describe the place you want. In Codex, type <kbd>$</kbd> instead of <kbd>/</kbd>.</p>
+<code data-what="example request">/town-diorama a town with a mountain behind it and a harbour in front</code>
+<p>With Sonnet 5.6 a town took 4 to 5 minutes and about $0.60 at API prices. You get one HTML file, which also opens offline.</p>
+<h2>Good to know</h2>
+<ul>
+<li>On a phone a town opens paused. Press the play button to get cars and people moving.</li>
+<li>It cannot make real places. The towns on this page are all invented too.</li>
+<li>The towns above are examples that were corrected many times. A first result may have spots that look wrong. Move the view there, paste the address into the chat and ask for a fix.</li>
+</ul>
+<p><a href="https://github.com/cynilyn/diorama/blob/main/README.en.md">Code and instructions on GitHub</a> (MIT license)</p>
+</section>
+<script>
+const words = {"night":"Show night","day":"Show day","command":"install command","request":"example request","copy":"Copy","copied":"Copied","selected":"Selected"};
+const time = document.getElementById("time"), dark = document.querySelectorAll(".dark");
+function turn(night) {
+  document.body.classList.toggle("night", night);
+  time.textContent = night ? words.day : words.night;
+  for (const img of dark) if (!img.srcset) {
+    img.loading = "lazy";
+    img.onload = () => img.classList.add("there");
+    img.srcset = img.dataset.srcset;
+  }
+}
+time.hidden = false;
+time.onclick = () => turn(!document.body.classList.contains("night"));
+if (matchMedia("(prefers-color-scheme: dark)").matches) turn(true);
+if (navigator.clipboard) for (const code of document.querySelectorAll("code")) {
+  const text = code.textContent, button = Object.assign(document.createElement("button"), { type: "button" }),
+    tell = (word) => { button.textContent = word; button.ariaLabel = code.dataset.what + " " + word; };
+  tell(words.copy);
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      tell(words.copied);
+    } catch { // the browser does not allow it, but the keys still work
+      getSelection().setBaseAndExtent(code.firstChild, 0, code.firstChild, text.length);
+      tell(words.selected);
+    }
+    setTimeout(() => tell(words.copy), 1500);
+  };
+  code.append(button);
+}
+</script>
+</body></html>

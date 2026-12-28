@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>도시 디오라마</title>
+<meta name="description" content="한 문장으로 작은 3D 도시를 만드는 Claude Code·Codex용 스킬">
+<meta name="color-scheme" content="light dark">
+<link rel="alternate" hreflang="ko" href="https://cynilyn.github.io/diorama/">
+<link rel="alternate" hreflang="en" href="https://cynilyn.github.io/diorama/en.html">
+<meta property="og:url" content="https://cynilyn.github.io/diorama/">
+<meta property="og:title" content="도시 디오라마">
+<meta property="og:description" content="한 문장으로 작은 3D 도시를 만드는 Claude Code·Codex용 스킬">
+<meta property="og:image" content="https://cynilyn.github.io/diorama/noeulpo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/do-hyeon@5/index.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5/400.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5/600.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/do-hyeon@5/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5/600.css"></noscript>
+<style>
+:root { --ink: #161a19; --soft: #555e5c; --ground: #fff; --box: #f0f2f3; --link: #0b57b7; font: 17px/1.7 "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; word-break: keep-all; }
+.night { --ink: #edf0f3; --soft: #aab6c3; --ground: #14253b; --box: #0d1a2b; --link: #9cc7ff; }
+* { box-sizing: border-box; }
+html { overflow-x: clip; }
+body { margin: 0; padding-bottom: 72px; overflow-x: clip; color: var(--ink); background: var(--ground); }
+header, main, section { width: min(1160px, 100% - 40px); margin-inline: auto; }
+a { color: var(--link); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+header { position: relative; z-index: 1; padding-top: 40px; pointer-events: none; }
+header p, #time { pointer-events: auto; }
+h1 { margin: 0 0 12px; font: 400 56px/1.1 "Do Hyeon", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+.languages { margin-bottom: 16px; font-size: 15px; }
+h2 { margin: 48px 0 8px; font-size: 22px; line-height: 1.4; }
+p, ul { max-width: 38em; margin: 0 0 12px; }
+ul { padding-left: 1.2em; }
+li { margin-bottom: 6px; }
+button { padding: 3px 12px; border: 1px solid currentColor; border-radius: 4px; color: inherit; background: none; font: inherit; font-size: 15px; cursor: pointer; }
+.piece { position: relative; display: block; }
+.piece img { display: block; width: 100%; height: auto; }
+.piece .dark { position: absolute; inset: 0; visibility: hidden; }
+.night .dark.there { visibility: visible; }
+.town { display: block; text-decoration: none; }
+.words { display: block; color: var(--soft); }
+.town .words { margin-top: -10px; }
+.words b { margin-right: 4px; color: var(--link); font-weight: 600; text-decoration: underline; }
+.towns { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 40px 20px; margin: 40px 0 72px; }
+code { display: flex; align-items: start; justify-content: space-between; gap: 12px; max-width: 646px; margin: 0 0 20px; padding: 10px 12px; border-radius: 4px; background: var(--box); font: 15px/1.7 Consolas, Menlo, "IBM Plex Sans KR", "Malgun Gothic", monospace; }
+code button { flex: none; padding: 0 10px; font: 14px/1.7 "IBM Plex Sans KR", "Malgun Gothic", sans-serif; }
+#time { position: absolute; top: 40px; right: 0; }
+kbd { font: inherit; font-weight: 600; }
+@media (min-width: 1200px) { .first { margin-top: -70px; } } /* its corner beside the words is empty */
+@media (max-width: 760px) {
+  header { padding-top: 24px; }
+  h1 { font-size: min(44px, 11vw); }
+  #time { top: 20px; }
+  .town .piece { margin-inline: -24px; }
+  .towns { grid-template-columns: 1fr; gap: 36px; margin: 36px 0 56px; }
+}
+</style></head><body>
+<header>
+<p class="languages"><b>한국어</b> | <a href="en.html" lang="en" hreflang="en">English</a></p>
+<h1>도시 디오라마</h1>
+<p>한 문장으로 작은 3D 도시를 만드는 Claude Code·Codex용 스킬입니다. 이미지 생성 모델은 쓰지 않습니다. AI가 산, 강, 큰길의 좌표를 정하면 코드가 골목과 집을 채워 그립니다. 3D라서 돌려 보고, 골목을 걷고, 어색한 곳만 고칠 수 있습니다.</p>
+<p>도시를 누르면 3D로 열립니다(1.9MB쯤). 느린 휴대폰에서는 도시가 보이기까지 8초쯤, 다 그려지는 데 20초 넘게 걸릴 수 있습니다.</p>
+<button type="button" id="time" hidden>밤 보기</button>
+</header>
+<main>
+<a class="town first" href="noeulpo.html"><span class="piece"><img class="day" src="noeulpo-day-1800.webp" srcset="noeulpo-day-900.webp 900w, noeulpo-day-1300.webp 1300w, noeulpo-day-1800.webp 1800w" width="1800" height="1232" sizes="(max-width: 760px) 105vw, min(1160px, 92vw)" alt="노을포, 비스듬히 내려다본 모습" fetchpriority="high"><img class="dark" data-srcset="noeulpo-night-900.webp 900w, noeulpo-night-1300.webp 1300w, noeulpo-night-1800.webp 1800w" width="1800" height="1232" sizes="(max-width: 760px) 105vw, min(1160px, 92vw)" alt=""></span><span class="words"><b>노을포</b> 600m, 산과 철길과 항구</span></a>
+<p><a href="noeulpo.html?walk">노을포역 앞에서 걷기</a></p>
+<div class="towns">
+<a class="town" href="solyeoul.html"><span class="piece"><img class="day" src="solyeoul-day-1800.webp" srcset="solyeoul-day-900.webp 900w, solyeoul-day-1300.webp 1300w, solyeoul-day-1800.webp 1800w" width="1800" height="1283" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="솔여울, 비스듬히 내려다본 모습" loading="lazy"><img class="dark" data-srcset="solyeoul-night-900.webp 900w, solyeoul-night-1300.webp 1300w, solyeoul-night-1800.webp 1800w" width="1800" height="1283" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>솔여울</b> 600m, 강이 휘감은 산골</span></a>
+<a class="town" href="deulmaru.html"><span class="piece"><img class="day" src="deulmaru-day-1800.webp" srcset="deulmaru-day-900.webp 900w, deulmaru-day-1300.webp 1300w, deulmaru-day-1800.webp 1800w" width="1800" height="1268" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="들마루, 비스듬히 내려다본 모습" loading="lazy"><img class="dark" data-srcset="deulmaru-night-900.webp 900w, deulmaru-night-1300.webp 1300w, deulmaru-night-1800.webp 1800w" width="1800" height="1268" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>들마루</b> 400m, 들 가운데의 장터</span></a>
+<a class="town" href="fellenbruck.html"><span class="piece"><img class="day" src="fellenbruck-day-1800.webp" srcset="fellenbruck-day-900.webp 900w, fellenbruck-day-1300.webp 1300w, fellenbruck-day-1800.webp 1800w" width="1800" height="1232" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="펠렌브루크, 비스듬히 내려다본 모습" loading="lazy"><img class="dark" data-srcset="fellenbruck-night-900.webp 900w, fellenbruck-night-1300.webp 1300w, fellenbruck-night-1800.webp 1800w" width="1800" height="1232" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>펠렌브루크</b> 600m, 광장과 운하가 있는 유럽풍 마을</span></a>
+<a class="town" href="portolume.html"><span class="piece"><img class="day" src="portolume-day-1800.webp" srcset="portolume-day-900.webp 900w, portolume-day-1300.webp 1300w, portolume-day-1800.webp 1800w" width="1800" height="1367" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="포르톨루메, 비스듬히 내려다본 모습" loading="lazy"><img class="dark" data-srcset="portolume-night-900.webp 900w, portolume-night-1300.webp 1300w, portolume-night-1800.webp 1800w" width="1800" height="1367" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>포르톨루메</b> 480m, 비탈에 층층이 선 남유럽풍 항구</span></a>
+<a class="town" href="wanhoi.html"><span class="piece"><img class="day" src="wanhoi-day-1800.webp" srcset="wanhoi-day-900.webp 900w, wanhoi-day-1300.webp 1300w, wanhoi-day-1800.webp 1800w" width="1800" height="1341" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt="灣海 · 완호이, 비스듬히 내려다본 모습" loading="lazy"><img class="dark" data-srcset="wanhoi-night-900.webp 900w, wanhoi-night-1300.webp 1300w, wanhoi-night-1800.webp 1800w" width="1800" height="1341" sizes="(max-width: 760px) 105vw, min(570px, 46vw)" alt=""></span><span class="words"><b>灣海 · 완호이</b> 480m, 산과 부두 사이의 홍콩풍 도심</span></a>
+</div>
+</main>
+<section>
+<h2>직접 만들려면</h2>
+<p>Claude Code나 Codex에 스킬을 넣습니다. Node 22.20 이상과 Chrome 또는 Edge가 있어야 합니다.</p>
+<code data-what="설치 명령">npx skills add cynilyn/diorama</code>
+<p>만들고 싶은 곳을 적습니다. Codex에서는 <kbd>/</kbd> 대신 <kbd>$</kbd>를 씁니다.</p>
+<code data-what="부탁 예문">/town-diorama 뒤에 산이 있고 앞에 항구가 있는 도시</code>
+<p>Sonnet 5.6으로 4~5분 걸렸고, API 요금으로 치면 도시 하나에 0.6달러쯤이었습니다. HTML 파일 하나가 나오고 인터넷 없이도 열립니다.</p>
+<h2>알아 둘 것</h2>
+<ul>
+<li>휴대폰에서는 도시가 멈춘 채로 열립니다. 재생 단추를 누르면 차와 사람이 움직입니다.</li>
+<li>실제 장소는 만들지 못합니다. 이 페이지의 도시도 모두 지어낸 곳입니다.</li>
+<li>위의 도시는 여러 번 고친 예제입니다. 처음 나온 결과에는 어색한 곳이 있을 수 있습니다. 그 자리를 화면에 띄우고 주소를 붙여 넣어 고쳐 달라고 하면 됩니다.</li>
+</ul>
+<p><a href="https://github.com/cynilyn/diorama">GitHub에서 코드와 설명 보기</a> (MIT 라이선스)</p>
+</section>
+<script>
+const words = {"night":"밤 보기","day":"낮 보기","command":"설치 명령","request":"부탁 예문","copy":"복사","copied":"복사됨","selected":"선택됨"};
+const time = document.getElementById("time"), dark = document.querySelectorAll(".dark");
+function turn(night) {
+  document.body.classList.toggle("night", night);
+  time.textContent = night ? words.day : words.night;
+  for (const img of dark) if (!img.srcset) {
+    img.loading = "lazy";
+    img.onload = () => img.classList.add("there");
+    img.srcset = img.dataset.srcset;
+  }
+}
+time.hidden = false;
+time.onclick = () => turn(!document.body.classList.contains("night"));
+if (matchMedia("(prefers-color-scheme: dark)").matches) turn(true);
+if (navigator.clipboard) for (const code of document.querySelectorAll("code")) {
+  const text = code.textContent, button = Object.assign(document.createElement("button"), { type: "button" }),
+    tell = (word) => { button.textContent = word; button.ariaLabel = code.dataset.what + " " + word; };
+  tell(words.copy);
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      tell(words.copied);
+    } catch { // the browser does not allow it, but the keys still work
+      getSelection().setBaseAndExtent(code.firstChild, 0, code.firstChild, text.length);
+      tell(words.selected);
+    }
+    setTimeout(() => tell(words.copy), 1500);
+  };
+  code.append(button);
+}
+</script>
+</body></html>
